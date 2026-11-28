@@ -142,6 +142,42 @@ def big_text(fb, s, x, y, scale, turn):
     return tw * scale
 
 
+# The picture as you look at it (tall pictures are turned on the panel).
+TURN = getattr(A, "TEXT_TURN", 0)
+PIC_W, PIC_H = (W, H) if TURN == 0 else (H, W)
+
+
+def to_panel(x, y):
+    if TURN == 90:
+        return W - 1 - y, x
+    if TURN == 270:
+        return y, H - 1 - x
+    return x, y
+
+
+def from_panel(x, y):
+    if TURN == 90:
+        return y, W - 1 - x
+    if TURN == 270:
+        return H - 1 - y, x
+    return x, y
+
+
+def date_label(fb, p, s, scale=2):
+    # write the date beside today's dot, on the side toward the middle of the figure (like the web page)
+    pts = [q for q in A.POINTS if q]
+    cx = sum(from_panel(*q)[0] for q in pts) / len(pts)
+    x, y = from_panel(*p)
+    tw, th = 8 * scale * len(s), 8 * scale
+    left = x - 14 - tw if x >= cx else x + 14
+    left = max(2, min(PIC_W - tw - 2, left))
+    top = max(2, min(PIC_H - th - 2, y - th // 2))
+    a, b = to_panel(left - 3, top - 3)
+    c, d = to_panel(left + tw + 2, top + th + 2)
+    fb.fill_rect(min(a, c), min(b, d), abs(c - a) + 1, abs(d - b) + 1, PAPER)
+    big_text(fb, s, *to_panel(left, top), scale, TURN)
+
+
 def draw_today(fb, now):
     doy = day_of_year(now)
     pts = A.POINTS
@@ -150,6 +186,7 @@ def draw_today(fb, now):
         x, y = p
         disc(fb, x, y, A.DOT_R + 3, PAPER)
         disc(fb, x, y, A.DOT_R, INK)
+        date_label(fb, p, "%s %d" % (MONTHS[now[1] - 1], now[2]))
     if A.TODAY_BOX:
         bx, by, bw, bh = A.TODAY_BOX
         decl, eot = sun_numbers(doy, now[0])
@@ -160,22 +197,25 @@ def draw_today(fb, now):
             dial = ["Sundial", "%d min" % m, "fast" if eot > 0 else "slow"]
         lines = [("%s %d" % (MONTHS[now[1] - 1], now[2]), 4)] + [(t, 3) for t in dial] + \
                 [("Sun %.1f" % abs(decl), 3), ("deg %s" % ("N" if decl >= 0 else "S"), 3)]
-        across, down = (bw, bh) if A.TEXT_TURN == 0 else (bh, bw)
+        across, down = (bw, bh) if TURN == 0 else (bh, bw)
         gap = 8
         # shrink any line that would run past the box, and stop before running off the bottom
-        fitted, used = [], 0
-        for t, sc in lines:
-            sc = max(1, min(sc, (across - 8) // (8 * len(t))))
-            if used + 8 * sc > down - 4:
+        for shrink in (0, 1, 2):  # make everything a size smaller if it won't all fit
+            fitted, used = [], 0
+            for t, sc in lines:
+                sc = max(1, min(sc - shrink, (across - 8) // (8 * len(t))))
+                if used + 8 * sc > down - 4:
+                    break
+                fitted.append((t, sc))
+                used += 8 * sc + gap
+            if len(fitted) == len(lines):
                 break
-            fitted.append((t, sc))
-            used += 8 * sc + gap
-        if A.TEXT_TURN == 0:
+        if TURN == 0:
             ty = by + 4
             for t, sc in fitted:
                 big_text(fb, t, bx + 4, ty, sc, 0)
                 ty += 8 * sc + gap
-        elif A.TEXT_TURN == 90:   # reading top-to-bottom is right-to-left on the panel
+        elif TURN == 90:   # reading top-to-bottom is right-to-left on the panel
             tx = bx + bw - 4
             for t, sc in fitted:
                 big_text(fb, t, tx, by + 4, sc, 90)
