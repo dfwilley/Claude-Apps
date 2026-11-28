@@ -154,24 +154,36 @@ def draw_today(fb, now):
         bx, by, bw, bh = A.TODAY_BOX
         decl, eot = sun_numbers(doy, now[0])
         m = round(abs(eot))
-        lines = [("%s %d" % (MONTHS[now[1] - 1], now[2]), 3),
-                 ("Sundial %d min %s" % (m, "fast" if eot > 0 else "slow") if m else "Sundial on time", 2),
-                 ("Sun %.1f deg %s" % (abs(decl), "N" if decl >= 0 else "S"), 2)]
-        gap = 10
+        if m == 0:
+            dial = ["Sundial", "on time"]
+        else:
+            dial = ["Sundial", "%d min" % m, "fast" if eot > 0 else "slow"]
+        lines = [("%s %d" % (MONTHS[now[1] - 1], now[2]), 4)] + [(t, 3) for t in dial] + \
+                [("Sun %.1f" % abs(decl), 3), ("deg %s" % ("N" if decl >= 0 else "S"), 3)]
+        across, down = (bw, bh) if A.TEXT_TURN == 0 else (bh, bw)
+        gap = 8
+        # shrink any line that would run past the box, and stop before running off the bottom
+        fitted, used = [], 0
+        for t, sc in lines:
+            sc = max(1, min(sc, (across - 8) // (8 * len(t))))
+            if used + 8 * sc > down - 4:
+                break
+            fitted.append((t, sc))
+            used += 8 * sc + gap
         if A.TEXT_TURN == 0:
             ty = by + 4
-            for s, sc in lines:
-                big_text(fb, s, bx, ty, sc, 0)
+            for t, sc in fitted:
+                big_text(fb, t, bx + 4, ty, sc, 0)
                 ty += 8 * sc + gap
         elif A.TEXT_TURN == 90:   # reading top-to-bottom is right-to-left on the panel
             tx = bx + bw - 4
-            for s, sc in lines:
-                big_text(fb, s, tx, by, sc, 90)
+            for t, sc in fitted:
+                big_text(fb, t, tx, by + 4, sc, 90)
                 tx -= 8 * sc + gap
         else:
             tx = bx + 4
-            for s, sc in lines:
-                big_text(fb, s, tx, by + bh, sc, 270)
+            for t, sc in fitted:
+                big_text(fb, t, tx, by + bh - 4, sc, 270)
                 tx += 8 * sc + gap
 
 
