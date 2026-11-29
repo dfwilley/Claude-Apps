@@ -21,7 +21,7 @@
 
   // ---------- saved data ----------
   const DKEY = "tm-data", SKEY = "tm-settings";
-  const DEFAULTS = { view: "mine", style: "map", cycle: 40, ticker: true, sampleShown: false };
+  const DEFAULTS = { view: "mine", style: "map", cycle: 40, ticker: true, sampleShown: false, source: "" };
   let data = { layers: [] }, settings = { ...DEFAULTS };
   function load() {
     try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) || "{}") }; } catch { settings = { ...DEFAULTS }; }
@@ -148,7 +148,7 @@
     return L;
   }
   function addKMLText(text, fileName) {
-    try { return addParsed(TM.parseKML(text, fileName), fileName); }
+    try { return TM.parseKMLTrips(text, fileName).map((t) => addParsed(t, fileName)).pop(); }
     catch (e) { toast(`${fileName ? fileName + ": " : ""}${e.message || "Couldn't read that file."}`, 6000); }
   }
 
@@ -184,6 +184,28 @@
       } catch (e) { toast(`${f.name}: ${e.message || "Couldn't open it."}`, 6000); }
     }
     renderMenu();
+  }
+
+  // ---------- trips from a Dropbox link ----------
+  // For TVs whose browser can't open files (the Fire TV Stick with Vega OS): the trips live in one KML or KMZ file in
+  // Dropbox, shared by link. The page reads it each time it opens, so changing that file in Dropbox changes the map.
+  async function loadSource(quiet) {
+    const url = TM.dropboxDirect(settings.source);
+    if (!url) return;
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error(`Dropbox answered ${r.status}. Check the link still works.`);
+      const buf = await r.arrayBuffer(), u8 = new Uint8Array(buf);
+      const text = u8[0] === 0x50 && u8[1] === 0x4b ? await kmzToText(buf) : new TextDecoder().decode(u8);
+      const trips = TM.parseKMLTrips(text, decodeURIComponent(new URL(url).pathname.split("/").pop() || ""));
+      const wasOff = new Set(data.layers.filter((l) => l.src && l.on === false).map((l) => l.name));
+      data.layers = data.layers.filter((l) => !l.src && !l.sample);
+      for (const t of trips) { const L = TM.newLayer(data, { ...t, src: true }); L.on = !wasOff.has(L.name); data.layers.push(L); }
+      save(); layout();
+      if (!quiet) toast(`Loaded ${trips.length} trip${trips.length === 1 ? "" : "s"} from Dropbox.`);
+    } catch (e) {
+      toast(`Couldn't load the trips from Dropbox: ${e.message || "no answer"}. Showing what was loaded last time.`, 8000);
+    }
   }
 
   let lastLookup = 0;
@@ -232,7 +254,11 @@
           <div><p>Scan this with the phone's camera, or type this address into the phone's browser. The phone must be on the same Wi-Fi.</p><b>${esc(addr || "Not on Wi-Fi")}</b></div></div>`
         : `<h3>Add places</h3>
         <label class="btn filebtn" tabindex="0">＋ Open KML or KMZ files (from Google Earth)<input id="files" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" multiple></label>
-        <form id="placeForm"><input type="text" id="placeText" placeholder="Or type a place: Juneau, Alaska" autocomplete="off"><button class="btn" type="submit">Add</button></form>`}
+        <form id="placeForm"><input type="text" id="placeText" placeholder="Or type a place: Juneau, Alaska" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+        <h3>Trips from Dropbox</h3>
+        <p>Paste or type the Dropbox share link of your KML or KMZ file. Each folder in it becomes its own trip, and the map reloads it every time it opens.</p>
+        <form id="srcForm"><input type="text" id="srcText" placeholder="https://www.dropbox.com/scl/fi/…" autocomplete="off" spellcheck="false" value="${esc(settings.source)}"><button class="btn" type="submit">Load</button></form>
+        ${settings.source ? `<button class="btn danger" type="button" id="srcOff">Stop using the Dropbox link</button>` : ""}`}
       <h3>Map</h3>${views}
       <h3>What's on the map</h3>${layers || "<p>Nothing yet.</p>"}
       ${data.layers.length ? `<p class="fine">Choose one to switch it off or on. ${TV ? "To delete one, use the phone page." : ""}</p>` : ""}
@@ -256,6 +282,16 @@
       toast("Looking it up…", 8000);
       try { const p = await lookupPlace(q); data.layers = data.layers.filter((l) => !l.sample); TM.addPlace(data, p); save(); layout(); renderMenu(); toast(`Added ${p.name}.`); $("#placeText").focus(); }
       catch (err) { toast(err.message || "Couldn't look that up."); }
+    };
+    if ($("#srcForm")) $("#srcForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const link = $("#srcText").value.trim();
+      if (!TM.dropboxDirect(link)) { toast("That isn't a Dropbox file link. In Dropbox, choose Share, then Copy link."); return; }
+      settings.source = link; save(); toast("Loading from Dropbox…", 8000);
+      await loadSource(false); renderMenu(); focusFirst("#srcText");
+    };
+    if ($("#srcOff")) $("#srcOff").onclick = () => {
+      settings.source = ""; data.layers = data.layers.filter((l) => !l.src); save(); layout(); renderMenu(); toast("The Dropbox trips were taken off the map.");
     };
     if ($("#delPick")) $("#delPick").onclick = () => {
       const names = data.layers.map((l, i) => `${i + 1}. ${l.name}`).join("\n");
@@ -294,12 +330,20 @@
   });
   $("#menuBtn").onclick = openMenu;
   $("#menu").addEventListener("click", (e) => { if (e.target.id === "menu") closeMenu(); });
-  // Touch or mouse on the map: left or right side changes the map.
+  // Touch or mouse (or the Fire TV browser's pointer) on the map: left or right third changes the map, the middle opens the menu.
+  $("#map").addEventListener("click", (e) => {
+    if (TV || !$("#menu").hidden) return;
+    const x = e.clientX / innerWidth;
+    if (x < 0.33) step(-1); else if (x > 0.67) step(1); else openMenu();
+  });
 
   let resizeT;
   addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(layout, 150); });
 
-  load(); setStyle(); layout(); restartCycle(); publish();
+  load();
+  try { const q = new URLSearchParams(location.search).get("src"); if (q && TM.dropboxDirect(q)) { settings.source = q; save(); } } catch (e) { /* no address bar */ }
+  setStyle(); layout(); restartCycle(); publish();
+  if (settings.source) loadSource(true);
   if (data.layers.some((l) => l.sample)) setTimeout(() => toast("These are made-up sample trips. Press OK on the remote (or ☰) to add your own.", 7000), 1200);
   if (!TV && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

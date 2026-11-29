@@ -1,6 +1,6 @@
 // Travel Map: everything is saved on the device so the map opens with no signal.
 // Tries the network first so updates arrive.
-const CACHE = "tm-v2";
+const CACHE = "tm-v3";
 const SHELL = ["./", "index.html", "style.css", "core.js", "app.js", "manifest.webmanifest", "icon.svg",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "vendor/qrcode/qrcode.js",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css"];

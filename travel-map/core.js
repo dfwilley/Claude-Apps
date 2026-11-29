@@ -188,6 +188,51 @@
     return { name: name.slice(0, 80), places, tracks: tracks.flatMap((t) => splitTrack(t)).map((t) => thinPath(t, 0.5).map(round)) };
   }
 
+  // A Google Earth file can hold several trips, one per folder. Each top-level folder becomes its own trip,
+  // so trips can be switched off one at a time. A file without folders is one trip, read by parseKML.
+  function topFolders(xml) {
+    const re = /<(\/?)Folder(?:\s[^>]*)?>/gi, out = [];
+    let depth = 0, start = -1, m;
+    while ((m = re.exec(xml))) {
+      if (!m[1]) { if (depth === 0) start = m.index; depth++; }
+      else if (depth > 0) { depth--; if (depth === 0 && start >= 0) out.push({ start, end: re.lastIndex }); }
+    }
+    return out;
+  }
+  function inner(folder) { return folder.replace(/^<Folder[^>]*>/i, "").replace(/<\/Folder>$/i, ""); }
+  function parseKMLTrips(xml, fileName = "") {
+    const body = String(xml).replace(/<Style[\s>][\s\S]*?<\/Style>/gi, "").replace(/<StyleMap[\s\S]*?<\/StyleMap>/gi, "");
+    let scope = body, folders = topFolders(scope);
+    // Step inside a single wrapping folder ("My Trips") to reach the trips themselves.
+    while (folders.length === 1) {
+      const outside = scope.slice(0, folders[0].start) + scope.slice(folders[0].end);
+      const inside = inner(scope.slice(folders[0].start, folders[0].end));
+      if (/<Placemark[\s>]/i.test(outside) || topFolders(inside).length < 2) break;
+      scope = inside; folders = topFolders(scope);
+    }
+    if (folders.length < 2) return [parseKML(xml, fileName)];
+    const trips = [];
+    for (const f of folders) {
+      try { trips.push(parseKML(`<kml><Document>${inner(scope.slice(f.start, f.end))}</Document></kml>`, "")); } catch (e) { /* an empty folder */ }
+    }
+    let rest = scope;
+    for (const f of folders.slice().reverse()) rest = rest.slice(0, f.start) + rest.slice(f.end);
+    if (/<Placemark[\s>]/i.test(rest)) { try { trips.push(parseKML(rest.includes("<kml") ? rest : `<kml>${rest}</kml>`, fileName)); } catch (e) { /* nothing outside the folders */ } }
+    if (!trips.length) return [parseKML(xml, fileName)];
+    return trips.length === 1 ? trips : trips.map((t, i) => (t.name === "Imported places" ? { ...t, name: `Trip ${i + 1}` } : t));
+  }
+
+  // Turns a Dropbox share link into one the page can read directly (Dropbox's own page for the file can't be read by
+  // another website, but dl.dropboxusercontent.com can). Returns "" for anything that isn't a Dropbox file link.
+  function dropboxDirect(link) {
+    let u;
+    try { u = new URL(String(link || "").trim()); } catch (e) { return ""; }
+    if (!/(^|\.)dropbox(usercontent)?\.com$/i.test(u.hostname) || !/^\/(s|scl\/fi)\//.test(u.pathname)) return "";
+    u.protocol = "https:"; u.hostname = "dl.dropboxusercontent.com";
+    u.searchParams.delete("dl"); u.searchParams.delete("raw"); u.searchParams.delete("st");
+    return u.toString();
+  }
+
   // ---------- saved data ----------
   function newLayer(data, fields) {
     const used = new Set(data.layers.map((l) => l.color));
@@ -204,7 +249,7 @@
   function cleanData(d) {
     const layers = (d && Array.isArray(d.layers) ? d.layers : []).filter((l) => l && typeof l.id === "string").map((l) => ({
       id: l.id, name: String(l.name || "Places").slice(0, 80), color: COLORS.includes(l.color) ? l.color : COLORS[0], on: l.on !== false,
-      typed: !!l.typed, sample: !!l.sample,
+      typed: !!l.typed, sample: !!l.sample, src: !!l.src,
       places: (l.places || []).filter((p) => p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon)).map((p) => ({ name: String(p.name || "").slice(0, 80), lat: +p.lat, lon: +p.lon })),
       tracks: (l.tracks || []).filter(Array.isArray).map((t) => t.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))).filter((t) => t.length > 1),
     }));
@@ -236,7 +281,7 @@
 
   const api = {
     KM_PER_MI, VIEWS, COLORS, unwrap, drawnPlaces, fitView, viewById,
-    haversine, thinPath, totals, text, coords, townFromAddress, findStops, splitTrack, parseKML, newLayer, addPlace, cleanData, tickerNames, sampleLayer,
+    haversine, thinPath, totals, text, coords, townFromAddress, findStops, splitTrack, parseKML, parseKMLTrips, dropboxDirect, newLayer, addPlace, cleanData, tickerNames, sampleLayer,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TM = api;

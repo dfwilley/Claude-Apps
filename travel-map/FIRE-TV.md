@@ -11,13 +11,12 @@ You do this once. After that, Travel Map has its own tile in the Fire TV's app l
 
 ## 2. Download and install Travel Map
 
-1. Open **Downloader**. In the address box, type the short address (capital C and A):
+1. Open **Downloader**. In the address box, type:
 
-   `dfwilley.github.io/Claude-Apps/tv`
-
-   It sends Downloader straight to the app. The full address, if you ever need it, is
    `https://github.com/dfwilley/Claude-Apps/releases/download/travel-map-dev/Travel-Map.apk`
-   (`tv/index.html` in the repository holds the short address; point it at `travel-map-latest` when the app is released.)
+
+   (When the app is released, the address ends `travel-map-latest/Travel-Map.apk` instead.)
+   This is for older Fire TV models only. Newer sticks with Vega OS can't install it; see `FIRE-STICK.md`.
 2. Select **Go**. When it finishes, choose **Install**, then **Done**.
 3. Downloader offers to delete the downloaded file. Choose **Delete**; the app stays installed.
 

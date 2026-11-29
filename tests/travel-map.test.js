@@ -88,11 +88,28 @@ const s = TM.cleanData({ layers: [TM.sampleLayer()] }).layers[0];
 assert(s.sample && s.places.length >= 5 && s.tracks.length >= 1);
 
 
+// One trip per Google Earth folder (inside a wrapping "My Trips" folder too); files without folders stay one trip
+const fold = (n, c) => `<Folder><name>${n}</name><Placemark><name>l</name><LineString><coordinates>${c}</coordinates></LineString></Placemark></Folder>`;
+const multi = `<kml><Document><name>All</name><Folder><name>My Trips</name>${fold("Made-up Alaska", "-150,61 -149,62")}${fold("Made-up Italy", "12,42 13,43")}<Folder><name>Empty</name></Folder></Folder></Document></kml>`;
+assert.deepEqual(TM.parseKMLTrips(multi, "a.kml").map((t) => t.name), ["Made-up Alaska", "Made-up Italy"]);
+assert.deepEqual(TM.parseKMLTrips(`<kml><Document><name>One</name>${fold("Only", "1,1 2,2")}</Document></kml>`).map((t) => t.name), ["One"]);
+assert.equal(TM.parseKMLTrips(`<kml><Document>${fold("A", "1,1 2,2")}${fold("B", "3,3 4,4")}<Placemark><name>Loose</name><Point><coordinates>5,5</coordinates></Point></Placemark></Document></kml>`, "f.kml").length, 3, "places outside the folders make one more trip");
+assert.throws(() => TM.parseKMLTrips("hello"), /isn't a KML/);
+// Dropbox share links become links the page can read
+assert.equal(TM.dropboxDirect("https://www.dropbox.com/scl/fi/abc123/Trips.kmz?rlkey=xyz&st=q1&dl=0"), "https://dl.dropboxusercontent.com/scl/fi/abc123/Trips.kmz?rlkey=xyz");
+assert.equal(TM.dropboxDirect("https://www.dropbox.com/s/abc/Trips.kmz?dl=0"), "https://dl.dropboxusercontent.com/s/abc/Trips.kmz");
+assert.equal(TM.dropboxDirect("https://example.com/s/abc/Trips.kmz"), "");
+assert.equal(TM.dropboxDirect("not a link"), "");
+assert(TM.cleanData({ layers: [{ id: "d", src: true, tracks: [] }] }).layers[0].src, "Dropbox trips stay marked");
+
 // ---------- the Apple TV app's rules (native/travel-map-tv/TravelMapTV/bridge.js) ----------
 const TVB = require(path.join(__dirname, "../native/travel-map-tv/TravelMapTV/bridge.js"));
 const fresh = TVB.load("{}", "{}");
 assert(fresh.hasSample && fresh.lines.length >= 2 && fresh.view.id === "mine", "starts with the sample trips, fitted");
 assert.equal(TVB.load("not json", "nor this").layers.length, 1, "bad saved data starts over with the sample");
+const two = TVB.handle(JSON.stringify({ type: "kml", name: "all.kml", text: multi }));
+assert.equal(two.layers.length, 2); assert(/Added 2 trips/.test(two.note));
+TVB.load("{}", "{}");
 const tvKml = `<kml><Document><name>Made-up Road Trip</name><Placemark><name>Drive</name><LineString><coordinates>-110.9,32.2 -112.0,33.4 -112.14,36.05</coordinates></LineString></Placemark></Document></kml>`;
 let snap = TVB.handle(JSON.stringify({ type: "kml", name: "trip.kml", text: tvKml }));
 assert(!snap.hasSample && snap.layers.length === 1, "a real trip replaces the sample");

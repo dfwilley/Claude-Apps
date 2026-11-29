@@ -87,12 +87,14 @@
     try { m = JSON.parse(msgJSON); } catch (e) { return { ...snapshot(), note: "" }; }
     if (m.type === "kml") {
       try {
-        const parsed = TM.parseKML(String(m.text || ""), m.name || "");
+        // A file with one folder per trip becomes one trip per folder.
+        const trips = TM.parseKMLTrips(String(m.text || ""), m.name || "");
         data.layers = data.layers.filter((l) => !l.sample);
-        const L = TM.newLayer(data, parsed);
-        data.layers.push(L);
-        settings.view = L.tracks.length ? "layer:" + L.id : "mine";
-        note = `Added "${L.name}": ${plural(L.places.length, "place")}${L.tracks.length ? ` and ${plural(L.tracks.length, "track")}` : ""}.`;
+        const added = trips.map((t) => { const L = TM.newLayer(data, t); data.layers.push(L); return L; });
+        const L = added[added.length - 1];
+        settings.view = added.length === 1 && L.tracks.length ? "layer:" + L.id : "mine";
+        note = added.length > 1 ? `Added ${added.length} trips from ${m.name || "the file"}.`
+          : `Added "${L.name}": ${plural(L.places.length, "place")}${L.tracks.length ? ` and ${plural(L.tracks.length, "track")}` : ""}.`;
       } catch (e) { note = `${m.name ? m.name + ": " : ""}${e.message || "Couldn't read that file."}`; }
     } else if (m.type === "place" && Number.isFinite(+m.lat) && Number.isFinite(+m.lon)) {
       data.layers = data.layers.filter((l) => !l.sample);
