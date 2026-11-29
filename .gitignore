@@ -7,3 +7,6 @@ native/*/shots/
 *.log
 *.xcresult
 .DS_Store
+native/*/app/build/
+native/*/.gradle/
+*.apk

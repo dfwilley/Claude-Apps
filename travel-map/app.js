@@ -1,0 +1,301 @@
+// Travel Map: draws the LED map, the menu and the remote-control keys.
+// On the Fire TV the app wrapper provides window.TravelMapTV (phone uploads over home Wi-Fi);
+// in an ordinary browser, files are opened from the device instead.
+(function () {
+  "use strict";
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+  const TV = window.TravelMapTV || null;
+  if (TV) document.body.classList.add("tv");
+
+  function toast(msg, ms = 3500) {
+    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms);
+  }
+  function hint(msg, ms = 3500) {
+    const h = $("#hint"); h.textContent = msg; h.hidden = false;
+    clearTimeout(hint.t); hint.t = setTimeout(() => (h.hidden = true), ms);
+  }
+
+  // ---------- saved data ----------
+  const DKEY = "tm-data", SKEY = "tm-settings";
+  const DEFAULTS = { view: "mine", cycle: 40, ticker: true, sampleShown: false };
+  let data = { layers: [] }, settings = { ...DEFAULTS };
+  function load() {
+    try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) || "{}") }; } catch { settings = { ...DEFAULTS }; }
+    try { data = TM.cleanData(JSON.parse(localStorage.getItem(DKEY) || "{}")); } catch { data = { layers: [] }; }
+    if (!data.layers.length && !settings.sampleShown) { data.layers.push(TM.sampleLayer()); settings.sampleShown = true; save(); }
+  }
+  function save() {
+    try { localStorage.setItem(DKEY, JSON.stringify(data)); localStorage.setItem(SKEY, JSON.stringify(settings)); }
+    catch { toast("Couldn't save. There may be too many tracks for this device."); }
+    publish();
+  }
+  // Tell the TV wrapper what's on the map, so the phone page can list it.
+  function publish() {
+    if (!TV || !TV.publish) return;
+    const t = TM.totals(data.layers);
+    TV.publish(JSON.stringify({ totals: t, layers: data.layers.map((l) => ({ id: l.id, name: l.name, color: l.color, on: l.on, sample: l.sample, places: l.places.length, tracks: l.tracks.length })) }));
+  }
+
+  // ---------- drawing ----------
+  const mask = TM.decodeLand(LAND);
+  const base = $("#base"), glow = $("#glow"), bctx = base.getContext("2d"), gctx = glow.getContext("2d");
+  let grid = null, lit = [], view = null, shownAt = 0, sprites = {}, W = 0, H = 0;
+
+  function sprite(color, size) {
+    const key = color + size;
+    if (sprites[key]) return sprites[key];
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    const x = c.getContext("2d"), r = size / 2, g = x.createRadialGradient(r, r, 0, r, r, r);
+    g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.12, color); g.addColorStop(0.32, color + "88"); g.addColorStop(1, color + "00");
+    x.fillStyle = g; x.fillRect(0, 0, size, size);
+    return (sprites[key] = c);
+  }
+
+  function layout() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
+    for (const c of [base, glow]) { c.width = W; c.height = H; }
+    view = TM.viewById(settings.view, data.layers);
+    // Leave room for the title at the top and the ticker at the bottom.
+    const top = Math.round(H * 0.13), bottom = Math.round(H * (settings.ticker ? 0.1 : 0.05));
+    const spacing = Math.max(5, Math.round(W / 150));
+    grid = TM.makeGrid(view, W - Math.round(W * 0.04), H - top - bottom, spacing);
+    grid.ox += Math.round(W * 0.02); grid.oy += top;
+    const land = TM.landCells(grid, mask);
+    bctx.fillStyle = "#04080B"; bctx.fillRect(0, 0, W, H);
+    const rLand = spacing * 0.3, rSea = spacing * 0.14;
+    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
+      const [x, y] = TM.cellPx(grid, c, r), on = land[r * grid.cols + c];
+      bctx.fillStyle = on ? "#1B3A45" : "#0A161C";
+      bctx.beginPath(); bctx.arc(x, y, on ? rLand : rSea, 0, Math.PI * 2); bctx.fill();
+    }
+    lit = [...TM.litCells(grid, data.layers).values()].map((L) => ({ ...L, phase: Math.random() * Math.PI * 2, speed: 0.6 + Math.random() * 0.9 }));
+    shownAt = performance.now();
+    $("#viewName").textContent = view.label;
+    const t = TM.totals(data.layers);
+    $("#stats").innerHTML = `<div><b>${fmt(t.named || t.places)}</b> places</div>${t.miles ? `<div><b>${fmt(t.miles)}</b> miles of tracks</div>` : ""}`;
+    ticker();
+  }
+
+  // Lights come on from west to east when a view appears, then the places twinkle.
+  let last = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (now - last < 50) return; // about 20 frames a second is plenty, and kind to a Fire TV Stick
+    last = now;
+    gctx.clearRect(0, 0, W, H);
+    if (!grid) return;
+    const s = grid.spacing, t = (now - shownAt) / 1000, sweep = 1.6;
+    gctx.globalCompositeOperation = "lighter";
+    for (const L of lit) {
+      const delay = (L.c / grid.cols) * sweep;
+      if (t < delay) continue;
+      const fadeIn = Math.min(1, (t - delay) / 0.4);
+      const [x, y] = TM.cellPx(grid, L.c, L.r);
+      if (L.place) {
+        const tw = 0.75 + 0.25 * Math.sin(t * L.speed * 2 + L.phase);
+        const size = Math.round(s * 4.2);
+        gctx.globalAlpha = fadeIn * tw;
+        gctx.drawImage(sprite(L.color, size), x - size / 2, y - size / 2);
+      } else {
+        const size = Math.round(s * 1.7);
+        gctx.globalAlpha = fadeIn * 0.6;
+        gctx.drawImage(sprite(L.color, size), x - size / 2, y - size / 2);
+      }
+    }
+    gctx.globalAlpha = 1; gctx.globalCompositeOperation = "source-over";
+  }
+
+  function ticker() {
+    const el = $("#tickerText"), box = $("#ticker");
+    const names = TM.tickerNames(data.layers);
+    box.hidden = !settings.ticker || !names.length;
+    if (box.hidden) return;
+    const txt = names.join("   •   ");
+    if (el.textContent === txt) return;
+    el.textContent = txt; el.classList.remove("run");
+    requestAnimationFrame(() => { el.style.setProperty("--dur", Math.max(25, (el.scrollWidth + innerWidth) / 90) + "s"); el.classList.add("run"); });
+  }
+
+  // ---------- changing views ----------
+  const viewIds = TM.VIEWS.map((v) => v.id);
+  function step(dir) {
+    const i = viewIds.indexOf(settings.view);
+    settings.view = viewIds[(i + dir + viewIds.length) % viewIds.length];
+    save(); layout(); restartCycle();
+  }
+  let cycleTimer = null;
+  function restartCycle() {
+    clearInterval(cycleTimer);
+    if (settings.cycle > 0) cycleTimer = setInterval(() => { if ($("#menu").hidden) step(1); }, settings.cycle * 1000);
+  }
+
+  // ---------- adding places ----------
+  function addParsed(parsed, fileName) {
+    data.layers = data.layers.filter((l) => !l.sample);
+    const L = TM.newLayer(data, parsed);
+    data.layers.push(L);
+    save(); layout();
+    toast(`Added "${L.name}": ${L.places.length} place${L.places.length === 1 ? "" : "s"}${L.tracks.length ? ` and ${L.tracks.length} track${L.tracks.length === 1 ? "" : "s"}` : ""}.`);
+    return L;
+  }
+  function addKMLText(text, fileName) {
+    try { return addParsed(TM.parseKML(text, fileName), fileName); }
+    catch (e) { toast(`${fileName ? fileName + ": " : ""}${e.message || "Couldn't read that file."}`, 6000); }
+  }
+
+  // A KMZ is a zip with the KML inside. Unzipped here with the browser's own tools.
+  async function kmzToText(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error("That KMZ file looks damaged.");
+    let p = dv.getUint32(eocd + 16, true);
+    const n = dv.getUint16(eocd + 10, true), entries = [];
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true),
+        xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      entries.push({ name: new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen)), method, csize, off });
+      p += 46 + nlen + xlen + clen;
+    }
+    const e = entries.find((x) => /(^|\/)doc\.kml$/i.test(x.name)) || entries.find((x) => /\.kml$/i.test(x.name));
+    if (!e) throw new Error("That KMZ file has no KML inside.");
+    const start = e.off + 30 + dv.getUint16(e.off + 26, true) + dv.getUint16(e.off + 28, true);
+    const raw = u8.subarray(start, start + e.csize);
+    if (e.method === 0) return new TextDecoder().decode(raw);
+    if (e.method !== 8 || typeof DecompressionStream === "undefined") throw new Error("This browser can't open KMZ files. Save it as KML in Google Earth instead.");
+    const out = new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")));
+    return out.text();
+  }
+  async function openFiles(files) {
+    for (const f of files) {
+      try {
+        const text = /\.kmz$/i.test(f.name) ? await kmzToText(await f.arrayBuffer()) : await f.text();
+        addKMLText(text, f.name);
+      } catch (e) { toast(`${f.name}: ${e.message || "Couldn't open it."}`, 6000); }
+    }
+    renderMenu();
+  }
+
+  let lastLookup = 0;
+  async function lookupPlace(q) {
+    const wait = 1100 - (Date.now() - lastLookup);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait)); // OpenStreetMap asks for one lookup a second at most
+    lastLookup = Date.now();
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=" + encodeURIComponent(q));
+    if (!r.ok) throw new Error("The place lookup isn't answering. Try again in a minute.");
+    const j = await r.json();
+    if (!j.length) throw new Error(`Couldn't find "${q}". Try adding the state or country.`);
+    return { name: q.replace(/,.*$/, "").replace(/\b\w/g, (c) => c.toUpperCase()), lat: +j[0].lat, lon: +j[0].lon };
+  }
+
+  // Messages from the phone page, passed along by the TV wrapper.
+  function handleInbox(items) {
+    let changed = false;
+    for (const m of items) {
+      if (m.type === "kml") { addKMLText(m.text, m.name); changed = true; }
+      else if (m.type === "place" && Number.isFinite(+m.lat)) {
+        data.layers = data.layers.filter((l) => !l.sample);
+        TM.addPlace(data, m); changed = true; toast(`Added ${m.name}.`);
+      } else if (m.type === "toggle" || m.type === "delete") {
+        const L = data.layers.find((l) => l.id === m.id);
+        if (!L) continue;
+        if (m.type === "toggle") L.on = !L.on; else data.layers = data.layers.filter((l) => l !== L);
+        changed = true;
+      } else if (m.type === "error") toast(m.text, 6000);
+    }
+    if (changed) { save(); layout(); if (!$("#menu").hidden) renderMenu(); }
+  }
+  if (TV) setInterval(() => { try { const s = TV.take(); if (s && s !== "[]") handleInbox(JSON.parse(s)); } catch (e) { /* keep polling */ } }, 1500);
+
+  // ---------- the menu ----------
+  function qrImage(text) {
+    try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createDataURL(6, 2); } catch { return ""; }
+  }
+  function renderMenu() {
+    const addr = TV && TV.address ? TV.address() : "";
+    const views = TM.VIEWS.map((v) => `<button class="btn" type="button" data-view="${v.id}">${esc(v.label)}${settings.view === v.id ? "<small>showing</small>" : ""}</button>`).join("");
+    const layers = data.layers.map((l) => `
+      <button class="btn ${l.on ? "" : "off"}" type="button" data-toggle="${esc(l.id)}"><span class="dot" style="color:${l.color};background:${l.color}"></span>${esc(l.name)}<small>${l.on ? "on" : "off"} · ${l.places.length} place${l.places.length === 1 ? "" : "s"}${l.tracks.length ? `, ${l.tracks.length} tracks` : ""}</small></button>`).join("");
+    $("#menuBody").innerHTML = `
+      ${TV ? `<h3>Add places from your phone</h3>
+        <div class="phonebox">${addr ? `<img alt="" src="${qrImage(addr)}">` : ""}
+          <div><p>Scan this with the phone's camera, or type this address into the phone's browser. The phone must be on the same Wi-Fi.</p><b>${esc(addr || "Not on Wi-Fi")}</b></div></div>`
+        : `<h3>Add places</h3>
+        <label class="btn filebtn" tabindex="0">＋ Open KML or KMZ files (from Google Earth)<input id="files" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" multiple></label>
+        <form id="placeForm"><input type="text" id="placeText" placeholder="Or type a place: Juneau, Alaska" autocomplete="off"><button class="btn" type="submit">Add</button></form>`}
+      <h3>Map</h3>${views}
+      <h3>What's on the map</h3>${layers || "<p>Nothing yet.</p>"}
+      ${data.layers.length ? `<p class="fine">Choose one to switch it off or on. ${TV ? "To delete one, use the phone page." : ""}</p>` : ""}
+      ${!TV && data.layers.length ? `<button class="btn danger" type="button" id="delPick">Delete one…</button>` : ""}
+      <h3>Settings</h3>
+      <button class="btn" type="button" id="cycleBtn">Change map by itself<small>${settings.cycle ? `every ${settings.cycle} seconds` : "off"}</small></button>
+      <button class="btn" type="button" id="tickerBtn">Place names along the bottom<small>${settings.ticker ? "on" : "off"}</small></button>
+      <button class="btn" type="button" id="closeBtn">Close menu</button>
+      <p class="fine">Remote: ◀ ▶ change the map · OK opens this menu · Back closes it.<br>Land shapes from Natural Earth. Place lookup by OpenStreetMap Nominatim. Your places stay on this ${TV ? "TV" : "device"}.</p>`;
+    $$("[data-view]").forEach((b) => (b.onclick = () => { settings.view = b.dataset.view; save(); layout(); restartCycle(); renderMenu(); focusFirst(`[data-view="${b.dataset.view}"]`); }));
+    $$("[data-toggle]").forEach((b) => (b.onclick = () => { const L = data.layers.find((l) => l.id === b.dataset.toggle); L.on = !L.on; save(); layout(); renderMenu(); focusFirst(`[data-toggle="${L.id}"]`); }));
+    $("#cycleBtn").onclick = () => { const opts = [0, 20, 40, 90]; settings.cycle = opts[(opts.indexOf(settings.cycle) + 1) % opts.length]; save(); restartCycle(); renderMenu(); focusFirst("#cycleBtn"); };
+    $("#tickerBtn").onclick = () => { settings.ticker = !settings.ticker; save(); layout(); renderMenu(); focusFirst("#tickerBtn"); };
+    $("#closeBtn").onclick = closeMenu;
+    if ($("#files")) $("#files").onchange = (e) => openFiles([...e.target.files]);
+    if ($("#placeForm")) $("#placeForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const q = $("#placeText").value.trim(); if (!q) return;
+      toast("Looking it up…", 8000);
+      try { const p = await lookupPlace(q); data.layers = data.layers.filter((l) => !l.sample); TM.addPlace(data, p); save(); layout(); renderMenu(); toast(`Added ${p.name}.`); $("#placeText").focus(); }
+      catch (err) { toast(err.message || "Couldn't look that up."); }
+    };
+    if ($("#delPick")) $("#delPick").onclick = () => {
+      const names = data.layers.map((l, i) => `${i + 1}. ${l.name}`).join("\n");
+      const n = parseInt(prompt(`Which one should be deleted? Type its number.\n\n${names}`) || "", 10);
+      const L = data.layers[n - 1];
+      if (L && confirm(`Delete "${L.name}" from the map?`)) { data.layers.splice(n - 1, 1); save(); layout(); renderMenu(); }
+    };
+  }
+  function focusFirst(sel) { const el = sel && $(sel) ? $(sel) : $("#menu .btn, #menu input"); if (el) el.focus(); }
+  function openMenu() { renderMenu(); $("#menu").hidden = false; focusFirst("#closeBtn"); focusFirst(null); }
+  function closeMenu() { $("#menu").hidden = true; }
+
+  // ---------- the remote ----------
+  // Fire TV's D-pad sends arrow keys and Enter. The TV wrapper calls TravelMapBack() for the Back button
+  // and TravelMapMenu() for the ☰ button.
+  window.TravelMapBack = () => { if (!$("#menu").hidden) { closeMenu(); return true; } return false; };
+  window.TravelMapStep = (d) => { if ($("#menu").hidden) step(d); };
+  window.TravelMapMenu = () => { if ($("#menu").hidden) openMenu(); else closeMenu(); };
+  document.addEventListener("keydown", (e) => {
+    const menuOpen = !$("#menu").hidden, k = e.key;
+    if (!menuOpen) {
+      if (k === "ArrowRight") { e.preventDefault(); step(1); hint("◀ ▶ change the map · OK for the menu"); }
+      else if (k === "ArrowLeft") { e.preventDefault(); step(-1); hint("◀ ▶ change the map · OK for the menu"); }
+      else if (k === "Enter" || e.keyCode === 23 || k === " " || k === "ContextMenu" || k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); openMenu(); }
+      return;
+    }
+    if (k === "Escape" || k === "Backspace" && e.target.tagName !== "INPUT") { e.preventDefault(); closeMenu(); return; }
+    if (k === "ArrowDown" || k === "ArrowUp") {
+      const items = $$("#menu .btn, #menu input[type=text]").filter((x) => x.offsetParent);
+      const i = items.indexOf(document.activeElement);
+      const next = items[Math.max(0, Math.min(items.length - 1, i + (k === "ArrowDown" ? 1 : -1)))];
+      if (next) { e.preventDefault(); next.focus(); next.scrollIntoView({ block: "nearest" }); }
+    } else if (k === "Enter" && document.activeElement && document.activeElement.matches("label.btn")) {
+      e.preventDefault(); document.activeElement.querySelector("input").click();
+    }
+  });
+  $("#menuBtn").onclick = openMenu;
+  $("#menu").addEventListener("click", (e) => { if (e.target.id === "menu") closeMenu(); });
+  // Touch or mouse on the map: left or right side changes the map.
+  glow.addEventListener("click", (e) => step(e.clientX < innerWidth / 2 ? -1 : 1));
+
+  let resizeT;
+  addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(layout, 150); });
+
+  load(); layout(); restartCycle(); publish();
+  requestAnimationFrame(frame);
+  if (data.layers.some((l) => l.sample)) setTimeout(() => toast("These are made-up sample places. Press OK on the remote (or ☰) to add your own.", 7000), 1200);
+  if (!TV && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();

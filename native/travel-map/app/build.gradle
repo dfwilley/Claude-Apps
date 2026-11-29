@@ -1,0 +1,38 @@
+// Travel Map for Fire TV: the web app in travel-map/ shown full screen in a web view, plus a small
+// web server on the home Wi-Fi so a phone can send it KML files. No other libraries.
+plugins { id "com.android.application" }
+
+android {
+    namespace "io.github.dfwilley.travelmap"
+    compileSdk 34
+    defaultConfig {
+        applicationId "io.github.dfwilley.travelmap"
+        minSdk 22          // Fire OS 5 (the oldest Fire TV Sticks)
+        targetSdk 34
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
+        versionName "1.0"
+    }
+    signingConfigs {
+        // The same key every build, so a new version installs over the old one and keeps the saved places.
+        // It only signs this sideloaded app; it is not an Amazon or Google account key.
+        sideload {
+            storeFile file("../sideload.keystore")
+            storePassword "travelmap"
+            keyAlias "travelmap"
+            keyPassword "travelmap"
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.sideload }
+        debug { signingConfig signingConfigs.sideload }
+    }
+    sourceSets { main { assets.srcDirs += ["$buildDir/generated/www-assets"] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+
+// Copy the web app into the app, as it is in the repository.
+def copyWeb = tasks.register("copyWeb", Copy) {
+    from(rootProject.file("../../travel-map")) { exclude "tools/**", "sw.js", "manifest.webmanifest" }
+    into "$buildDir/generated/www-assets/www"
+}
+tasks.named("preBuild") { dependsOn copyWeb }

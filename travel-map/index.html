@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Travel Map</title>
+  <meta name="description" content="A glowing LED-style world map that lights up everywhere the family has been. Made for the TV.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Travel Map">
+  <meta name="theme-color" content="#04080B">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="base" aria-hidden="true"></canvas>
+  <canvas id="glow" aria-label="Map of the places we have been"></canvas>
+  <header class="title">
+    <h1>Where We've Been</h1>
+    <p id="viewName"></p>
+  </header>
+  <div id="stats" class="stats"></div>
+  <div id="ticker" class="ticker" aria-hidden="true"><div id="tickerText"></div></div>
+  <div id="hint" class="hint" hidden></div>
+  <button id="menuBtn" class="menubtn" type="button" aria-label="Menu">☰</button>
+
+  <section id="menu" class="menu" hidden aria-label="Menu">
+    <div class="menu-inner">
+      <h2>Travel Map</h2>
+      <div id="menuBody"></div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" hidden role="status"></div>
+  <noscript>Travel Map needs JavaScript turned on.</noscript>
+  <script src="land.js"></script>
+  <script src="vendor/qrcode/qrcode.js"></script>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

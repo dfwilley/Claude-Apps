@@ -1,0 +1,51 @@
+name: Travel Map Fire TV app
+
+on:
+  push:
+    paths: ["travel-map/**", "native/travel-map/**", "tests/travel-map.test.js", ".github/workflows/travel-map-firetv.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the map and KML reading
+        run: node tests/travel-map.test.js
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build the Fire TV app (.apk)
+        working-directory: native/travel-map
+        run: |
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk Travel-Map.apk
+          ls -l Travel-Map.apk
+
+      - name: Publish the .apk (always at the same download link)
+        working-directory: native/travel-map
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A build from main replaces travel-map-latest. A build from a work-in-progress branch goes to
+          # travel-map-dev instead, so trying something out never replaces the released app.
+          if [ "${{ github.ref_name }}" = "main" ]; then TAG=travel-map-latest; KIND=""; else TAG=travel-map-dev; KIND=" development build, not released yet"; fi
+          gh release delete "$TAG" --repo "${{ github.repository }}" --cleanup-tag -y || true
+          gh release create "$TAG" Travel-Map.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Travel Map for Fire TV${KIND} (build ${{ github.run_number }})" --latest=false --prerelease=$([ "$TAG" = travel-map-dev ] && echo true || echo false) \
+            --notes "Install on a Fire TV Stick with the Downloader app (see travel-map/FIRE-TV.md). Built from commit ${GITHUB_SHA:0:7} on ${{ github.ref_name }}."

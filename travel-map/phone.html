@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travel Map on the TV</title>
+<!-- Served by the Travel Map app on the Fire TV to phones on the same Wi-Fi. -->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #04080B; color: #E9F3F5; font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  h1 { color: #FFE1A8; font-size: 1.5rem; margin: 8px 0 4px; text-shadow: 0 0 14px rgba(255,181,71,.5); }
+  h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: #8FA6AD; margin: 22px 0 8px; }
+  p { color: #8FA6AD; margin: 6px 0; }
+  .btn { display: block; width: 100%; padding: 14px; border-radius: 14px; border: 2px solid #1D3440; background: #0E1D25; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+  .btn.primary { background: #FFB547; color: #1A1206; border-color: #FFB547; font-weight: 650; }
+  input[type=text] { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 2px solid #1D3440; background: #08141A; color: inherit; font: inherit; }
+  form { display: flex; gap: 8px; } form .btn { width: auto; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #1D3440; }
+  li .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; }
+  li .name { flex: 1; } li small { display: block; color: #8FA6AD; }
+  li button { padding: 8px 10px; border-radius: 10px; border: 1px solid #1D3440; background: #0E1D25; color: inherit; font: inherit; }
+  li.off .name { opacity: .5; } li.off .dot { opacity: .3; }
+  #status { min-height: 1.4em; color: #FFD58A; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Travel Map</h1>
+  <p>Anything you send here lights up on the TV. Nothing goes on the internet except a typed place name, which is looked up on OpenStreetMap.</p>
+
+  <h2>Send map files</h2>
+  <label class="btn primary">Choose KML or KMZ files<input id="files" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" multiple></label>
+  <p>In Google Earth, right-click a place or folder and choose Save Place As (KMZ). Email it to yourself or put it in Files on the phone, then choose it here.</p>
+
+  <h2>Type a place</h2>
+  <form id="placeForm"><input type="text" id="place" placeholder="Juneau, Alaska" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+
+  <p id="status" role="status"></p>
+
+  <h2>On the map</h2>
+  <ul id="list"><li>Loading…</li></ul>
+</main>
+<script>
+(function () {
+  "use strict";
+  const k = new URLSearchParams(location.search).get("k") || "";
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const say = (t) => ($("#status").textContent = t);
+  const api = (path, opts) => fetch(path + (path.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(k), opts).then((r) => {
+    if (r.status === 403) throw new Error("Open the address shown on the TV (it has a code at the end).");
+    return r.json();
+  });
+
+  $("#files").onchange = async (e) => {
+    const files = [...e.target.files];
+    for (let i = 0; i < files.length; i++) {
+      say(`Sending ${files[i].name} (${i + 1} of ${files.length})…`);
+      try {
+        const r = await api("/upload?name=" + encodeURIComponent(files[i].name), { method: "POST", body: files[i] });
+        if (!r.ok) throw new Error(r.error || "The TV couldn't take that file.");
+      } catch (err) { say(`${files[i].name}: ${err.message}`); return; }
+    }
+    say(`Sent ${files.length} file${files.length === 1 ? "" : "s"}. Watch the TV.`);
+    e.target.value = "";
+    setTimeout(refresh, 2500);
+  };
+
+  $("#placeForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const q = $("#place").value.trim(); if (!q) return;
+    say("Looking it up…");
+    try {
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=" + encodeURIComponent(q));
+      const j = await r.json();
+      if (!j.length) throw new Error(`Couldn't find "${q}". Try adding the state or country.`);
+      const name = q.replace(/,.*$/, "").replace(/\b\w/g, (c) => c.toUpperCase());
+      await api("/place", { method: "POST", body: JSON.stringify({ name, lat: +j[0].lat, lon: +j[0].lon }) });
+      say(`Sent ${name} to the TV.`); $("#place").value = "";
+      setTimeout(refresh, 2500);
+    } catch (err) { say(err.message || "Couldn't look that up."); }
+  };
+
+  async function refresh() {
+    try {
+      const s = await api("/state");
+      const layers = s.layers || [];
+      $("#list").innerHTML = layers.map((l) => `<li class="${l.on ? "" : "off"}"><span class="dot" style="color:${esc(l.color)};background:${esc(l.color)}"></span>
+        <span class="name">${esc(l.name)}<small>${l.places} place${l.places === 1 ? "" : "s"}${l.tracks ? `, ${l.tracks} tracks` : ""}</small></span>
+        <button type="button" data-t="${esc(l.id)}">${l.on ? "Hide" : "Show"}</button><button type="button" data-d="${esc(l.id)}" aria-label="Delete">🗑</button></li>`).join("") || "<li>Nothing yet.</li>";
+      document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => act("toggle", b.dataset.t)));
+      document.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
+        const l = layers.find((x) => x.id === b.dataset.d);
+        if (confirm(`Delete "${l.name}" from the TV map?`)) act("delete", l.id);
+      }));
+    } catch (err) { say(err.message || "Can't reach the TV. Is the Travel Map app open, and is the phone on the same Wi-Fi?"); }
+  }
+  async function act(type, id) { await api("/action", { method: "POST", body: JSON.stringify({ type, id }) }).catch(() => {}); setTimeout(refresh, 2000); }
+  refresh(); setInterval(refresh, 6000);
+})();
+</script>
+</body>
+</html>
