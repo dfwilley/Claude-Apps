@@ -1,7 +1,7 @@
 {
   "name": "Travel Map",
   "short_name": "Travel Map",
-  "description": "A glowing LED-style world map that lights up everywhere we've been.",
+  "description": "A map of every trip we've taken, for the TV.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

@@ -21,7 +21,7 @@
 
   // ---------- saved data ----------
   const DKEY = "tm-data", SKEY = "tm-settings";
-  const DEFAULTS = { view: "mine", cycle: 40, ticker: true, sampleShown: false };
+  const DEFAULTS = { view: "mine", style: "map", cycle: 40, ticker: true, sampleShown: false };
   let data = { layers: [] }, settings = { ...DEFAULTS };
   function load() {
     try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) || "{}") }; } catch { settings = { ...DEFAULTS }; }
@@ -41,73 +41,78 @@
   }
 
   // ---------- drawing ----------
-  const mask = TM.decodeLand(LAND);
-  const base = $("#base"), glow = $("#glow"), bctx = base.getContext("2d"), gctx = glow.getContext("2d");
-  let grid = null, lit = [], view = null, shownAt = 0, sprites = {}, W = 0, H = 0;
+  // An ordinary map (map pictures from CARTO or Esri, which needs the internet), with the tracks drawn on top.
+  const STYLES = {
+    map:       { label: "Map", url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", sub: "abcd",
+                 attrib: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>' },
+    satellite: { label: "Satellite", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", sub: "",
+                 attrib: "Imagery © Esri, Maxar, Earthstar Geographics" },
+    dark:      { label: "Dark", url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", sub: "abcd",
+                 attrib: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>' },
+  };
+  const map = L.map("map", { zoomControl: false, keyboard: false, zoomSnap: 0.1, zoomDelta: 0.5, boxZoom: false, worldCopyJump: false,
+    dragging: !TV, touchZoom: !TV, scrollWheelZoom: !TV, doubleClickZoom: !TV, fadeAnimation: true });
+  let tiles = null, drawn = null, view = null, anim = 0;
 
-  function sprite(color, size) {
-    const key = color + size;
-    if (sprites[key]) return sprites[key];
-    const c = document.createElement("canvas"); c.width = c.height = size;
-    const x = c.getContext("2d"), r = size / 2, g = x.createRadialGradient(r, r, 0, r, r, r);
-    g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.12, color); g.addColorStop(0.32, color + "88"); g.addColorStop(1, color + "00");
-    x.fillStyle = g; x.fillRect(0, 0, size, size);
-    return (sprites[key] = c);
+  function setStyle() {
+    const st = STYLES[settings.style] || STYLES.map;
+    if (tiles) tiles.remove();
+    tiles = L.tileLayer(st.url, { maxZoom: 18, subdomains: st.sub || "abc", attribution: st.attrib, detectRetina: false }).addTo(map);
+    document.body.dataset.style = settings.style;
+  }
+
+  // The views ◀ ▶ step through: the fixed ones, then one for each trip that has a track.
+  function viewList() {
+    const out = TM.VIEWS.map((v) => ({ id: v.id, label: v.label }));
+    for (const L of data.layers) if (L.on !== false && L.tracks.length) out.push({ id: "layer:" + L.id, label: L.name });
+    return out;
+  }
+  function viewFor(id) {
+    if (id && id.startsWith("layer:")) {
+      const L = data.layers.find((l) => "layer:" + l.id === id && l.on !== false);
+      if (L) return { ...TM.fitView([L]), id, label: L.name };
+      id = "mine";
+    }
+    return TM.viewById(id, data.layers);
   }
 
   function layout() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
-    for (const c of [base, glow]) { c.width = W; c.height = H; }
-    view = TM.viewById(settings.view, data.layers);
-    // Leave room for the title at the top and the ticker at the bottom.
-    const top = Math.round(H * 0.13), bottom = Math.round(H * (settings.ticker ? 0.1 : 0.05));
-    const spacing = Math.max(5, Math.round(W / 150));
-    grid = TM.makeGrid(view, W - Math.round(W * 0.04), H - top - bottom, spacing);
-    grid.ox += Math.round(W * 0.02); grid.oy += top;
-    const land = TM.landCells(grid, mask);
-    bctx.fillStyle = "#04080B"; bctx.fillRect(0, 0, W, H);
-    const rLand = spacing * 0.3, rSea = spacing * 0.14;
-    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
-      const [x, y] = TM.cellPx(grid, c, r), on = land[r * grid.cols + c];
-      bctx.fillStyle = on ? "#1B3A45" : "#0A161C";
-      bctx.beginPath(); bctx.arc(x, y, on ? rLand : rSea, 0, Math.PI * 2); bctx.fill();
-    }
-    lit = [...TM.litCells(grid, data.layers).values()].map((L) => ({ ...L, phase: Math.random() * Math.PI * 2, speed: 0.6 + Math.random() * 0.9 }));
-    shownAt = performance.now();
+    map.invalidateSize();
+    view = viewFor(settings.view);
+    const H = innerHeight;
+    map.fitBounds([[view.south, view.west], [view.north, view.east]], {
+      paddingTopLeft: [30, Math.round(H * 0.15)], paddingBottomRight: [30, Math.round(H * (settings.ticker ? 0.1 : 0.05))], animate: false,
+    });
+    draw();
     $("#viewName").textContent = view.label;
     const t = TM.totals(data.layers);
-    $("#stats").innerHTML = `<div><b>${fmt(t.named || t.places)}</b> places</div>${t.miles ? `<div><b>${fmt(t.miles)}</b> miles of tracks</div>` : ""}`;
+    $("#stats").innerHTML = `${t.miles ? `<div><b>${fmt(t.miles)}</b> miles travelled</div>` : ""}<div><b>${fmt(data.layers.filter((l) => l.on !== false).length)}</b> trip${data.layers.filter((l) => l.on !== false).length === 1 ? "" : "s"}</div>`;
     ticker();
   }
 
-  // Lights come on from west to east when a view appears, then the places twinkle.
-  let last = 0;
-  function frame(now) {
-    requestAnimationFrame(frame);
-    if (now - last < 50) return; // about 20 frames a second is plenty, and kind to a Fire TV Stick
-    last = now;
-    gctx.clearRect(0, 0, W, H);
-    if (!grid) return;
-    const s = grid.spacing, t = (now - shownAt) / 1000, sweep = 1.6;
-    gctx.globalCompositeOperation = "lighter";
-    for (const L of lit) {
-      const delay = (L.c / grid.cols) * sweep;
-      if (t < delay) continue;
-      const fadeIn = Math.min(1, (t - delay) / 0.4);
-      const [x, y] = TM.cellPx(grid, L.c, L.r);
-      if (L.place) {
-        const tw = 0.75 + 0.25 * Math.sin(t * L.speed * 2 + L.phase);
-        const size = Math.round(s * 4.2);
-        gctx.globalAlpha = fadeIn * tw;
-        gctx.drawImage(sprite(L.color, size), x - size / 2, y - size / 2);
-      } else {
-        const size = Math.round(s * 1.7);
-        gctx.globalAlpha = fadeIn * 0.6;
-        gctx.drawImage(sprite(L.color, size), x - size / 2, y - size / 2);
+  // Each track draws itself in over a couple of seconds when a view appears.
+  function draw() {
+    cancelAnimationFrame(anim);
+    if (drawn) drawn.remove();
+    drawn = L.layerGroup().addTo(map);
+    const lines = [];
+    for (const Lr of data.layers) {
+      if (Lr.on === false) continue;
+      for (const t of Lr.tracks) {
+        const path = TM.unwrap(t);
+        const casing = L.polyline([], { color: "#FFFFFF", weight: 8, opacity: 0.75, lineCap: "round", lineJoin: "round", interactive: false }).addTo(drawn);
+        const line = L.polyline([], { color: Lr.color, weight: 4.5, opacity: 1, lineCap: "round", lineJoin: "round", interactive: false }).addTo(drawn);
+        lines.push({ path, casing, line });
       }
+      for (const p of TM.drawnPlaces(Lr)) L.circleMarker([p.lat, p.lon], { radius: 7, color: "#FFFFFF", weight: 2.5, fillColor: Lr.color, fillOpacity: 1, interactive: false }).addTo(drawn);
     }
-    gctx.globalAlpha = 1; gctx.globalCompositeOperation = "source-over";
+    const t0 = performance.now(), ms = 2500;
+    const step = (now) => {
+      const f = Math.min(1, (now - t0) / ms);
+      for (const x of lines) { const pts = x.path.slice(0, Math.max(2, Math.ceil(f * x.path.length))); x.casing.setLatLngs(pts); x.line.setLatLngs(pts); }
+      if (f < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
   }
 
   function ticker() {
@@ -122,10 +127,9 @@
   }
 
   // ---------- changing views ----------
-  const viewIds = TM.VIEWS.map((v) => v.id);
   function step(dir) {
-    const i = viewIds.indexOf(settings.view);
-    settings.view = viewIds[(i + dir + viewIds.length) % viewIds.length];
+    const list = viewList(), i = list.findIndex((v) => v.id === settings.view);
+    settings.view = list[(i + dir + list.length) % list.length].id;
     save(); layout(); restartCycle();
   }
   let cycleTimer = null;
@@ -219,7 +223,7 @@
   }
   function renderMenu() {
     const addr = TV && TV.address ? TV.address() : "";
-    const views = TM.VIEWS.map((v) => `<button class="btn" type="button" data-view="${v.id}">${esc(v.label)}${settings.view === v.id ? "<small>showing</small>" : ""}</button>`).join("");
+    const views = viewList().map((v) => `<button class="btn" type="button" data-view="${esc(v.id)}">${esc(v.label)}${settings.view === v.id ? "<small>showing</small>" : ""}</button>`).join("");
     const layers = data.layers.map((l) => `
       <button class="btn ${l.on ? "" : "off"}" type="button" data-toggle="${esc(l.id)}"><span class="dot" style="color:${l.color};background:${l.color}"></span>${esc(l.name)}<small>${l.on ? "on" : "off"} · ${l.places.length} place${l.places.length === 1 ? "" : "s"}${l.tracks.length ? `, ${l.tracks.length} tracks` : ""}</small></button>`).join("");
     $("#menuBody").innerHTML = `
@@ -235,12 +239,14 @@
       ${!TV && data.layers.length ? `<button class="btn danger" type="button" id="delPick">Delete one…</button>` : ""}
       <h3>Settings</h3>
       <button class="btn" type="button" id="cycleBtn">Change map by itself<small>${settings.cycle ? `every ${settings.cycle} seconds` : "off"}</small></button>
+      <button class="btn" type="button" id="styleBtn">Kind of map<small>${esc((STYLES[settings.style] || STYLES.map).label)}</small></button>
       <button class="btn" type="button" id="tickerBtn">Place names along the bottom<small>${settings.ticker ? "on" : "off"}</small></button>
       <button class="btn" type="button" id="closeBtn">Close menu</button>
-      <p class="fine">Remote: ◀ ▶ change the map · OK opens this menu · Back closes it.<br>Land shapes from Natural Earth. Place lookup by OpenStreetMap Nominatim. Your places stay on this ${TV ? "TV" : "device"}.</p>`;
+      <p class="fine">Remote: ◀ ▶ change the map · OK opens this menu · Back closes it.<br>The map pictures come from OpenStreetMap, CARTO and Esri over the internet. Place lookup by OpenStreetMap Nominatim. Your trips stay on this ${TV ? "TV" : "device"}.</p>`;
     $$("[data-view]").forEach((b) => (b.onclick = () => { settings.view = b.dataset.view; save(); layout(); restartCycle(); renderMenu(); focusFirst(`[data-view="${b.dataset.view}"]`); }));
     $$("[data-toggle]").forEach((b) => (b.onclick = () => { const L = data.layers.find((l) => l.id === b.dataset.toggle); L.on = !L.on; save(); layout(); renderMenu(); focusFirst(`[data-toggle="${L.id}"]`); }));
     $("#cycleBtn").onclick = () => { const opts = [0, 20, 40, 90]; settings.cycle = opts[(opts.indexOf(settings.cycle) + 1) % opts.length]; save(); restartCycle(); renderMenu(); focusFirst("#cycleBtn"); };
+    $("#styleBtn").onclick = () => { const k = Object.keys(STYLES); settings.style = k[(k.indexOf(settings.style) + 1) % k.length]; save(); setStyle(); renderMenu(); focusFirst("#styleBtn"); };
     $("#tickerBtn").onclick = () => { settings.ticker = !settings.ticker; save(); layout(); renderMenu(); focusFirst("#tickerBtn"); };
     $("#closeBtn").onclick = closeMenu;
     if ($("#files")) $("#files").onchange = (e) => openFiles([...e.target.files]);
@@ -289,13 +295,11 @@
   $("#menuBtn").onclick = openMenu;
   $("#menu").addEventListener("click", (e) => { if (e.target.id === "menu") closeMenu(); });
   // Touch or mouse on the map: left or right side changes the map.
-  glow.addEventListener("click", (e) => step(e.clientX < innerWidth / 2 ? -1 : 1));
 
   let resizeT;
   addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(layout, 150); });
 
-  load(); layout(); restartCycle(); publish();
-  requestAnimationFrame(frame);
-  if (data.layers.some((l) => l.sample)) setTimeout(() => toast("These are made-up sample places. Press OK on the remote (or ☰) to add your own.", 7000), 1200);
+  load(); setStyle(); layout(); restartCycle(); publish();
+  if (data.layers.some((l) => l.sample)) setTimeout(() => toast("These are made-up sample trips. Press OK on the remote (or ☰) to add your own.", 7000), 1200);
   if (!TV && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

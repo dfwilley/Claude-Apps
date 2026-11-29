@@ -1,115 +1,42 @@
-// Travel Map: the LED grid, map views and KML reading. No screen code here, so it can be tested with Node.
+// Travel Map: map views and KML reading. No screen code here, so it can be tested with Node.
 (function (root) {
   "use strict";
   const KM_PER_MI = 1.609344;
   const rad = (d) => (d * Math.PI) / 180;
 
-  // The map views the remote's left and right buttons step through. "mine" is fitted to the lit places.
+  // The map views the remote's left and right buttons step through. "mine" is fitted to everything on the map.
   const VIEWS = [
     { id: "world", label: "The World", west: -180, east: 180, south: -57, north: 80 },
     { id: "namerica", label: "North America", west: -168, east: -52, south: 8, north: 72 },
     { id: "us", label: "The United States", west: -125.5, east: -66, south: 23.5, north: 50 },
     { id: "europe", label: "Europe", west: -32, east: 58, south: 33, north: 71.5 },
-    { id: "mine", label: "Everywhere We've Been" },
+    { id: "mine", label: "All Our Travels" },
   ];
 
-  // Colors a layer can be lit in (one per imported file, in turn).
-  const COLORS = ["#FFB547", "#4FD8FF", "#FF5FA8", "#7DFF6B", "#FF6B4A", "#B79CFF", "#FFF27A", "#5CFFC8"];
+  // Colors a layer's tracks are drawn in (one per imported file, in turn).
+  // Strong enough to stand out on the light map, the dark map and satellite pictures.
+  const COLORS = ["#FF3B2F", "#1E7BFF", "#E5197F", "#00A35A", "#FF8A00", "#7A45FF", "#00A9B8", "#C79A00"];
 
-  // ---------- the land grid (from land.js) ----------
-  function decodeLand(L) {
-    const K = L.K, W = 360 * K, H = 180 * K, out = new Uint8Array(W * H);
-    const rows = L.rows.split(";");
-    for (let y = 0; y < H; y++) {
-      let x = 0, v = 0;
-      for (const r of rows[y].split(",")) {
-        const n = parseInt(r, 16);
-        if (v) out.fill(1, y * W + x, y * W + x + n);
-        x += n; v ^= 1;
-      }
-    }
-    return { K, W, H, bits: out };
-  }
-  function isLand(mask, lat, lon) {
-    const x = Math.floor((((lon + 180) % 360) + 360) % 360 * mask.K), y = Math.floor((90 - lat) * mask.K);
-    if (y < 0 || y >= mask.H) return false;
-    return mask.bits[y * mask.W + Math.min(mask.W - 1, x)] === 1;
-  }
-
-  // ---------- laying out the LED grid on the screen ----------
-  // Square LEDs, `spacing` pixels apart. East-west is squeezed by cos(latitude) so places look the right shape.
-  function makeGrid(view, pxW, pxH, spacing) {
-    const midLat = (view.north + view.south) / 2;
-    const squeeze = Math.max(0.3, Math.cos(rad(midLat)));
-    const lonSpan = view.east - view.west, latSpan = view.north - view.south;
-    const fitCols = Math.floor(pxW / spacing), fitRows = Math.floor(pxH / spacing);
-    const dy = Math.max(latSpan / fitRows, (lonSpan * squeeze) / fitCols); // degrees of latitude per LED
-    const dx = dy / squeeze;
-    const cols = Math.min(fitCols, Math.ceil(lonSpan / dx)), rows = Math.min(fitRows, Math.ceil(latSpan / dy));
-    // Center the box on the view's middle.
-    const midLon = (view.east + view.west) / 2;
-    const west = midLon - (cols * dx) / 2, north = midLat + (rows * dy) / 2;
-    const ox = Math.round((pxW - cols * spacing) / 2 + spacing / 2), oy = Math.round((pxH - rows * spacing) / 2 + spacing / 2);
-    return { cols, rows, west, north, dx, dy, ox, oy, spacing };
-  }
-  function toCell(g, lat, lon) {
-    let x = (lon - g.west) / g.dx;
-    if (x < 0) x += 360 / g.dx; else if (x >= g.cols && lon - 360 >= g.west) x -= 360 / g.dx;
-    const c = Math.floor(x), r = Math.floor((g.north - lat) / g.dy);
-    return c >= 0 && c < g.cols && r >= 0 && r < g.rows ? [c, r] : null;
-  }
-  const cellCenter = (g, c, r) => [g.north - (r + 0.5) * g.dy, g.west + (c + 0.5) * g.dx];
-  const cellPx = (g, c, r) => [g.ox + c * g.spacing, g.oy + r * g.spacing];
-
-  // Which LEDs are land: looks at 9 spots in each LED's square and calls it land if at least 2 are.
-  function landCells(g, mask) {
-    const out = new Uint8Array(g.cols * g.rows);
-    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
-      let hits = 0;
-      for (let i = 0; i < 3 && hits < 2; i++) for (let j = 0; j < 3 && hits < 2; j++) {
-        const lat = g.north - (r + (i + 0.5) / 3) * g.dy, lon = g.west + (c + (j + 0.5) / 3) * g.dx;
-        if (isLand(mask, lat, ((lon + 540) % 360) - 180)) hits++;
-      }
-      if (hits >= 2) out[r * g.cols + c] = 1;
+  // Keeps longitudes continuous so a track across the date line (say, Alaska to Asia) doesn't jump the whole way round the map.
+  function unwrap(path) {
+    const out = [];
+    for (let i = 0; i < path.length; i++) {
+      let lon = path[i][1];
+      if (i) { const prev = out[i - 1][1]; while (lon - prev > 180) lon -= 360; while (lon - prev < -180) lon += 360; }
+      out.push([path[i][0], lon]);
     }
     return out;
   }
 
-  // The lit LEDs: places (bright, they twinkle) and tracks (a steady line of dots).
-  // Returns a Map from cell number (row * cols + col) to { place, color, names }.
-  function litCells(g, layers) {
-    const lit = new Map();
-    const set = (cell, color, place, name) => {
-      const k = cell[1] * g.cols + cell[0];
-      const cur = lit.get(k);
-      if (!cur) lit.set(k, { c: cell[0], r: cell[1], color, place, names: name ? [name] : [] });
-      else { if (place && !cur.place) { cur.place = true; cur.color = color; } if (name && !cur.names.includes(name)) cur.names.push(name); }
-    };
-    for (const L of layers) {
-      if (L.on === false) continue;
-      for (const t of L.tracks || []) {
-        for (let i = 1; i < t.length; i++) {
-          const a = t[i - 1], b = t[i];
-          let dLon = b[1] - a[1]; if (dLon > 180) dLon -= 360; if (dLon < -180) dLon += 360;
-          const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]) / g.dy, Math.abs(dLon) / g.dx) * 2));
-          for (let s = 0; s <= steps; s++) {
-            const f = s / steps, lon = a[1] + dLon * f;
-            const cell = toCell(g, a[0] + (b[0] - a[0]) * f, ((lon + 540) % 360) - 180);
-            if (cell) set(cell, L.color, false, null);
-          }
-        }
-      }
-      for (const p of L.places || []) { const cell = toCell(g, p.lat, p.lon); if (cell) set(cell, L.color, true, p.name); }
-    }
-    return lit;
-  }
+  // What is drawn: every track, and places only from layers that have no tracks (typed-in places, say).
+  const drawnPlaces = (L) => ((L.tracks || []).length ? [] : L.places || []);
 
-  // A view that fits everything that is lit, with a margin, and never smaller than about a state.
+  // A view that fits everything drawn, with a margin, and never smaller than about a state.
   function fitView(layers) {
     const pts = [];
     for (const L of layers) {
       if (L.on === false) continue;
-      for (const p of L.places || []) pts.push([p.lat, p.lon]);
+      for (const p of drawnPlaces(L)) pts.push([p.lat, p.lon]);
       for (const t of L.tracks || []) for (const p of t) pts.push(p);
     }
     if (!pts.length) return { ...VIEWS[0], id: "mine", label: VIEWS[4].label };
@@ -225,7 +152,8 @@
       cur.push(t[i]);
     }
     if (cur.length > 1) out.push(cur);
-    return out;
+    // When a track was cut up, leave out scraps of one or two readings (a tracker waking up on the way to the airport).
+    return out.length > 1 ? out.filter((p) => p.length > 2) : out;
   }
 
   function parseKML(xml, fileName = "") {
@@ -307,7 +235,7 @@
   }
 
   const api = {
-    KM_PER_MI, VIEWS, COLORS, decodeLand, isLand, makeGrid, toCell, cellCenter, cellPx, landCells, litCells, fitView, viewById,
+    KM_PER_MI, VIEWS, COLORS, unwrap, drawnPlaces, fitView, viewById,
     haversine, thinPath, totals, text, coords, townFromAddress, findStops, splitTrack, parseKML, newLayer, addPlace, cleanData, tickerNames, sampleLayer,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

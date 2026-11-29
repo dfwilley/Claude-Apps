@@ -25,8 +25,8 @@ Travel Map is now in **Settings › Applications › Manage Installed Applicatio
 
 ## Using it
 
-- **◀ ▶** on the remote changes the map: the world, North America, the United States, Europe, and everywhere you've been.
+- **◀ ▶** on the remote changes the map: the world, North America, the United States, Europe, all your travels, and each trip on its own.
+- The map pictures come over the internet, so the Fire TV needs to be online. Your trips stay on the Fire TV.
 - **OK** opens the menu. It shows a code to scan with your phone. The phone page lets you send KML or KMZ files from Google Earth, type in a place, and hide or delete things on the map. The phone must be on the same Wi-Fi as the TV.
 - **Back** closes the menu, or leaves the app.
 
-Your places are kept on the Fire TV only.
