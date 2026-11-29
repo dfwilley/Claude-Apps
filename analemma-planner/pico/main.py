@@ -13,7 +13,7 @@
 # the clock when the Pico is plugged into the PC, which is why it can look right there and wrong alone.)
 # Until the clock is set, the picture already on the panel is left alone and the Pico keeps trying.
 
-VERSION = "1.5"  # matches the version shown at the bottom of the planner page
+VERSION = "1.6"  # matches the version shown at the bottom of the planner page
 
 import time
 import framebuf
