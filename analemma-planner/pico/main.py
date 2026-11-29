@@ -26,7 +26,11 @@ INK = BLACK if getattr(A, "DARK_ON_LIGHT", True) else 1 - BLACK  # colour of the
 PAPER = 1 - INK
 
 
+clock_is_utc = False  # True once the internet has set the clock (Thonny sets it to local time instead)
+
+
 def set_clock_from_internet():
+    global clock_is_utc
     if not WIFI_NAME:
         return
     try:
@@ -43,6 +47,7 @@ def set_clock_from_internet():
             for _ in range(3):
                 try:
                     ntptime.settime()  # sets the clock to UTC
+                    clock_is_utc = True
                     break
                 except Exception:
                     time.sleep(2)
@@ -58,7 +63,8 @@ def clock_is_set():
 
 
 def local_now():
-    return time.localtime(time.time() + int(A.UTC_OFFSET * 3600 if WIFI_NAME else 0))
+    # only shift to local time if the clock came from the internet; if Thonny set it, it is already local
+    return time.localtime(time.time() + int(A.UTC_OFFSET * 3600 if clock_is_utc else 0))
 
 
 def day_of_year(t):
