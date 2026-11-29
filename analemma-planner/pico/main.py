@@ -8,8 +8,12 @@
 #   epd.py            Waveshare's MicroPython driver for the 7.5 inch panel, renamed to epd.py
 #                     (from github.com/waveshareteam/Pico_ePaper_Code, folder "python")
 #
-# The Pico has no clock battery. On a Pico W, fill in your Wi-Fi below and it sets the date from the
-# internet. On a plain Pico, set the date in Thonny before starting, or add a clock module.
+# The Pico has no clock battery, so after a power cut its clock starts again at January 1. On a Pico W,
+# fill in your Wi-Fi below and it sets the date from the internet each time it starts. (Thonny also sets
+# the clock when the Pico is plugged into the PC, which is why it can look right there and wrong alone.)
+# Until the clock is set, the picture already on the panel is left alone and the Pico keeps trying.
+
+VERSION = "1.6"  # matches the version shown at the bottom of the planner page
 
 import time
 import framebuf
@@ -24,7 +28,11 @@ INK = BLACK if getattr(A, "DARK_ON_LIGHT", True) else 1 - BLACK  # colour of the
 PAPER = 1 - INK
 
 
+clock_is_utc = False  # True once the internet has set the clock (Thonny sets it to local time instead)
+
+
 def set_clock_from_internet():
+    global clock_is_utc
     if not WIFI_NAME:
         return
     try:
@@ -38,14 +46,27 @@ def set_clock_from_internet():
                 break
             time.sleep(1)
         if w.isconnected():
-            ntptime.settime()  # sets the clock to UTC
+            for _ in range(3):
+                try:
+                    ntptime.settime()  # sets the clock to UTC
+                    clock_is_utc = True
+                    break
+                except Exception:
+                    time.sleep(2)
+        else:
+            print("Could not join the Wi-Fi", WIFI_NAME)
         w.active(False)
     except Exception as e:
         print("No internet time:", e)
 
 
+def clock_is_set():
+    return time.localtime()[0] >= 2025  # a Pico that has just started thinks it is 2021
+
+
 def local_now():
-    return time.localtime(time.time() + int(A.UTC_OFFSET * 3600 if WIFI_NAME else 0))
+    # only shift to local time if the clock came from the internet; if Thonny set it, it is already local
+    return time.localtime(time.time() + int(A.UTC_OFFSET * 3600 if clock_is_utc else 0))
 
 
 def day_of_year(t):
@@ -239,9 +260,17 @@ def refresh(now):
 
 
 def main():
+    print("Pico Analemma Planner main.py version", VERSION)
     set_clock_from_internet()
     shown = None
     while True:
+        if not clock_is_set():
+            if not WIFI_NAME:
+                print("The clock is not set. Put your Wi-Fi name and password at the top of main.py.")
+            print("Leaving the picture as it is and trying again in 5 minutes.")
+            time.sleep(5 * 60)
+            set_clock_from_internet()
+            continue
         now = local_now()
         if now[7] != shown:
             refresh(now)

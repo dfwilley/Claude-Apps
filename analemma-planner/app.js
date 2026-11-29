@@ -9,6 +9,8 @@
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const keep = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: fine */ } };
+  $("#verTop").textContent = "Version " + A.VERSION;
+  $("#version").textContent = "Version " + A.VERSION + ", " + A.BUILT + ". The main.py it downloads is version " + A.VERSION + " too; Thonny's Shell shows the version when the Pico starts.";
   let S = A.clean(Object.assign(load(), { year: load().year || new Date().getFullYear() }));
 
   function toast(msg, ms = 2600) {
@@ -164,7 +166,7 @@
     if (kind === "bin") return save(devicePack().bin, "analemma.bin", "application/octet-stream");
     if (kind === "py") return save(devicePack().py, "analemma_data.py", "text/x-python");
     if (kind === "main") {
-      try { const r = await fetch("pico/main.py"); if (!r.ok) throw 0; return save(await r.text(), "main.py", "text/x-python"); }
+      try { const r = await fetch("pico/main.py", { cache: "no-cache" }); if (!r.ok) throw 0; return save(await r.text(), "main.py", "text/x-python"); }
       catch { return toast("Couldn't load main.py. Check the connection and try again."); }
     }
     if (kind === "copy") {
