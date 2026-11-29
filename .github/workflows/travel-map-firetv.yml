@@ -33,7 +33,8 @@ jobs:
       - name: Build the Fire TV app (.apk)
         working-directory: native/travel-map
         run: |
-          gradle --no-daemon assembleRelease
+          # Maven Central sometimes answers "too many requests"; wait and try again.
+          for i in 1 2 3; do gradle --no-daemon assembleRelease && break; [ $i = 3 ] && exit 1; echo "::warning::Download failed, trying again in $((i*60)) seconds"; sleep $((i*60)); done
           cp app/build/outputs/apk/release/app-release.apk Travel-Map.apk
           ls -l Travel-Map.apk
 
