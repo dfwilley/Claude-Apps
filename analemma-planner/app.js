@@ -164,7 +164,7 @@
     if (kind === "bin") return save(devicePack().bin, "analemma.bin", "application/octet-stream");
     if (kind === "py") return save(devicePack().py, "analemma_data.py", "text/x-python");
     if (kind === "main") {
-      try { const r = await fetch("pico/main.py"); if (!r.ok) throw 0; return save(await r.text(), "main.py", "text/x-python"); }
+      try { const r = await fetch("pico/main.py", { cache: "no-cache" }); if (!r.ok) throw 0; return save(await r.text(), "main.py", "text/x-python"); }
       catch { return toast("Couldn't load main.py. Check the connection and try again."); }
     }
     if (kind === "copy") {
