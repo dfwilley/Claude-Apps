@@ -9,6 +9,7 @@
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const keep = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: fine */ } };
+  $("#version").textContent = "Version " + A.VERSION + ", " + A.BUILT + ". The main.py it downloads is version " + A.VERSION + " too; Thonny's Shell shows the version when the Pico starts.";
   let S = A.clean(Object.assign(load(), { year: load().year || new Date().getFullYear() }));
 
   function toast(msg, ms = 2600) {

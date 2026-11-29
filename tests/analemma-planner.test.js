@@ -143,6 +143,13 @@ print('%.2f %.2f' % (d, e))`;
 } else console.log("(python3 not found: skipped the Python checks)");
 fs.rmSync(tmp, { recursive: true, force: true });
 
+// ---------- the page and the Pico script carry the same version ----------
+{
+  const py = fs.readFileSync(path.join(__dirname, "../analemma-planner/pico/main.py"), "utf8");
+  const m = py.match(/^VERSION = "([^"]+)"/m);
+  assert(m && m[1] === A.VERSION, "main.py VERSION matches core.js VERSION");
+}
+
 // ---------- offline list covers every file the page needs ----------
 const sw = fs.readFileSync(path.join(__dirname, "../analemma-planner/sw.js"), "utf8");
 for (const f of ["index.html", "style.css", "core.js", "app.js", "manifest.webmanifest", "icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "pico/main.py"]) {

@@ -5,6 +5,8 @@
 
   const D = Math.PI / 180;
   const sin = (d) => Math.sin(d * D), cos = (d) => Math.cos(d * D), tan = (d) => Math.tan(d * D);
+  // The version shown on the page. pico/main.py carries the same number (the test checks), so you can tell they match.
+  const VERSION = "1.5", BUILT = "November 29, 2026";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const wrap = (a, m) => ((a % m) + m) % m;
 
@@ -577,7 +579,7 @@ ${rows.join("\n")}
   const api = {
     solar, sunAt, vec, momentOf, yearOfSun, seasons, sunTimes, dayOfYear, dateOf, daysIn, isLeap,
     clock, hourWord, deg, fastSlow, dateWord, MONTHS, DEFAULTS, clean, scene, camera, wallXY, floorXY,
-    toPanel, pointToPanel, packHLSB, bmp1, cHeader, picoData, csv,
+    toPanel, pointToPanel, packHLSB, bmp1, cHeader, picoData, csv, VERSION, BUILT,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.APL = api;
