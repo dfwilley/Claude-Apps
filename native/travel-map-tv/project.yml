@@ -1,0 +1,44 @@
+name: TravelMapTV
+options:
+  bundleIdPrefix: com.dfwilley
+  deploymentTarget:
+    tvOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  TravelMapTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: TravelMapTV
+        excludes: [bridge.js]
+      - path: TravelMapTV/bridge.js
+        buildPhase: resources
+      # The web app's own rules and phone page, copied in as they are.
+      - path: ../../travel-map/core.js
+        buildPhase: resources
+      - path: ../../travel-map/phone.html
+        buildPhase: resources
+    info:
+      path: TravelMapTV/Info.plist
+      properties:
+        CFBundleDisplayName: Travel Map
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Travel Map lets your phone send Google Earth files to the TV over your home Wi-Fi.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dfwilley.travelmap
+        TARGETED_DEVICE_FAMILY: "3"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+schemes:
+  TravelMapTV:
+    build:
+      targets:
+        TravelMapTV: all

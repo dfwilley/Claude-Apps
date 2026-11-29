@@ -73,7 +73,7 @@ def main():
             (a["attributes"]["name"], a["attributes"]["bundleId"]) for a in seen] or "none")
         sys.exit(
             "::error::No app record in App Store Connect yet. One-time fix: "
-            "appstoreconnect.apple.com > Apps > + > New App > Platform iOS, "
+            f"appstoreconnect.apple.com > Apps > + > New App > Platform {os.environ.get('APP_PLATFORM', 'iOS')}, "
             f"Name '{name}', Bundle ID {bundle_id}, SKU any text "
             "(e.g. the bundle ID), User Access Full Access > Create. "
             "Then re-run this build.")

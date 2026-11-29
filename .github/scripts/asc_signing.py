@@ -70,7 +70,7 @@ def create(bundle_id, work):
     name = f"GitHub TestFlight {bundle_id} {int(time.time())}"
     prof = call("POST", "/profiles", {"data": {
         "type": "profiles",
-        "attributes": {"name": name, "profileType": "IOS_APP_STORE"},
+        "attributes": {"name": name, "profileType": os.environ.get("SIGN_PROFILE_TYPE", "IOS_APP_STORE")},
         "relationships": {
             "bundleId": {"data": {"type": "bundleIds", "id": bid}},
             "certificates": {"data": [{"type": "certificates", "id": cert_id}]}}}})["data"]

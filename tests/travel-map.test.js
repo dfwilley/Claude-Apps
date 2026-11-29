@@ -87,4 +87,46 @@ assert.equal(TM.cleanData(null).layers.length, 0);
 const s = TM.cleanData({ layers: [TM.sampleLayer()] }).layers[0];
 assert(s.sample && s.places.length >= 5 && s.tracks.length >= 1);
 
+
+// ---------- the Apple TV app's rules (native/travel-map-tv/TravelMapTV/bridge.js) ----------
+const TVB = require(path.join(__dirname, "../native/travel-map-tv/TravelMapTV/bridge.js"));
+const fresh = TVB.load("{}", "{}");
+assert(fresh.hasSample && fresh.lines.length >= 2 && fresh.view.id === "mine", "starts with the sample trips, fitted");
+assert.equal(TVB.load("not json", "nor this").layers.length, 1, "bad saved data starts over with the sample");
+const tvKml = `<kml><Document><name>Made-up Road Trip</name><Placemark><name>Drive</name><LineString><coordinates>-110.9,32.2 -112.0,33.4 -112.14,36.05</coordinates></LineString></Placemark></Document></kml>`;
+let snap = TVB.handle(JSON.stringify({ type: "kml", name: "trip.kml", text: tvKml }));
+assert(!snap.hasSample && snap.layers.length === 1, "a real trip replaces the sample");
+assert.equal(snap.view.label, "Made-up Road Trip", "the map jumps to the new trip");
+assert(/Added "Made-up Road Trip": 0 places and 1 track/.test(snap.note), snap.note);
+assert(snap.miles > 200 && snap.trips === 1);
+const tid = snap.layers[0].id;
+assert(snap.views.some((v) => v.id === "layer:" + tid));
+assert(/isn't a KML/.test(TVB.handle(JSON.stringify({ type: "kml", name: "x.kml", text: "hello" })).note));
+snap = TVB.handle(JSON.stringify({ type: "place", name: "Juneau", lat: 58.3, lon: -134.4 }));
+assert.equal(snap.dots.length, 1, "typed places show as dots");
+assert.equal(snap.ticker, "Juneau");
+// Stepping goes round the list of views
+const nv = snap.views.length;
+for (let i = 0; i < nv; i++) snap = TVB.step(1);
+assert.equal(snap.view.id, "layer:" + tid);
+// Hiding a trip takes its view away; deleting it too
+snap = TVB.handle(JSON.stringify({ type: "toggle", id: tid }));
+assert(!snap.views.some((v) => v.id === "layer:" + tid) && snap.view.id === "mine");
+snap = TVB.toggle(tid);
+snap = TVB.handle(JSON.stringify({ type: "delete", id: tid }));
+assert.equal(snap.layers.length, 1); assert(/Deleted/.test(snap.note));
+// Settings cycle round
+assert.equal(TVB.nextStyle().settings.style, "satellite");
+assert.equal(TVB.nextStyle().styleLabel, "Dark");
+assert.equal(TVB.nextCycle().settings.cycle, 90);
+assert.equal(TVB.nextCycle().cycleLabel, "off");
+// Saved data reloads the same
+const again = TVB.load(JSON.stringify(snap.data), JSON.stringify(TVB.snapshot().settings));
+assert.equal(again.layers.length, 1); assert(!again.hasSample);
+// Tracks over the date line are cut into pieces MapKit can draw
+assert.deepEqual(TVB.mapLines([[60, 170], [60, 190], [61, 200]]), [[[60, 170]], [[60, -170], [61, -160]]].filter((x) => x.length > 1));
+assert.deepEqual(TVB.mapLines([[30, -100], [31, -101]]), [[[30, -100], [31, -101]]]);
+// The phone page's list leaves out the menu's wording
+assert(snap.phone.layers[0].name && snap.phone.layers[0].detail === undefined);
+
 console.log("travel-map: all tests passed");
