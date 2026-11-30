@@ -14,7 +14,7 @@
 # the time, draws the picture, and goes back to sleep. While it sleeps Thonny cannot reach it. To get
 # back in, press the RST button on the board and then Stop in Thonny within a minute.
 
-VERSION = "FB 0.1"
+VERSION = "FB 0.2"
 
 import gc
 gc.collect()
@@ -28,13 +28,14 @@ import analemma_data as A
 WIFI_NAME = ""      # your Wi-Fi name (2.4 GHz)
 WIFI_PASSWORD = ""
 
-# Which FireBeetle pin each wire from the e-paper driver board goes to (GPIO numbers, printed on the board)
-PIN_CLK = 18    # CLK  -> 18/SCK
-PIN_DIN = 23    # DIN  -> 23/MOSI
-PIN_CS = 4      # CS   -> 4/D12
-PIN_DC = 25     # DC   -> 25/D2
-PIN_RST = 26    # RST  -> 26/D3
-PIN_BUSY = 13   # BUSY -> 13/D7
+# Which FireBeetle pin each wire from the e-paper driver board goes to. These are for the FireBeetle
+# ESP32 V4.0 (DFR0478); go by the IO numbers printed on the board.
+PIN_CLK = 18    # CLK  -> SCK / IO18
+PIN_DIN = 23    # DIN  -> MOSI / IO23
+PIN_CS = 27     # CS   -> IO27 / D4
+PIN_DC = 25     # DC   -> IO25 / D2
+PIN_RST = 26    # RST  -> IO26 / D3
+PIN_BUSY = 13   # BUSY -> IO13 / D7
 
 FLIP_BLACK_WHITE = False   # change to True if the picture comes out as a negative
 STAY_AWAKE_AT_START = 60   # seconds awake after power-up or RST, so Thonny can get in

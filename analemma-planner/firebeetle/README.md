@@ -9,8 +9,9 @@ FireBeetle.** Expect a round or two of fixes.
 
 ## What you need
 
-- FireBeetle ESP32 (this guide uses the pin labels of the FireBeetle 2 ESP32-E; the original FireBeetle
-  ESP32 has the same GPIO numbers)
+- DFRobot FireBeetle ESP32 IoT Microcontroller, board **V4.0** (DFR0478). The pin names below are for
+  this board. On a FireBeetle 2 ESP32-E, IO27 is taken by a button: use 4 / D12 for CS and set
+  `PIN_CS = 4` in `main.py`.
 - Waveshare e-Paper Driver HAT (the small adapter board) and its 8 or 9 wire lead
 - The 7.5 inch e-paper panel (unplug its ribbon from the Pico board)
 - A 3.7 V lithium battery with a PH2.0 plug (optional; it also runs from USB)
@@ -34,16 +35,20 @@ board, and each FireBeetle pin by the number printed on the FireBeetle.
 |---|---|---|
 | VCC | 3V3 | power for the driver board |
 | GND | GND | ground |
-| DIN | 23 / MOSI | picture data |
-| CLK | 18 / SCK | clock for the data |
-| CS | 4 / D12 | chip select |
-| DC | 25 / D2 | data or command |
-| RST | 26 / D3 | reset |
-| BUSY | 13 / D7 | the panel says "wait" |
+| DIN | MOSI / IO23 | picture data |
+| CLK | SCK / IO18 | clock for the data |
+| CS | IO27 / D4 | chip select |
+| DC | IO25 / D2 | data or command |
+| RST | IO26 / D3 | reset |
+| BUSY | IO13 / D7 | the panel says "wait" |
 | PWR (only on newer boards) | 3V3 | switches the panel's power on |
 
 If your lead has a ninth wire marked PWR, it must go to 3V3 as well, or the panel stays off. Both VCC
-and PWR go to 3V3, so you may need to join them. Do not use the 5 V (VCC/USB) pin.
+and PWR go to 3V3, so you may need to join them. Do not use the VCC pin: it carries the USB or
+battery voltage, not 3.3 V.
+
+The pin names in the table are from memory of DFRobot's pinout picture. Go by the **IO numbers**
+printed on your board; if a label differs but the number matches, the number wins.
 
 If you would rather use different pins, change the `PIN_...` numbers near the top of `main.py`.
 
@@ -57,8 +62,9 @@ If you would rather use different pins, change the `PIN_...` numbers near the to
 4. Close the box. Thonny's Shell should show `MicroPython ... ESP32` and `>>>`.
 
 If the install stops at "Connecting......" with "Wrong boot mode detected", put the board in download
-mode by hand: push a jumper wire between **0 / D5** and **GND**, press **RST**, and click Install
-again. When it finishes, pull the wire out and press RST. (The ESP32-E has no BOOT button.)
+mode by hand. If the board has a button marked **BOOT**, hold it down, click Install, and let go once
+it starts writing. If it has no BOOT button, push a jumper wire between **IO0** and **GND**, press
+**RST**, and click Install again; when it finishes, pull the wire out and press RST.
 
 ## 4. Copy the three files
 
@@ -90,7 +96,6 @@ While the board sleeps, Thonny can't reach it. Press the **RST** button on the F
 - Plug a 3.7 V lithium battery into the PH2.0 socket. **Check the plug's red wire lines up with the +
   mark on the board first**: batteries from other makers are sometimes wired the other way round, and
   a reversed battery can damage the board. USB charges the battery.
-- For the lowest sleep current on the FireBeetle 2 ESP32-E, cut the small "low power" solder pad.
-  DFRobot says this saves about 0.5 mA; it also turns off the coloured light when on battery.
+- DFRobot describes this board as low power, but its page gives no measured deep-sleep figure.
 - The driver board draws a little of its own while the FireBeetle sleeps. How much is not yet
   measured.
