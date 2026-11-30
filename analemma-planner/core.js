@@ -6,7 +6,17 @@
   const D = Math.PI / 180;
   const sin = (d) => Math.sin(d * D), cos = (d) => Math.cos(d * D), tan = (d) => Math.tan(d * D);
   // The version shown on the page. pico/main.py carries the same number (the test checks), so you can tell they match.
-  const VERSION = "1.7", BUILT = "November 30, 2026";
+  const VERSION = "1.8", BUILT = "November 30, 2026";
+  // Writes, at the top of main.py's notes, which planner version handed the file out and when.
+  function stampMain(py, when) {
+    const d = when || new Date();
+    const date = MONTHS_LONG[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
+    const own = (py.match(/^VERSION = "([^"]+)"/m) || [])[1];
+    let line = "# Downloaded from Pico Analemma Planner version " + VERSION + " on " + date + ".";
+    if (own && own !== VERSION) line += " (This main.py is version " + own + ": reload the planner and download again.)";
+    return line + "\n#\n" + py;
+  }
+  const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const wrap = (a, m) => ((a % m) + m) % m;
 
@@ -579,7 +589,7 @@ ${rows.join("\n")}
   const api = {
     solar, sunAt, vec, momentOf, yearOfSun, seasons, sunTimes, dayOfYear, dateOf, daysIn, isLeap,
     clock, hourWord, deg, fastSlow, dateWord, MONTHS, DEFAULTS, clean, scene, camera, wallXY, floorXY,
-    toPanel, pointToPanel, packHLSB, bmp1, cHeader, picoData, csv, VERSION, BUILT,
+    toPanel, pointToPanel, packHLSB, bmp1, cHeader, picoData, csv, VERSION, BUILT, stampMain,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.APL = api;

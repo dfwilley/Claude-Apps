@@ -148,6 +148,12 @@ fs.rmSync(tmp, { recursive: true, force: true });
   const py = fs.readFileSync(path.join(__dirname, "../analemma-planner/pico/main.py"), "utf8");
   const m = py.match(/^VERSION = "([^"]+)"/m);
   assert(m && m[1] === A.VERSION, "main.py VERSION matches core.js VERSION");
+  // the downloaded copy says which planner version handed it out, and warns if the two differ
+  const stamped = A.stampMain(py, new Date(2026, 10, 30));
+  assert(stamped.startsWith(`# Downloaded from Pico Analemma Planner version ${A.VERSION} on November 30, 2026.\n#\n# Pico Analemma Planner:`), "main.py is stamped with the planner version");
+  assert(!stamped.split("\n")[0].includes("reload"), "no warning when the versions match");
+  assert(A.stampMain(py.replace(/^VERSION = "[^"]+"/m, 'VERSION = "0.1"')).split("\n")[0].includes("This main.py is version 0.1"), "warns when the versions differ");
+  if (pyOK) execFileSync("python3", ["-I", "-c", "import ast,sys;ast.parse(sys.stdin.read())"], { input: stamped });
 }
 
 // ---------- offline list covers every file the page needs ----------
