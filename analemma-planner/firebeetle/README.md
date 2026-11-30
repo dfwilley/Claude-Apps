@@ -56,6 +56,10 @@ If you would rather use different pins, change the `PIN_...` numbers near the to
    variant **Espressif ESP32 / WROOM**, the newest version, then **Install**. It takes about a minute.
 4. Close the box. Thonny's Shell should show `MicroPython ... ESP32` and `>>>`.
 
+If the install stops at "Connecting......" with "Wrong boot mode detected", put the board in download
+mode by hand: push a jumper wire between **0 / D5** and **GND**, press **RST**, and click Install
+again. When it finishes, pull the wire out and press RST. (The ESP32-E has no BOOT button.)
+
 ## 4. Copy the three files
 
 1. In the planner web page, make the picture as before and download **analemma.bin** and
