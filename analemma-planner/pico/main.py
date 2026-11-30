@@ -13,7 +13,7 @@
 # the clock when the Pico is plugged into the PC, which is why it can look right there and wrong alone.)
 # Until the clock is set, the picture already on the panel is left alone and the Pico keeps trying.
 
-VERSION = "1.8"  # matches the version shown at the bottom of the planner page
+VERSION = "1.9"  # matches the version shown at the bottom of the planner page
 
 import gc
 import time
@@ -23,19 +23,28 @@ import analemma_data as A
 WIFI_NAME = ""      # your Wi-Fi name, Pico W only (leave blank to skip)
 WIFI_PASSWORD = ""
 
+# Saving power, for running from a battery. Between updates the Pico goes into its low-power sleep
+# (a few mA, against about 25 mA awake). While it sleeps, Thonny cannot reach it: to get back in,
+# unplug the Pico, plug it into the PC, and press Stop in Thonny during the first two minutes.
+SAVE_POWER = True         # False keeps the Pico awake all the time
+STAY_AWAKE_AT_START = 120  # seconds awake after power-up, so Thonny can get in
+
 W, H = 800, 480
 BLACK = 1 if A.ONE_IS_BLACK else 0
 INK = BLACK if getattr(A, "DARK_ON_LIGHT", True) else 1 - BLACK  # colour of the dot and the text
 PAPER = 1 - INK
 
 
+lost = 0  # seconds the clock missed while asleep (only on Picos whose clock stops in low-power sleep)
 clock_is_utc = False  # True once the internet has set the clock (Thonny sets it to local time instead)
 
 
 def set_clock_from_internet():
-    global clock_is_utc
+    # returns True if the internet set the clock
+    global clock_is_utc, lost
     if not WIFI_NAME:
-        return
+        return False
+    ok = False
     try:
         import network
         import ntptime
@@ -51,14 +60,20 @@ def set_clock_from_internet():
                 try:
                     ntptime.settime()  # sets the clock to UTC
                     clock_is_utc = True
+                    lost = 0
+                    ok = True
                     break
                 except Exception:
                     time.sleep(2)
         else:
             print("Could not join the Wi-Fi", WIFI_NAME)
         w.active(False)
+        off = getattr(w, "deinit", None)  # newer Picos: switch the Wi-Fi chip right off to save power
+        if off and SAVE_POWER:
+            off()
     except Exception as e:
         print("No internet time:", e)
+    return ok
 
 
 def clock_is_set():
@@ -67,7 +82,54 @@ def clock_is_set():
 
 def local_now():
     # only shift to local time if the clock came from the internet; if Thonny set it, it is already local
-    return time.localtime(time.time() + int(A.UTC_OFFSET * 3600 if clock_is_utc else 0))
+    return time.localtime(time.time() + lost + int(A.UTC_OFFSET * 3600 if clock_is_utc else 0))
+
+
+low_power = SAVE_POWER   # switched off by nap() if this Pico's sleep can't be trusted
+clock_stops = False      # True if this Pico's clock stands still while it sleeps
+
+
+def nap(seconds):
+    # Waits, in the low-power sleep when that works. Afterwards it checks the clock really moved on:
+    # some Pico software wakes at once, or stops the clock while asleep, and either would spoil the date.
+    global low_power, clock_stops, lost
+    if not low_power:
+        time.sleep(seconds)
+        return
+    was_utc = clock_is_utc
+    before = time.time() + lost
+    try:
+        import machine
+        time.sleep(0.2)  # let anything being printed finish
+        machine.lightsleep(seconds * 1000)
+    except Exception as e:
+        low_power = False
+        note("Low-power sleep isn't available (%r), so staying awake instead" % e)
+        time.sleep(seconds)
+        return
+    passed = time.time() + lost - before
+    if passed >= seconds * 0.8:
+        if clock_stops:
+            set_clock_from_internet()
+        return
+    # The clock says much less time went by. Ask the internet which it was.
+    if was_utc and set_clock_from_internet():
+        real = time.time() - before
+        if real >= seconds * 0.8:
+            if not clock_stops:
+                note("The clock stops while asleep, so the time is checked after every sleep")
+            clock_stops = True
+            return
+        low_power = False
+        note("Low-power sleep ended early, so staying awake instead")
+        time.sleep(max(0, seconds - real))
+        return
+    if clock_stops:  # known to stop, and no internet just now: count the sleep by hand
+        lost += seconds - passed
+        return
+    low_power = False
+    note("Couldn't check the low-power sleep, so staying awake instead")
+    time.sleep(max(0, seconds - passed))
 
 
 def day_of_year(t):
@@ -305,12 +367,13 @@ def main():
     print("Pico Analemma Planner main.py version", VERSION)
     set_clock_from_internet()
     shown = None
+    first = SAVE_POWER
     while True:
         if not clock_is_set():
             if not WIFI_NAME:
                 print("The clock is not set. Put your Wi-Fi name and password at the top of main.py.")
             print("Leaving the picture as it is and trying again in 5 minutes.")
-            time.sleep(5 * 60)
+            nap(5 * 60)
             set_clock_from_internet()
             continue
         now = local_now()
@@ -327,7 +390,11 @@ def main():
                 time.sleep(60)
                 import machine
                 machine.reset()
-        time.sleep(30 * 60)
+        if first:
+            first = False
+            print("Staying awake for %d seconds so Thonny can get in, then sleeping between updates." % STAY_AWAKE_AT_START)
+            time.sleep(STAY_AWAKE_AT_START)
+        nap(30 * 60)
         if now[3] == 3:  # about 3 am: check the internet time again
             set_clock_from_internet()
 

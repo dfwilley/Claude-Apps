@@ -6,7 +6,7 @@
   const D = Math.PI / 180;
   const sin = (d) => Math.sin(d * D), cos = (d) => Math.cos(d * D), tan = (d) => Math.tan(d * D);
   // The version shown on the page. pico/main.py carries the same number (the test checks), so you can tell they match.
-  const VERSION = "1.8", BUILT = "November 30, 2026";
+  const VERSION = "1.9", BUILT = "November 30, 2026";
   // Writes, at the top of main.py's notes, which planner version handed the file out and when.
   function stampMain(py, when) {
     const d = when || new Date();
