@@ -156,6 +156,14 @@ fs.rmSync(tmp, { recursive: true, force: true });
   if (pyOK) execFileSync("python3", ["-I", "-c", "import ast,sys;ast.parse(sys.stdin.read())"], { input: stamped });
 }
 
+// ---------- the FireBeetle script draws exactly as the Pico's does ----------
+{
+  const cut = (f) => { const t = fs.readFileSync(path.join(__dirname, "../analemma-planner", f), "utf8"); return t.slice(t.indexOf("# ---- the sun"), t.indexOf("\ndef refresh(")); };
+  assert(cut("pico/main.py").includes("def draw_today"), "found the shared drawing code");
+  assert.strictEqual(cut("firebeetle/main.py"), cut("pico/main.py"), "firebeetle/main.py and pico/main.py share the same sun and drawing code: change both together");
+  if (pyOK) execFileSync("python3", ["-I", "-c", "import ast,sys;ast.parse(open(sys.argv[1]).read())", path.join(__dirname, "../analemma-planner/firebeetle/main.py")]);
+}
+
 // ---------- offline list covers every file the page needs ----------
 const sw = fs.readFileSync(path.join(__dirname, "../analemma-planner/sw.js"), "utf8");
 for (const f of ["index.html", "style.css", "core.js", "app.js", "manifest.webmanifest", "icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "pico/main.py"]) {
