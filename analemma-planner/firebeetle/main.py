@@ -328,7 +328,6 @@ def draw_today(fb, now):
                 tx += 8 * sc + gap
 
 
-
 def refresh(now):
     buf = PICTURE
     with open("analemma.bin", "rb") as f:
