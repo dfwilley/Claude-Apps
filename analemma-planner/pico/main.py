@@ -13,8 +13,9 @@
 # the clock when the Pico is plugged into the PC, which is why it can look right there and wrong alone.)
 # Until the clock is set, the picture already on the panel is left alone and the Pico keeps trying.
 
-VERSION = "1.6"  # matches the version shown at the bottom of the planner page
+VERSION = "1.7"  # matches the version shown at the bottom of the planner page
 
+import gc
 import time
 import framebuf
 import analemma_data as A
@@ -73,15 +74,37 @@ def day_of_year(t):
     return t[7]
 
 
+_panel = None  # the one panel object, kept for as long as the Pico runs
+
+
 def open_panel():
-    import epd
-    cls = getattr(epd, "EPD_7in5", None)
-    if cls is None:
-        for name in dir(epd):
-            if name.startswith("EPD_7in5"):
-                cls = getattr(epd, name)
-                break
-    panel = cls()
+    # The driver's picture memory is big (about half the Pico's memory), so it is made once and kept.
+    # Making a new one for every day's picture can run the Pico out of memory on the second day.
+    global _panel
+    gc.collect()
+    if _panel is not None:
+        wake = getattr(_panel, "init", None)  # wakes the panel from its sleep
+        if wake:
+            wake()
+        else:
+            _panel = None  # no way to wake this driver: start afresh
+            gc.collect()
+    if _panel is None:
+        import epd
+        cls = getattr(epd, "EPD_7in5", None)
+        if cls is None:
+            for name in dir(epd):
+                if name.startswith("EPD_7in5"):
+                    cls = getattr(epd, name)
+                    break
+        _panel = cls()
+        for name in ("image4Gray", "buffer_4Gray"):  # the grey-picture memory isn't used: give it back
+            try:
+                delattr(_panel, name)
+            except Exception:
+                pass
+        gc.collect()
+    panel = _panel
     # use the driver's own 48,000-byte picture memory so there is only one copy
     buf = None
     for name in ("buffer_1Gray", "buffer_black", "buffer", "imageblack"):
@@ -259,6 +282,25 @@ def refresh(now):
         panel.sleep()  # the picture stays on the e-paper with the power off
 
 
+def note(msg):
+    # keeps a short diary on the Pico (analemma_log.txt) so a problem overnight can be read later in Thonny
+    print(msg)
+    try:
+        t = local_now()
+        line = "%04d-%02d-%02d %02d:%02d v%s %s\n" % (t[0], t[1], t[2], t[3], t[4], VERSION, msg)
+        try:
+            with open("analemma_log.txt") as f:
+                old = f.readlines()[-40:]
+        except OSError:
+            old = []
+        with open("analemma_log.txt", "w") as f:
+            for x in old:
+                f.write(x)
+            f.write(line)
+    except Exception:
+        pass
+
+
 def main():
     print("Pico Analemma Planner main.py version", VERSION)
     set_clock_from_internet()
@@ -273,8 +315,18 @@ def main():
             continue
         now = local_now()
         if now[7] != shown:
-            refresh(now)
-            shown = now[7]
+            try:
+                refresh(now)
+                shown = now[7]
+                note("Showed %s %d" % (MONTHS[now[1] - 1], now[2]))
+            except Exception as e:
+                # don't stop for good: write down what went wrong and start the Pico afresh, as if re-plugged
+                note("Could not draw %s %d: %r" % (MONTHS[now[1] - 1], now[2], e))
+                if shown is None:
+                    raise  # the very first picture failed: show the error in Thonny
+                time.sleep(60)
+                import machine
+                machine.reset()
         time.sleep(30 * 60)
         if now[3] == 3:  # about 3 am: check the internet time again
             set_clock_from_internet()

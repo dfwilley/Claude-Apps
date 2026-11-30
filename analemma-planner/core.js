@@ -6,7 +6,7 @@
   const D = Math.PI / 180;
   const sin = (d) => Math.sin(d * D), cos = (d) => Math.cos(d * D), tan = (d) => Math.tan(d * D);
   // The version shown on the page. pico/main.py carries the same number (the test checks), so you can tell they match.
-  const VERSION = "1.6", BUILT = "November 29, 2026";
+  const VERSION = "1.7", BUILT = "November 30, 2026";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const wrap = (a, m) => ((a % m) + m) % m;
 
