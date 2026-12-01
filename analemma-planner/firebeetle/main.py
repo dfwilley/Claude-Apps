@@ -14,7 +14,7 @@
 # the time, draws the picture, and goes back to sleep. While it sleeps Thonny cannot reach it. To get
 # back in, press the RST button on the board and then Stop in Thonny within a minute.
 
-VERSION = "FB 0.3"
+VERSION = "FB 0.4"
 
 import gc
 gc.collect()
@@ -39,6 +39,12 @@ PIN_BUSY = 13   # BUSY -> IO13 / D7
 PIN_PWR = 4     # PWR  -> IO4. Switches the panel's power off while the board sleeps, to save the battery.
                 # Use None if PWR is wired straight to 3V3, or the driver board has no PWR pin.
 
+# The small status line along the bottom of the picture: battery left and the last Wi-Fi address.
+STATUS_LINE = True
+STATUS_SIZE = 1          # 1 is small (letters about 1.6 mm tall); 2 is twice that
+PIN_BATTERY = 36         # A0 / IO36 reads the battery on the FireBeetle ESP32 (see README); None for no battery reading
+BATTERY_DIVIDER = 2.0    # the board halves the battery voltage before the pin
+
 FLIP_BLACK_WHITE = False   # change to True if the picture comes out as a negative
 STAY_AWAKE_AT_START = 60   # seconds awake after power-up or RST, so Thonny can get in
 WAKE_MINUTES_AFTER_MIDNIGHT = 10
@@ -48,11 +54,13 @@ BLACK = 1 if A.ONE_IS_BLACK else 0
 INK = BLACK if getattr(A, "DARK_ON_LIGHT", True) else 1 - BLACK  # colour of the dot and the text
 PAPER = 1 - INK
 
+last_ip = ""  # the address the Wi-Fi router gave the board this time
 clock_is_utc = False  # True when the internet set the clock (Thonny sets it to local time instead)
 
 
 def set_clock_from_internet():
     # returns True if the internet set the clock
+    global last_ip
     if not WIFI_NAME:
         return False
     ok = False
@@ -67,6 +75,10 @@ def set_clock_from_internet():
                 break
             time.sleep(0.5)
         if w.isconnected():
+            try:
+                last_ip = w.ifconfig()[0]
+            except Exception:
+                pass
             for _ in range(3):
                 try:
                     ntptime.settime()  # sets the clock to UTC
@@ -97,6 +109,42 @@ def local_now():
 
 def day_of_year(t):
     return t[7]
+
+
+def battery():
+    # returns (volts, percent left) for a lithium battery, or None if it can't be read
+    if PIN_BATTERY is None:
+        return None
+    try:
+        adc = machine.ADC(machine.Pin(PIN_BATTERY))
+        adc.atten(machine.ADC.ATTN_11DB)
+        n = 16
+        if hasattr(adc, "read_uv"):
+            v = sum(adc.read_uv() for _ in range(n)) / n / 1000000
+        else:
+            v = sum(adc.read() for _ in range(n)) / n / 4095 * 3.6
+        v *= BATTERY_DIVIDER
+    except Exception:
+        return None
+    if v < 2.5 or v > 5:  # not a battery: the pin isn't connected to one
+        return None
+    table = ((4.15, 100), (4.0, 85), (3.9, 70), (3.8, 50), (3.7, 30), (3.6, 15), (3.5, 7), (3.3, 0))
+    if v >= table[0][0]:
+        return v, 100
+    for (v1, p1), (v0, p0) in zip(table, table[1:]):
+        if v >= v0:
+            return v, int(p0 + (p1 - p0) * (v - v0) / (v1 - v0) + 0.5)
+    return v, 0
+
+
+def status_text():
+    parts = []
+    if PIN_BATTERY is not None:
+        b = battery()
+        parts.append("Batt %d%% %.2fV" % (b[1], b[0]) if b else "Batt ?")
+    if last_ip:
+        parts.append("IP " + last_ip)
+    return "  ".join(parts)
 
 
 # ---- the e-paper panel (Waveshare 7.5 inch V2, 800 x 480, black and white) ----
@@ -357,12 +405,27 @@ def refresh(now):
         f.readinto(buf)
     fb = framebuf.FrameBuffer(buf, W, H, framebuf.MONO_HLSB)
     draw_today(fb, now)
+    if STATUS_LINE:
+        draw_status(fb, status_text())
     gc.collect()
     panel = Panel()
     panel.init()
     took = panel.show(buf, A.ONE_IS_BLACK)
     panel.sleep()
     return took
+
+
+def draw_status(fb, s):
+    # one small line along the bottom of the picture as you look at it, on a strip of blank paper
+    if not s:
+        return
+    scale = max(1, min(STATUS_SIZE, (PIC_W - 8) // (8 * len(s))))
+    tw, th = 8 * scale * len(s), 8 * scale
+    left, top = 4, PIC_H - th - 2
+    a, b = to_panel(0, top - 2)
+    c, d = to_panel(PIC_W - 1, PIC_H - 1)
+    fb.fill_rect(min(a, c), min(b, d), abs(c - a) + 1, abs(d - b) + 1, PAPER)
+    big_text(fb, s, *to_panel(left, top), scale, TURN)
 
 
 def note(msg):

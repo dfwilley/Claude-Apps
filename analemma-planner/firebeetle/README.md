@@ -87,6 +87,23 @@ and goes to sleep until just after midnight.
 - **"the panel stayed busy"?** Check the BUSY and RST wires.
 - The board keeps a diary in `analemma_log.txt`: a line for each day it draws, and any error.
 
+## The status line
+
+A small line along the bottom of the picture shows the battery and the Wi-Fi address, for example
+`Batt 62% 3.86V  IP 192.168.1.137`. Set `STATUS_LINE = False` in `main.py` to hide it, or
+`STATUS_SIZE = 2` for bigger letters. It is drawn on a blank strip about 2 mm high, so it covers
+anything the picture had right at the bottom edge.
+
+- **Battery.** The percentage is worked out from the battery's voltage, so it is a rough guide. On
+  USB it reads about 100%. On the FireBeetle ESP32 V4.0 the battery is only connected to the
+  measuring pin (A0 / IO36) once two tiny pads on the board, marked **R10** and **R11**, are each
+  bridged with a blob of solder. This is from memory of DFRobot's notes for the board: check their
+  page before soldering. Until then the line shows `Batt ?` (or a nonsense figure). Set
+  `PIN_BATTERY = None` to leave the battery out of the line.
+- **IP address.** This is the address your router gave the board the last time it joined the Wi-Fi.
+  The board is only on the Wi-Fi for a few seconds a day, so nothing answers at that address the rest
+  of the time; it mainly shows that the Wi-Fi worked.
+
 ## Getting back in with Thonny
 
 While the board sleeps, Thonny can't reach it. Press the **RST** button on the FireBeetle, then press
