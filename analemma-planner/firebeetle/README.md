@@ -95,10 +95,11 @@ A small line along the bottom of the picture shows the battery and the Wi-Fi add
 anything the picture had right at the bottom edge.
 
 - **Battery.** The percentage is worked out from the battery's voltage, so it is a rough guide. On
-  USB it reads about 100%. On the FireBeetle ESP32 V4.0 the battery is only connected to the
-  measuring pin (A0 / IO36) once two tiny pads on the board, marked **R10** and **R11**, are each
-  bridged with a blob of solder. This is from memory of DFRobot's notes for the board: check their
-  page before soldering. Until then the line shows `Batt ?` (or a nonsense figure). Set
+  USB it reads about 100%. On the FireBeetle ESP32 V4.0 the battery is not connected to the
+  measuring pin (A0 / IO36) as it comes: two tiny pads on the board, R10 and R11, are left empty at
+  the factory, and the board does not label them. The easy way round is two equal resistors on the
+  pins instead (1 MΩ each, or anything from about 470 kΩ): one from **VCC** to **A0** and one from
+  **A0** to **GND**. Until then the line shows `Batt ?` (or a nonsense figure). Set
   `PIN_BATTERY = None` to leave the battery out of the line.
 - **IP address.** This is the address your router gave the board the last time it joined the Wi-Fi.
   The board is only on the Wi-Fi for a few seconds a day, so nothing answers at that address the rest
@@ -114,6 +115,6 @@ While the board sleeps, Thonny can't reach it. Press the **RST** button on the F
 - Plug a 3.7 V lithium battery into the PH2.0 socket. **Check the plug's red wire lines up with the +
   mark on the board first**: batteries from other makers are sometimes wired the other way round, and
   a reversed battery can damage the board. USB charges the battery.
-- DFRobot describes this board as low power, but its page gives no measured deep-sleep figure.
+- An independent test measured this board at about 0.01 mA in deep sleep (lucidar.me, DFR0478).
 - The driver board draws a little of its own while the FireBeetle sleeps. How much is not yet
   measured.
