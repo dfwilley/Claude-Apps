@@ -14,7 +14,7 @@
 # the time, draws the picture, and goes back to sleep. While it sleeps Thonny cannot reach it. To get
 # back in, press the RST button on the board and then Stop in Thonny within a minute.
 
-VERSION = "FB 0.2"
+VERSION = "FB 0.3"
 
 import gc
 gc.collect()
@@ -36,6 +36,8 @@ PIN_CS = 27     # CS   -> IO27 / D4
 PIN_DC = 25     # DC   -> IO25 / D2
 PIN_RST = 26    # RST  -> IO26 / D3
 PIN_BUSY = 13   # BUSY -> IO13 / D7
+PIN_PWR = 4     # PWR  -> IO4. Switches the panel's power off while the board sleeps, to save the battery.
+                # Use None if PWR is wired straight to 3V3, or the driver board has no PWR pin.
 
 FLIP_BLACK_WHITE = False   # change to True if the picture comes out as a negative
 STAY_AWAKE_AT_START = 60   # seconds awake after power-up or RST, so Thonny can get in
@@ -108,6 +110,12 @@ class Panel:
         except Exception:
             self.rst = Pin(PIN_RST, Pin.OUT, value=1)
         self.busy = Pin(PIN_BUSY, Pin.IN)
+        if PIN_PWR is not None:  # switch the panel's power on
+            try:
+                self.pwr = Pin(PIN_PWR, Pin.OUT, value=1, hold=False)
+            except Exception:
+                self.pwr = Pin(PIN_PWR, Pin.OUT, value=1)
+            time.sleep_ms(50)
         try:
             self.spi = machine.SPI(2, baudrate=4000000, polarity=0, phase=0, sck=Pin(PIN_CLK), mosi=Pin(PIN_DIN))
         except Exception:
@@ -174,10 +182,24 @@ class Panel:
         time.sleep_ms(100)
         self.wait()
         self.cmd(0x07, b"\xa5")              # deep sleep; the picture stays with the power off
-        try:
-            machine.Pin(PIN_RST, machine.Pin.OUT, value=1, hold=True)  # keep RST steady while the board sleeps
-        except Exception:
-            pass
+        Pin = machine.Pin
+        if PIN_PWR is None:
+            try:
+                Pin(PIN_RST, Pin.OUT, value=1, hold=True)  # keep RST steady while the board sleeps
+            except Exception:
+                pass
+            return
+        # Power the panel right off: every wire low first, so nothing feeds it through the signal wires
+        time.sleep_ms(100)
+        self.cs.value(0)
+        self.dc.value(0)
+        for n in (PIN_CLK, PIN_DIN):
+            Pin(n, Pin.OUT, value=0)
+        for n in (PIN_RST, PIN_PWR):
+            try:
+                Pin(n, Pin.OUT, value=0, hold=True)  # stays low through the board's sleep
+            except Exception:
+                Pin(n, Pin.OUT, value=0)
 
 
 def flip(buf):

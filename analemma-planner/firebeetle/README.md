@@ -41,11 +41,12 @@ board, and each FireBeetle pin by the number printed on the FireBeetle.
 | DC | IO25 / D2 | data or command |
 | RST | IO26 / D3 | reset |
 | BUSY | IO13 / D7 | the panel says "wait" |
-| PWR (only on newer boards) | 3V3 | switches the panel's power on |
+| PWR (only on newer boards) | IO4 | lets the FireBeetle switch the panel's power off while it sleeps |
 
-If your lead has a ninth wire marked PWR, it must go to 3V3 as well, or the panel stays off. Both VCC
-and PWR go to 3V3, so you may need to join them. Do not use the VCC pin: it carries the USB or
-battery voltage, not 3.3 V.
+If your lead has a ninth wire marked PWR, connect it to IO4: the script switches the panel's power on
+only while it redraws, which saves the battery. (PWR can go to 3V3 instead, which leaves the panel
+powered all the time; then set `PIN_PWR = None` in `main.py`.) Left unconnected, the panel stays off.
+Do not use the FireBeetle's VCC pin: it carries the USB or battery voltage, not 3.3 V.
 
 The pin names in the table are from memory of DFRobot's pinout picture. Go by the **IO numbers**
 printed on your board; if a label differs but the number matches, the number wins.
