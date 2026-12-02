@@ -6,14 +6,8 @@ name: Travel Map - Apple TV app
 # Signs with a temporary certificate made through the API key (revoked after upload).
 # Needs these repository secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID.
 
+# Shelved December 2, 2026 (the owner's decision): runs only when started by hand.
 on:
-  push:
-    paths:
-      - 'travel-map/core.js'
-      - 'travel-map/phone.html'
-      - 'native/travel-map-tv/**'
-      - 'tests/travel-map.test.js'
-      - '.github/workflows/travel-map-tvos.yml'
   workflow_dispatch:
     inputs:
       testflight:
@@ -58,7 +52,7 @@ jobs:
 
   testflight:
     needs: build
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.testflight)
+    if: inputs.testflight
     runs-on: macos-26
     timeout-minutes: 45
     env:
