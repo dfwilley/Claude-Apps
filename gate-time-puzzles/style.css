@@ -122,3 +122,6 @@ ul.plain { padding-left: 0; list-style: none; margin: 4px 0 8px; }
 @media print { .tabs, .toast, .pill { display: none; } body { padding: 0; } }
 @media (prefers-reduced-motion: reduce) { .track i { transition: none; } }
 @media (max-width: 480px) { body.boarding .top .full { display: none; } }
+
+/* Inside the iPhone app (native/gate-time-puzzles) the "Add to Home Screen" tip doesn't apply. */
+.in-app .web-only { display: none; }

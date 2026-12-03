@@ -1,0 +1,65 @@
+name: GateTimePuzzles
+options:
+  bundleIdPrefix: com.dfwilley
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  GateTimePuzzles:
+    type: application
+    platform: iOS
+    sources:
+      - path: GateTimePuzzles
+      - path: ../../gate-time-puzzles
+        type: folder
+        buildPhase: resources
+    info:
+      path: GateTimePuzzles/Info.plist
+      properties:
+        CFBundleDisplayName: Gate Time
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dfwilley.gatetimepuzzles
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  GateTimePuzzlesTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [GateTimePuzzlesTests]
+    dependencies:
+      - target: GateTimePuzzles
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  GateTimePuzzlesUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [GateTimePuzzlesUITests]
+    dependencies:
+      - target: GateTimePuzzles
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  GateTimePuzzles:
+    build:
+      targets:
+        GateTimePuzzles: all
+    test:
+      targets:
+        - GateTimePuzzlesTests
+        - GateTimePuzzlesUITests

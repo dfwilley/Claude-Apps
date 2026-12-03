@@ -335,7 +335,7 @@
       <section class="card">
         <h2>About</h2>
         <p>Every puzzle is made right on your phone, so there's an endless supply and it works in airplane mode once it's been opened. Your levels and board are saved on this phone only.</p>
-        <p>To keep it on your Home Screen: in Safari, tap <b>Share</b> › <b>Add to Home Screen</b>.</p>
+        <p class="web-only">To keep it on your Home Screen: in Safari, tap <b>Share</b> › <b>Add to Home Screen</b>.</p>
         <p class="soft small">Some answers use standard pilot rules of thumb: the crosswind clock rule, 3° descent ≈ groundspeed × 5, standard-rate bank ≈ airspeed ÷ 10 + 7, and 6 lb per gallon of avgas. Tucson times use Arizona's year-round UTC−7.</p>
       </section>`;
   }

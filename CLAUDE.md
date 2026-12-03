@@ -23,7 +23,7 @@ Each app is a plain web app in its own top-level folder: HTML, CSS and JavaScrip
 | `wire-bender/` | Wire Bender | none |
 | `ask-me-tomorrow/` | Ask Me Tomorrow | none |
 | `who-was-here/` | Who Was Here | none |
-| `gate-time-puzzles/` | Gate Time Puzzles | none |
+| `gate-time-puzzles/` | Gate Time Puzzles | `native/gate-time-puzzles/`, web app inside a native shell (Sideloadly only, no TestFlight workflow) |
 | `gear-bag-check/` | Gear Bag Check | none |
 | `squadron-flashback/` | Squadron Flashback | none |
 | `sketch-match/` | Sketch Match | none |
@@ -37,7 +37,7 @@ Each app is a plain web app in its own top-level folder: HTML, CSS and JavaScrip
 
 Two kinds of iPhone app live under `native/`:
 
-- **Shells** (Blue Book, HGVC Binder, Brick Pile): the app's `project.yml` bundles the web folder as-is and shows it in a web view, adding native extras such as Face ID or reminders. A change to the web folder changes the iPhone app too.
+- **Shells** (Blue Book, HGVC Binder, Brick Pile, Gate Time Puzzles): the app's `project.yml` bundles the web folder as-is and shows it in a web view, adding native extras such as Face ID or reminders. A change to the web folder changes the iPhone app too.
 - **Separate native apps** (Bin Finder, The Job Jar!): the Swift code repeats the web app's rules. For example `native/job-jar/JobJar/Core.swift` must match `job-jar/core.js`, and Bin Finder's search tests use the same cases on both sides. **Change both sides together**, or the web and iPhone versions will behave differently.
 
 Each native app is defined by a `project.yml` that XcodeGen turns into an Xcode project during the cloud build. Generated projects and `Info.plist` files are not checked in (see `.gitignore`).
