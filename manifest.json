@@ -1,0 +1,44 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7E7A621B-1D27-402C-8395-9E86FC5A14FA",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "E1BA858C-C474-4588-A1B7-D3B6857EE3B7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "4-settings_0_2F7E1E98-76F3-4319-973A-63443FA9F9AB.png",
+        "timestamp" : 1796298961.473
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7E7A621B-1D27-402C-8395-9E86FC5A14FA",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "75E9B115-ED3A-4BC3-B37C-31291A8B9840.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "3-board_0_D1AA96F7-E780-4E1C-B71F-50CEFDB2D643.png",
+        "timestamp" : 1796298956.978
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7E7A621B-1D27-402C-8395-9E86FC5A14FA",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "B4A67BBC-4FA5-45EA-8BA1-B87929BBA785.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "2-puzzle_0_57235BE0-F413-4D1F-A181-F86D530F2E2D.png",
+        "timestamp" : 1796298951.907
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7E7A621B-1D27-402C-8395-9E86FC5A14FA",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "D73E7FD8-B187-48F7-8A3C-8EF125760417.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "1-play_0_8F9B96EC-6F69-4611-9D80-3106CE603FBB.png",
+        "timestamp" : 1796298945.822
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/GateTimePuzzles/GateTimePuzzlesUITests/ScreenshotTests/testScreens"
+  }
+]
