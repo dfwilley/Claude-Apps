@@ -25,6 +25,7 @@ Each app is a plain web app in its own top-level folder: HTML, CSS and JavaScrip
 | `who-was-here/` | Who Was Here | none |
 | `gate-time-puzzles/` | Gate Time Puzzles | `native/gate-time-puzzles/`, web app inside a native shell (Sideloadly only, no TestFlight workflow) |
 | `gear-bag-check/` | Gear Bag Check | none |
+| `learn-one-thing/` | Learn One Thing Tonight | `native/learn-one-thing/`, web app inside a native shell (Sideloadly only, no TestFlight workflow); the shell adds a daily evening notification and the Share sheet for backups |
 | `squadron-flashback/` | Squadron Flashback | none |
 | `sketch-match/` | Sketch Match | none |
 | `analemma-planner/` | Pico Analemma Planner | none (makes files for a Raspberry Pi Pico; `pico/main.py` is the MicroPython script) |
@@ -55,13 +56,14 @@ node tests/gate-time-puzzles.test.js
 node tests/gear-bag-check.test.js
 node tests/hgvc-binder.test.js
 node tests/job-jar.test.js
+node tests/learn-one-thing.test.js
 node tests/squadron-flashback.test.js
 node tests/sketch-match.test.js
 node tests/travel-map.test.js
 node tests/who-was-here.test.js
 ```
 
-All ten passed on November 26, 2026. Knot of the Day, Wire Bender and Ask Me Tomorrow have no automated tests. The Swift unit tests and screenshot tests under `native/*/` need a Mac, so they run only in GitHub Actions.
+All thirteen passed on December 4, 2026. Knot of the Day, Wire Bender and Ask Me Tomorrow have no automated tests. The Swift unit tests and screenshot tests under `native/*/` need a Mac, so they run only in GitHub Actions.
 
 ## How a change reaches the phone
 
@@ -94,6 +96,7 @@ For anything larger than a small fix, work on a branch and merge to `main` only 
 - Squadron Flashback's questions (`squadron-flashback/questions.js`) get their ids from their place in a chapter, and saved answers point at those ids. Add new questions at the end of a chapter; don't reorder or remove old ones. The question of the day is picked from the date, so the same day always shows the same question.
 - Pico Analemma Planner: `analemma-planner/core.js` and `pico/main.py` both hold the NOAA sun formulas; change both together (the test checks they agree). The Waveshare driver isn't in the repo: the owner copies Waveshare's 7.5 inch MicroPython file to the Pico as `epd.py`, and `main.py` looks for its class and buffer by name. It has run on the real Pico and panel since November 28, 2026. Raise `VERSION` in `core.js` and `pico/main.py` together for each change (the test checks they match); the page shows it beside the title and the Pico prints it in Thonny's Shell. `main.py` makes the panel object once and keeps it (a second one runs the Pico out of memory), and writes a short diary to `analemma_log.txt` on the Pico. Since 1.9 it uses `machine.lightsleep` between updates (`SAVE_POWER`), which cuts Thonny off while asleep; `nap()` checks the clock really moved and falls back to staying awake. The sleep is untested on the real Pico until the owner reports back.
 - Travel Map (November 29, 2026) is made for the TV. It shows only each trip's track on an ordinary Leaflet map (CARTO or Esri pictures); the owner asked for a normal map, not LED-style dots, and for no individual points. The Fire TV shell (`native/travel-map/`) copies the `travel-map/` folder in as it is, shows it full screen, passes the remote's Back and Menu buttons to it, and runs a small web server on the home Wi-Fi (`PhoneServer.java`, port 8765, with a code in the address) that serves `travel-map/phone.html` so a phone can send KML/KMZ files. `sideload.keystore` signs that sideloaded app only, so updates install over the old version; it is not tied to any account. The owner's KML files are personal: test with made-up data. The owner's Fire TV Stick runs Vega OS, which can't install Android apps (found November 29, 2026), so the owner uses the **Apple TV app** (`native/travel-map-tv/`): `TravelMapTV/bridge.js` holds its rules on top of `core.js` (tested by `tests/travel-map.test.js`), Swift draws them with MapKit, and `PhoneServer.swift` serves the same `phone.html`. tvOS has no web view, so screen changes in `app.js` must be made in the Swift files too. On the Vega Fire Stick the web page runs in Amazon's browser and reads the trips from a Dropbox share link (`dropboxDirect` in `core.js`; the page's Content-Security-Policy allows `dl.dropboxusercontent.com`). `tv/index.html` is the short address that opens it. The owner plans an unlisted App Store release of the Apple TV app later: keep personal trips out of the app.
+- Learn One Thing Tonight's topics (`TOPICS` in `learn-one-thing/topics.js`) are each a two-minute read with two questions: the first is asked the evening it is read, the second at its first check, then they take turns. Saved progress points at the topic ids, so never change or reuse an id. The review schedule (3, 7, 21, 60 days; a miss comes back in 2) and tonight's pick are in `learn-one-thing/core.js`; a day runs from 4 AM to 4 AM. The facts in the topics were written from general knowledge (December 4, 2026), so check any the owner questions.
 - Who Was Here uses live Wikidata, Wikipedia and OpenStreetMap services. Be gentle with request volume and keep the attribution.
 - New web apps go in a new top-level folder and get a line in `README.md`. A native version goes under `native/<app>/` with its own workflows copied from an existing app of the same kind.
 

@@ -1,0 +1,65 @@
+name: LearnOneThing
+options:
+  bundleIdPrefix: com.dfwilley
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  LearnOneThing:
+    type: application
+    platform: iOS
+    sources:
+      - path: LearnOneThing
+      - path: ../../learn-one-thing
+        type: folder
+        buildPhase: resources
+    info:
+      path: LearnOneThing/Info.plist
+      properties:
+        CFBundleDisplayName: One Thing
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dfwilley.learnonething
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  LearnOneThingTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [LearnOneThingTests]
+    dependencies:
+      - target: LearnOneThing
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  LearnOneThingUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [LearnOneThingUITests]
+    dependencies:
+      - target: LearnOneThing
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  LearnOneThing:
+    build:
+      targets:
+        LearnOneThing: all
+    test:
+      targets:
+        - LearnOneThingTests
+        - LearnOneThingUITests

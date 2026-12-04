@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Learn One Thing Tonight</title>
+  <meta name="description" content="One small topic each evening: a two-minute read and one question, and the topic comes back a few days later to see what stuck. Works with no signal; everything stays on the device.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="One Thing">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#F5F0E6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121A2B" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>Learn One Thing<span class="full"> Tonight</span></h1>
+    <span id="streakPill" class="pill" hidden></span>
+  </header>
+  <main id="app" aria-live="polite"></main>
+  <nav class="tabs" aria-label="Sections">
+    <button data-tab="tonight" type="button"><span aria-hidden="true">🌙</span>Tonight</button>
+    <button data-tab="library" type="button"><span aria-hidden="true">📚</span>Library</button>
+    <button data-tab="progress" type="button"><span aria-hidden="true">📈</span>What stuck</button>
+    <button data-tab="settings" type="button"><span aria-hidden="true">⚙️</span>Settings</button>
+  </nav>
+  <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  <div id="toast" class="toast" hidden role="status"></div>
+  <noscript>Learn One Thing Tonight needs JavaScript turned on.</noscript>
+  <script src="topics.js"></script>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
