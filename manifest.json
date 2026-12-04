@@ -1,0 +1,71 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "B83A1FB0-3907-454E-AB63-7690F3FD9811.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "7-more_0_5FB61446-B096-4AB8-93AA-31241D33342F.png",
+        "timestamp" : 1796392443.309
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "C29A4ED5-BCDF-40A6-92A5-FFAA6844F4D7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "6-plants_0_F6A8DAE1-B056-4E14-BDB7-DA6A5DE81096.png",
+        "timestamp" : 1796392439.135
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "AD47E93E-10C5-4924-B419-98A1FEBB4CE2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "5-plant_0_BC55E769-D718-49B0-A287-4DD4E4ED5E18.png",
+        "timestamp" : 1796392434.522
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "E1ECCF5C-FD3F-42C1-8255-14A649A396DE.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "4-calendar_0_FC4C98F3-9C30-4807-870D-1F0A4FAFDBC3.png",
+        "timestamp" : 1796392429.306
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "9215DFFA-AC70-423F-80C2-788E902F0DF7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "3-picker_0_588BFC7F-F886-41FD-8DE0-07E4F9C013E4.png",
+        "timestamp" : 1796392411.337
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "176862EB-860E-4DA4-8B0C-29EA65422835.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "2-form_0_0422B6A9-238B-4339-8F71-FDE170F6FA72.png",
+        "timestamp" : 1796392405.93
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "485963D9-062C-4FD7-87EA-D7A6847E9EEF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "1-log_0_54848E6E-4551-41A3-9D91-70E9C6CC57BA.png",
+        "timestamp" : 1796392399.279
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/DesertBloom/DesertBloomUITests/ScreenshotTests/testScreens"
+  }
+]
