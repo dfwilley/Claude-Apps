@@ -96,3 +96,5 @@ textarea { min-height: 76px; resize: vertical; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 40; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; max-width: 90vw; text-align: center; }
 .in-app .web-only { display: none; }
 :focus-visible { outline: 3px solid var(--bloom); outline-offset: 2px; }
+input[type=date] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; min-width: 0; text-align: left; }
+input[type=date]::-webkit-date-and-time-value { text-align: left; }
