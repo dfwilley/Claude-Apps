@@ -1,0 +1,70 @@
+name: DesertBloom
+options:
+  bundleIdPrefix: com.dfwilley
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  DesertBloom:
+    type: application
+    platform: iOS
+    sources:
+      - path: DesertBloom
+      - path: ../../desert-bloom
+        type: folder
+        buildPhase: resources
+    info:
+      path: DesertBloom/Info.plist
+      properties:
+        CFBundleDisplayName: Desert Bloom
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: Desert Bloom uses the camera to photograph the plants you log. The photos stay on this iPhone.
+        NSPhotoLibraryUsageDescription: Desert Bloom can use photos you've already taken of plants in flower. They stay on this iPhone.
+        NSLocationWhenInUseUsageDescription: Desert Bloom saves where you saw a plant in flower when you tap Use my location. The place stays on this iPhone.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dfwilley.desertbloom
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  DesertBloomTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [DesertBloomTests]
+    dependencies:
+      - target: DesertBloom
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  DesertBloomUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [DesertBloomUITests]
+    dependencies:
+      - target: DesertBloom
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  DesertBloom:
+    build:
+      targets:
+        DesertBloom: all
+    test:
+      targets:
+        - DesertBloomTests
+        - DesertBloomUITests

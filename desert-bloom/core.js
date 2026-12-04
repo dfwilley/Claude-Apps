@@ -1,0 +1,343 @@
+// Desert Bloom Tracker: the rules. No screen code here, so the tests can run it with Node.
+// Run the tests: node tests/desert-bloom.test.js
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Bloom = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const VERSION = "1.0";
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const MON = MONTHS.map((m) => m.slice(0, 3));
+
+  // How far along the flowers are. "bud" is logged but does not count as blooming on the calendar.
+  const STAGES = [
+    { id: "bud", name: "Buds", hint: "Buds showing, no open flowers yet" },
+    { id: "first", name: "First flowers", hint: "A few flowers open" },
+    { id: "peak", name: "Peak", hint: "Covered in flowers" },
+    { id: "fading", name: "Fading", hint: "Mostly finished, a few flowers left" },
+  ];
+  const STAGE_NAME = Object.fromEntries(STAGES.map((s) => [s.id, s.name]));
+
+  const COLORS = {
+    yellow: "#E3B505", orange: "#E8762C", red: "#C8322B", pink: "#D9609A", magenta: "#B5247A",
+    purple: "#7D4FB3", blue: "#3F6FC4", white: "#F3EFE2", cream: "#E9DCA8", green: "#7DA453",
+  };
+
+  // Starter list for the Tucson area. "months" is a general guide to the usual season (1 = January),
+  // taken from the Arizona-Sonora Desert Museum's "Desert Wildflower Blooms" page and Saguaro National
+  // Park's "Flowers" page (see SOURCES). Your own sightings are what build the real calendar.
+  const P = (id, name, sci, color, kind, months, note) => ({ id, name, sci, color, kind, months, note: note || "" });
+  const GUIDE = [
+    P("gold-poppy", "Mexican gold poppy", "Eschscholzia californica ssp. mexicana", "orange", "Wildflower", [2, 3, 4], "Late February to mid April, usually best in mid March. Good years need early, steady winter rain."),
+    P("desert-lupine", "Desert lupine", "Lupinus sparsiflorus", "blue", "Wildflower", [2, 3, 4], "Late February to mid April, often alongside the poppies."),
+    P("owl-clover", "Owl clover", "Castilleja exserta", "magenta", "Wildflower", [2, 3, 4], "Late February to mid April."),
+    P("parry-penstemon", "Parry's penstemon", "Penstemon parryi", "pink", "Wildflower", [3], "Peaks in March."),
+    P("brittlebush", "Brittlebush", "Encelia farinosa", "yellow", "Small shrub", [3], "Peaks in March; hillsides turn yellow."),
+    P("fairy-duster", "Fairy duster", "Calliandra eriophylla", "pink", "Small shrub", [3], "Peaks in March. Blooms again, more lightly, in wet summers."),
+    P("globemallow", "Desert globemallow", "Sphaeralcea species", "orange", "Wildflower", [3], "Spring, around March."),
+    P("desert-marigold", "Desert marigold", "Baileya multiradiata", "yellow", "Wildflower", [3, 4, 5, 6, 7, 8, 9, 10], "Not tied to a season: flowers after rain in all but the coldest months."),
+    P("paper-flower", "Paper flower", "Psilostrophe cooperi", "yellow", "Small shrub", [3], "Spring, around March."),
+    P("desert-verbena", "Desert verbena", "Glandularia gooddingii", "purple", "Wildflower", [3], "Spring, around March."),
+    P("larkspur", "Desert larkspur", "Delphinium parishii", "blue", "Wildflower", [3], "Spring, around March."),
+    P("indigobush", "Indigo bush", "Dalea pulchra", "pink", "Shrub", [3], "Spring, around March."),
+    P("ocotillo", "Ocotillo", "Fouquieria splendens", "red", "Shrub", [3, 4], "Red flower spikes at the cane tips, reliably through April, whatever the rain."),
+    P("creosote", "Creosote bush", "Larrea tridentata", "yellow", "Shrub", [3, 4, 5], "Mainly spring; sometimes again after summer rain."),
+    P("hedgehog", "Strawberry hedgehog cactus", "Echinocereus fasciculatus", "magenta", "Cactus", [4, 5], "April is the best month for the widest mix of cactus flowers."),
+    P("blue-palo-verde", "Blue palo verde", "Parkinsonia florida", "yellow", "Tree", [4], "Late April. Grows mostly along washes."),
+    P("foothill-palo-verde", "Foothill palo verde", "Parkinsonia microphylla", "yellow", "Tree", [5], "About two weeks after the blue palo verde; paler yellow."),
+    P("velvet-mesquite", "Velvet mesquite", "Prosopis velutina", "cream", "Tree", [4, 5], "Spring; often blooms again in summer."),
+    P("staghorn-cholla", "Staghorn cholla", "Cylindropuntia versicolor", "orange", "Cactus", [4, 5], "Flower color varies from plant to plant: yellow, orange, red or purple."),
+    P("teddy-bear-cholla", "Teddy bear cholla", "Cylindropuntia bigelovii", "green", "Cactus", [4, 5], "Small pale green flowers."),
+    P("prickly-pear", "Prickly pear", "Opuntia species", "yellow", "Cactus", [4, 5], "Usually best in early May."),
+    P("soaptree-yucca", "Soaptree yucca", "Yucca elata", "white", "Yucca", [4, 5], "Tall stalk of white flowers."),
+    P("fishhook-pincushion", "Fishhook pincushion", "Mammillaria grahamii", "pink", "Cactus", [4, 5, 7, 8], "A ring of pink flowers. Also opens about five days after each of the first few summer rains."),
+    P("saguaro", "Saguaro", "Carnegiea gigantea", "white", "Cactus", [4, 5, 6], "First flowers in late April; peak from the last week of May through the first week of June. Each flower opens at night and lasts into the next day."),
+    P("ironwood", "Desert ironwood", "Olneya tesota", "purple", "Tree", [5], "Usually late May, with a heavy bloom about every other year."),
+    P("desert-willow", "Desert willow", "Chilopsis linearis", "pink", "Tree", [4, 5, 6, 7, 8, 9, 10], "Spring through fall when it has enough water."),
+    P("night-blooming-cereus", "Night-blooming cereus", "Peniocereus greggii", "white", "Cactus", [6, 7], "Queen of the night: flowers open after dark and are gone by morning, most of them on the same few nights."),
+    P("sotol", "Sotol", "Dasylirion wheeleri", "cream", "Yucca", [6, 7, 8, 9], "Summer flower season."),
+    P("palmer-agave", "Palmer's agave", "Agave palmeri", "yellow", "Agave", [6, 7, 8, 9], "Century plant: one tall stalk, summer. The plant dies after flowering."),
+    P("sacred-datura", "Sacred datura", "Datura wrightii", "white", "Wildflower", [6, 7, 8, 9], "Mainly summer; large white trumpets that open in the evening. All parts are poisonous."),
+    P("desert-senna", "Desert senna", "Senna covesii", "yellow", "Wildflower", [6, 7, 8, 9], "Flowers after any warm rain; best in summer."),
+    P("summer-poppy", "Summer poppy", "Kallstroemia grandiflora", "orange", "Wildflower", [7, 8, 9], "Arizona poppy: about three weeks after the first soaking monsoon rain."),
+    P("devils-claw", "Devil's claw", "Proboscidea parviflora", "pink", "Wildflower", [7, 8, 9], "About three weeks after the first soaking monsoon rain."),
+    P("desert-zinnia", "Desert zinnia", "Zinnia acerosa", "white", "Small shrub", [3, 4, 7, 8, 9], "Flowers well in both rainy seasons."),
+    P("fishhook-barrel", "Fishhook barrel cactus", "Ferocactus wislizeni", "orange", "Cactus", [8, 9], "A crown of flowers through August and September."),
+    P("desert-broom", "Desert broom", "Baccharis sarothroides", "cream", "Shrub", [10, 11], "Late fall; the fluffy white seed follows."),
+  ];
+  const SOURCES = [
+    { name: "Arizona-Sonora Desert Museum, Desert Wildflower Blooms", url: "https://www.desertmuseum.org/programs/flowering.php" },
+    { name: "Saguaro National Park (National Park Service), Flowers", url: "https://www.nps.gov/sagu/learn/nature/flowers.htm" },
+    { name: "Saguaro National Park, Saguaro Flower Power Project", url: "https://www.nps.gov/sagu/getinvolved/saguaro-flower-power-project.htm" },
+  ];
+
+  // ---------- dates ----------
+  const pad = (n) => String(n).padStart(2, "0");
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parts(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; }
+  function validDate(s) {
+    const p = parts(s); if (!p) return false;
+    const d = new Date(p.y, p.m - 1, p.d);
+    return d.getFullYear() === p.y && d.getMonth() === p.m - 1 && d.getDate() === p.d;
+  }
+  // Written out in full so a date can't be misread: "March 14, 2027".
+  function longDate(s) { const p = parts(s); return p ? MONTHS[p.m - 1] + " " + p.d + ", " + p.y : ""; }
+  function shortDate(s) { const p = parts(s); return p ? MON[p.m - 1] + " " + p.d : ""; }
+
+  // The year is cut into 36 slices: early (1st to 10th), mid (11th to 20th) and late (21st on) of each month.
+  const BINS = 36;
+  function binOf(s) { const p = parts(s); return p ? (p.m - 1) * 3 + (p.d <= 10 ? 0 : p.d <= 20 ? 1 : 2) : -1; }
+  function binName(b) { return ["early ", "mid ", "late "][b % 3] + MONTHS[Math.floor(b / 3)]; }
+  function binMonth(b) { return Math.floor(b / 3) + 1; }
+
+  // ---------- plants ----------
+  function allPlants(db) { return GUIDE.concat((db && db.plants) || []); }
+  function plantById(db, id) { return allPlants(db).find((p) => p.id === id) || null; }
+  function slug(name) { return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "plant"; }
+  function addPlant(db, name, color) {
+    name = String(name || "").trim().replace(/\s+/g, " ");
+    if (!name) throw new Error("Give the plant a name.");
+    const same = allPlants(db).find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (same) return same;
+    let id = "my-" + slug(name), n = 2;
+    while (plantById(db, id)) id = "my-" + slug(name) + "-" + n++;
+    const p = { id, name, sci: "", color: COLORS[color] ? color : "yellow", kind: "Added by you", months: [], note: "", custom: true };
+    db.plants.push(p);
+    return p;
+  }
+  function searchPlants(db, q) {
+    q = String(q || "").trim().toLowerCase();
+    const list = allPlants(db);
+    if (!q) return list;
+    const words = q.split(/\s+/);
+    return list.filter((p) => { const hay = (p.name + " " + p.sci + " " + p.kind).toLowerCase(); return words.every((w) => hay.includes(w)); });
+  }
+  // Order for the plant picker: ones you logged lately, then ones the guide expects that month, then A to Z.
+  function pickerOrder(db, dateStr) {
+    const month = (parts(dateStr) || {}).m, last = {};
+    for (const s of db.sightings) if (!last[s.plantId] || s.date > last[s.plantId]) last[s.plantId] = s.date;
+    const rank = (p) => (last[p.id] ? 0 : p.months.includes(month) ? 1 : 2);
+    return allPlants(db).slice().sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? last[b.id].localeCompare(last[a.id]) : 0) || a.name.localeCompare(b.name));
+  }
+
+  // ---------- the database ----------
+  function emptyDB() { return { version: 1, sightings: [], plants: [], places: [], settings: { showGuide: true } }; }
+  function cleanDB(x) {
+    const db = emptyDB();
+    if (!x || typeof x !== "object") return db;
+    if (Array.isArray(x.plants)) for (const p of x.plants) if (p && p.id && p.name) db.plants.push({ id: String(p.id), name: String(p.name), sci: String(p.sci || ""), color: COLORS[p.color] ? p.color : "yellow", kind: String(p.kind || "Added by you"), months: [], note: String(p.note || ""), custom: true });
+    if (Array.isArray(x.sightings)) for (const s of x.sightings) {
+      if (!s || !s.id || !validDate(s.date) || !plantById(db, s.plantId)) continue;
+      const lat = Number(s.lat), lon = Number(s.lon), hasPos = s.lat != null && s.lon != null && isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+      db.sightings.push({ id: String(s.id), plantId: s.plantId, date: s.date, stage: STAGE_NAME[s.stage] ? s.stage : "peak", place: String(s.place || "").trim(), lat: hasPos ? lat : null, lon: hasPos ? lon : null, note: String(s.note || ""), photoId: s.photoId ? String(s.photoId) : null, sample: !!s.sample, created: Number(s.created) || 0 });
+    }
+    if (Array.isArray(x.places)) for (const p of x.places) if (p && p.name) db.places.push({ name: String(p.name), lat: isFinite(Number(p.lat)) && p.lat != null ? Number(p.lat) : null, lon: isFinite(Number(p.lon)) && p.lon != null ? Number(p.lon) : null });
+    if (x.settings && typeof x.settings === "object") db.settings.showGuide = x.settings.showGuide !== false;
+    return db;
+  }
+  function newId(prefix) { return prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function checkSighting(db, s) {
+    if (!plantById(db, s.plantId)) return "Pick a plant.";
+    if (!validDate(s.date)) return "Pick the date.";
+    if (!STAGE_NAME[s.stage]) return "Pick how far along the flowers are.";
+    return "";
+  }
+  function saveSighting(db, s) {
+    const err = checkSighting(db, s); if (err) throw new Error(err);
+    const rec = { id: s.id || newId("s"), plantId: s.plantId, date: s.date, stage: s.stage, place: String(s.place || "").trim(), lat: s.lat == null ? null : +s.lat, lon: s.lon == null ? null : +s.lon, note: String(s.note || "").trim(), photoId: s.photoId || null, sample: false, created: s.created || Date.now() };
+    const i = db.sightings.findIndex((x) => x.id === rec.id);
+    if (i >= 0) db.sightings[i] = rec; else db.sightings.push(rec);
+    rememberPlace(db, rec.place, rec.lat, rec.lon);
+    return rec;
+  }
+  function removeSighting(db, id) { const i = db.sightings.findIndex((x) => x.id === id); return i >= 0 ? db.sightings.splice(i, 1)[0] : null; }
+  function sorted(list) { return list.slice().sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created); }
+
+  // ---------- places ----------
+  function miles(lat1, lon1, lat2, lon2) {
+    const r = Math.PI / 180, a = Math.sin((lat2 - lat1) * r / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lon2 - lon1) * r / 2) ** 2;
+    return 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  function rememberPlace(db, name, lat, lon) {
+    name = String(name || "").trim(); if (!name) return;
+    const p = db.places.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (!p) db.places.push({ name, lat: lat == null ? null : lat, lon: lon == null ? null : lon });
+    else if (p.lat == null && lat != null) { p.lat = lat; p.lon = lon; }
+  }
+  // A place you've named before that is within half a mile of where you are standing.
+  function nearestPlace(db, lat, lon, maxMiles) {
+    let best = null, bestD = maxMiles == null ? 0.5 : maxMiles;
+    for (const p of db.places) { if (p.lat == null) continue; const d = miles(lat, lon, p.lat, p.lon); if (d <= bestD) { best = p; bestD = d; } }
+    return best;
+  }
+  function placeNames(db) {
+    const last = {};
+    for (const s of db.sightings) if (s.place && (!last[s.place] || s.date > last[s.place])) last[s.place] = s.date;
+    return db.places.map((p) => p.name).sort((a, b) => (last[b] || "").localeCompare(last[a] || "") || a.localeCompare(b));
+  }
+  function coordText(lat, lon) { return lat == null || lon == null ? "" : Math.abs(lat).toFixed(5) + "° " + (lat >= 0 ? "N" : "S") + ", " + Math.abs(lon).toFixed(5) + "° " + (lon >= 0 ? "E" : "W"); }
+
+  // ---------- the bloom calendar ----------
+  // Runs of slices with flowers. Two runs with more than two months of nothing between them are separate
+  // seasons (a plant that blooms in spring and again with the monsoon); the year is treated as a circle,
+  // so a winter bloom that runs from December into January is one season.
+  function seasons(flags) {
+    const on = []; for (let b = 0; b < BINS; b++) if (flags[b]) on.push(b);
+    if (!on.length) return [];
+    const GAP = 6, runs = []; let start = on[0], prev = on[0];
+    for (let i = 1; i < on.length; i++) { if (on[i] - prev - 1 > GAP) { runs.push({ from: start, to: prev }); start = on[i]; } prev = on[i]; }
+    runs.push({ from: start, to: prev });
+    if (runs.length > 1 && runs[0].from + BINS - runs[runs.length - 1].to - 1 <= GAP) { const lastRun = runs.pop(); runs[0] = { from: lastRun.from, to: runs[0].to }; }
+    else if (runs.length === 1 && on.length > 1) {
+      // One run so far, but the biggest empty stretch may be in the middle of it (sightings in December and
+      // January only): start the season after the biggest gap.
+      let big = on[0] + BINS - on[on.length - 1] - 1, at = 0;
+      for (let i = 1; i < on.length; i++) { const g = on[i] - on[i - 1] - 1; if (g > big) { big = g; at = i; } }
+      if (at > 0) runs[0] = { from: on[at], to: on[at - 1] };
+    }
+    return runs;
+  }
+  function seasonText(runs) {
+    if (!runs.length) return "";
+    const one = (r) => (r.from === r.to ? binName(r.from) : binName(r.from) + " to " + binName(r.to));
+    return runs.map(one).join(", and again ");
+  }
+  function inSeason(runs, bin, pad) {
+    pad = pad || 0;
+    return runs.some((r) => { const len = ((r.to - r.from + BINS) % BINS) + 1 + 2 * pad, off = (bin - r.from + pad + BINS * 2) % BINS; return off < len || len >= BINS; });
+  }
+  function guideFlags(plant) { const f = new Array(BINS).fill(false); for (const m of plant.months || []) for (let k = 0; k < 3; k++) f[(m - 1) * 3 + k] = true; return f; }
+  function guideText(plant) {
+    const ms = (plant.months || []).slice().sort((a, b) => a - b); if (!ms.length) return "";
+    if (ms.length === 12) return "all year";
+    const runs = []; let a = ms[0], p = ms[0];
+    for (let i = 1; i < ms.length; i++) { if (ms[i] !== p + 1) { runs.push([a, p]); a = ms[i]; } p = ms[i]; }
+    runs.push([a, p]);
+    if (runs.length > 1 && runs[0][0] === 1 && runs[runs.length - 1][1] === 12) { const l = runs.pop(); runs[0] = [l[0], runs[0][1]]; }
+    return runs.map((r) => (r[0] === r[1] ? MONTHS[r[0] - 1] : MONTHS[r[0] - 1] + " to " + MONTHS[r[1] - 1])).join(", and ");
+  }
+
+  // Everything the calendar shows for one plant.
+  function plantCalendar(db, plantId) {
+    const plant = plantById(db, plantId), list = db.sightings.filter((s) => s.plantId === plantId);
+    const count = new Array(BINS).fill(0), yearSets = Array.from({ length: BINS }, () => new Set()), peak = new Array(BINS).fill(false), bud = new Array(BINS).fill(false);
+    const years = {};
+    for (const s of list) {
+      const b = binOf(s.date), y = parts(s.date).y;
+      const yr = years[y] || (years[y] = { year: y, count: 0, first: null, last: null, peak: null, buds: null });
+      yr.count++;
+      if (s.stage === "bud") { bud[b] = true; if (!yr.buds || s.date < yr.buds) yr.buds = s.date; continue; }
+      count[b]++; yearSets[b].add(y);
+      if (s.stage === "peak") { peak[b] = true; if (!yr.peak || s.date < yr.peak) yr.peak = s.date; }
+      if (!yr.first || s.date < yr.first) yr.first = s.date;
+      if (!yr.last || s.date > yr.last) yr.last = s.date;
+    }
+    const yearsSeen = yearSets.map((s) => s.size), flags = count.map((n) => n > 0), runs = seasons(flags);
+    const blooms = list.filter((s) => s.stage !== "bud").length;
+    return {
+      plant, total: list.length, blooms, count, yearsSeen, peak, bud, runs,
+      text: seasonText(runs), peakText: seasonText(seasons(peak)),
+      years: Object.values(years).sort((a, b) => b.year - a.year),
+      seasonsLogged: Object.values(years).filter((y) => y.first).length,
+      maxYears: Math.max(0, ...yearsSeen),
+      guide: guideFlags(plant), guideText: guideText(plant),
+    };
+  }
+  // Plants you have logged, in the order their season starts, then (optionally) guide plants not logged yet.
+  function calendarRows(db, withGuide) {
+    const ids = [...new Set(db.sightings.map((s) => s.plantId))];
+    const firstBin = (flags) => { const runs = seasons(flags); return runs.length ? Math.min(...runs.map((r) => r.from)) : 99; };
+    const mine = ids.map((id) => plantCalendar(db, id)).sort((a, b) => firstBin(a.blooms ? a.count.map((n) => n > 0) : a.bud) - firstBin(b.blooms ? b.count.map((n) => n > 0) : b.bud) || a.plant.name.localeCompare(b.plant.name));
+    const rest = withGuide ? GUIDE.filter((p) => !ids.includes(p.id)).map((p) => plantCalendar(db, p.id)).sort((a, b) => firstBin(a.guide) - firstBin(b.guide) || a.plant.name.localeCompare(b.plant.name)) : [];
+    return { mine, rest };
+  }
+  // What to look for today: first from your own log (within about ten days either side of when you've seen
+  // it before), then from the guide for plants you haven't logged.
+  function lookNow(db, today) {
+    const bin = binOf(today), month = parts(today).m, year = parts(today).y, mine = [], guide = [];
+    const logged = new Set(db.sightings.map((s) => s.plantId));
+    for (const id of logged) {
+      const c = plantCalendar(db, id);
+      if (c.blooms && inSeason(c.runs, bin, 1)) mine.push({ plant: c.plant, text: c.text, seenThisYear: c.years.some((y) => y.year === year && y.first), seasons: c.seasonsLogged });
+    }
+    for (const p of GUIDE) if (!logged.has(p.id) && p.months.includes(month)) guide.push({ plant: p, text: guideText(p) });
+    mine.sort((a, b) => Number(a.seenThisYear) - Number(b.seenThisYear) || a.plant.name.localeCompare(b.plant.name));
+    return { mine, guide };
+  }
+
+  // ---------- sharing ----------
+  function csv(db) {
+    const q = (v) => { v = v == null ? "" : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const rows = [["Date", "Plant", "Scientific name", "Stage", "Place", "Latitude", "Longitude", "Notes"]];
+    for (const s of sorted(db.sightings).reverse()) {
+      if (s.sample) continue;
+      const p = plantById(db, s.plantId);
+      rows.push([s.date, p.name, p.sci, STAGE_NAME[s.stage], s.place, s.lat == null ? "" : s.lat.toFixed(6), s.lon == null ? "" : s.lon.toFixed(6), s.note]);
+    }
+    return "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n") + "\r\n";
+  }
+
+  // ---------- reading the date and place a photo was taken (the EXIF notes a camera adds to a JPEG) ----------
+  function parseExif(buf) {
+    const out = { date: null, lat: null, lon: null };
+    try {
+      const v = new DataView(buf);
+      if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+      let o = 2;
+      while (o + 4 <= v.byteLength) {
+        if (v.getUint8(o) !== 0xFF) break;
+        const marker = v.getUint8(o + 1), size = v.getUint16(o + 2);
+        if (marker === 0xE1 && v.getUint32(o + 4) === 0x45786966 && v.getUint16(o + 8) === 0) { readTiff(v, o + 10, Math.min(v.byteLength, o + 2 + size), out); break; }
+        if (marker === 0xDA) break;
+        o += 2 + size;
+      }
+    } catch (e) { /* a photo with damaged notes just gets no date or place */ }
+    return out;
+  }
+  function readTiff(v, t, end, out) {
+    const le = v.getUint16(t) === 0x4949, u16 = (o) => v.getUint16(o, le), u32 = (o) => v.getUint32(o, le);
+    if (u16(t + 2) !== 42) return;
+    const entries = (ifd) => { const list = {}; if (!ifd || t + ifd + 2 > end) return list; const n = u16(t + ifd); for (let i = 0; i < n; i++) { const e = t + ifd + 2 + i * 12; if (e + 12 > end) break; list[u16(e)] = { type: u16(e + 2), n: u32(e + 4), at: e + 8 }; } return list; };
+    const text = (e) => { if (!e || e.type !== 2) return ""; const at = e.n > 4 ? t + u32(e.at) : e.at; let s = ""; for (let i = 0; i < e.n && at + i < end; i++) { const c = v.getUint8(at + i); if (!c) break; s += String.fromCharCode(c); } return s; };
+    const rationals = (e) => { if (!e || e.type !== 5 || e.n < 3) return null; const at = t + u32(e.at); if (at + 24 > end) return null; const r = []; for (let i = 0; i < 3; i++) { const den = u32(at + i * 8 + 4); r.push(den ? u32(at + i * 8) / den : 0); } return r; };
+    const ifd0 = entries(u32(t + 4));
+    const exif = ifd0[0x8769] ? entries(u32(ifd0[0x8769].at)) : {};
+    const when = text(exif[0x9003]) || text(exif[0x9004]) || text(ifd0[0x0132]);
+    const m = /^(\d{4}):(\d{2}):(\d{2})/.exec(when);
+    if (m && validDate(m[1] + "-" + m[2] + "-" + m[3])) out.date = m[1] + "-" + m[2] + "-" + m[3];
+    if (ifd0[0x8825]) {
+      const gps = entries(u32(ifd0[0x8825].at)), la = rationals(gps[2]), lo = rationals(gps[4]), laRef = text(gps[1]), loRef = text(gps[3]);
+      if (la && lo) {
+        const lat = (la[0] + la[1] / 60 + la[2] / 3600) * (laRef === "S" ? -1 : 1), lon = (lo[0] + lo[1] / 60 + lo[2] / 3600) * (loRef === "W" ? -1 : 1);
+        if (isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)) { out.lat = lat; out.lon = lon; }
+      }
+    }
+  }
+
+  // ---------- made-up sightings, so the calendar can be tried before a season has been logged ----------
+  function sampleSightings(today) {
+    const y = parts(today).y, list = [];
+    const add = (plantId, md, stage, place, back) => { const date = (y - back) + "-" + md; if (date <= today) list.push({ id: "sample-" + list.length, plantId, date, stage, place, lat: null, lon: null, note: "", photoId: null, sample: true, created: list.length }); };
+    for (const back of [2, 1, 0]) {
+      add("brittlebush", "02-2" + (4 - back), "first", "Sabino Canyon", back); add("brittlebush", "03-12", "peak", "Sabino Canyon", back); add("brittlebush", "04-0" + (3 + back), "fading", "Gates Pass", back);
+      add("gold-poppy", "03-0" + (2 + back * 2), "first", "Catalina State Park", back); add("gold-poppy", "03-18", "peak", "Catalina State Park", back);
+      add("ocotillo", "03-2" + (5 + back), "first", "Saguaro National Park East", back); add("ocotillo", "04-14", "peak", "Saguaro National Park East", back);
+      add("blue-palo-verde", "04-1" + (8 - back * 2), "first", "Rillito River path", back); add("blue-palo-verde", "04-27", "peak", "Rillito River path", back);
+      add("saguaro", "05-0" + (2 + back * 3), "bud", "Saguaro National Park East", back); add("saguaro", "05-1" + (4 + back), "first", "Saguaro National Park East", back); add("saguaro", "05-29", "peak", "Saguaro National Park East", back); add("saguaro", "06-1" + (2 + back), "fading", "Gates Pass", back);
+      add("fishhook-barrel", "08-1" + (0 + back * 4), "first", "Tumamoc Hill", back); add("fishhook-barrel", "09-05", "peak", "Tumamoc Hill", back);
+      add("desert-zinnia", "03-22", "peak", "Tumamoc Hill", back); add("desert-zinnia", "08-2" + (1 + back), "peak", "Tumamoc Hill", back);
+    }
+    return list;
+  }
+
+  return {
+    VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth,
+    allPlants, plantById, addPlant, searchPlants, pickerOrder,
+    emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
+    miles, rememberPlace, nearestPlace, placeNames, coordText,
+    seasons, seasonText, inSeason, guideFlags, guideText, plantCalendar, calendarRows, lookNow,
+    csv, parseExif, sampleSightings,
+  };
+});
