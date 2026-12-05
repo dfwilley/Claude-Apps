@@ -20,7 +20,7 @@ final class CoreTests: XCTestCase {
         var s = AppData.starter()
         XCTAssertEqual(s.chores.count, 6)
         XCTAssertTrue(s.settings.needsApproval, "a new family starts with the grown-up check on")
-        XCTAssertEqual(s.version, 2)
+        XCTAssertEqual(s.version, 3)
         s.settings.needsApproval = false   // first, the rules with the grown-up check turned off
         s.kids = [Kid(id: "a", name: "Ava", avatar: "🦊", color: "#f00"), Kid(id: "b", name: "Ben", avatar: "🐻", color: "#00f")]
         let bed = s.chores[0].id
@@ -98,7 +98,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(d.settings.pin, "1234")
         XCTAssertTrue(d.settings.sound)
         XCTAssertTrue(d.settings.needsApproval, "the grown-up check is switched on once for older saves")
-        XCTAssertEqual(d.version, 2)
+        XCTAssertEqual(d.version, 3)
         let off = try JSONDecoder().decode(AppData.self, from: Data(#"{"version":2,"settings":{"needsApproval":false}}"#.utf8))
         XCTAssertFalse(off.settings.needsApproval, "after that, a grown-up's choice to turn it off is kept")
         XCTAssertEqual(d.status("k1", "c1", parseDay("2026-11-05")), .done)
@@ -109,23 +109,87 @@ final class CoreTests: XCTestCase {
     }
 
     func testMoney() {
-        var s = Settings()
-        XCTAssertFalse(s.money); XCTAssertEqual(s.coin, "nickel")
-        XCTAssertEqual(s.amountText(3), "3 stars")
-        s.money = true
-        XCTAssertEqual(s.amountText(5), "25¢"); XCTAssertEqual(s.amountSpeech(5), "25 cents")
-        XCTAssertEqual(s.coinCount(5), "5 nickels"); XCTAssertEqual(s.coinCount(1), "1 nickel")
-        s.coin = "quarter"
-        XCTAssertEqual(s.amountText(6), "$1.50"); XCTAssertEqual(s.amountSpeech(6), "1 dollar and 50 cents")
-        s.coin = "penny"; XCTAssertEqual(s.coinCount(2), "2 pennies")
-        s.coin = "dollar"; XCTAssertEqual(s.amountText(2), "$2.00"); XCTAssertEqual(s.amountSpeech(2), "2 dollars")
+        XCTAssertEqual(amountText(false, 3), "3 stars"); XCTAssertEqual(amountShort(false, 3), "⭐ 3")
+        XCTAssertEqual(amountText(true, 25), "25¢"); XCTAssertEqual(amountShort(true, 150), "$1.50")
+        XCTAssertEqual(amountSpeech(true, 25), "25 cents"); XCTAssertEqual(amountSpeech(true, 150), "1 dollar and 50 cents")
         XCTAssertEqual(money(0), "0¢"); XCTAssertEqual(money(-35), "−35¢"); XCTAssertEqual(money(1005), "$10.05")
         XCTAssertEqual(moneyWords(101), "1 dollar and 1 cent")
         XCTAssertLessThan(coinKind("dime").d, coinKind("penny").d)
         XCTAssertLessThan(coinKind("quarter").d, coinKind("half").d)
-        let d = try? JSONDecoder().decode(AppData.self, from: Data(#"{"settings":{"money":true,"coin":"doubloon"},"chores":[{"name":"Big","stars":15},{"name":"Huge","stars":99}]}"#.utf8))
+        // Counting money out as the fewest bills and coins (the same cases as tests/job-jar.test.js)
+        XCTAssertEqual(countOut(35), [MoneyPart(key: "quarter", n: 1), MoneyPart(key: "dime", n: 1)])
+        XCTAssertEqual(countOut(3891).map(\.key), ["twenty", "ten", "five", "one", "quarter", "dime", "nickel", "penny"])
+        XCTAssertEqual(countOut(3891).map(\.n), [1, 1, 1, 3, 3, 1, 1, 1])
+        XCTAssertEqual(countOut(0), [])
+        XCTAssertEqual(countWords(35), "1 quarter and 1 dime"); XCTAssertEqual(countWords(7), "1 nickel and 2 pennies")
+        XCTAssertEqual(countWords(1100), "1 ten-dollar bill and 1 dollar bill"); XCTAssertEqual(countWords(0), "nothing")
+        let d = try? JSONDecoder().decode(AppData.self, from: Data(#"{"version":3,"settings":{"money":true,"coin":"doubloon"},"chores":[{"name":"Big","stars":15},{"name":"Huge","stars":99},{"name":"Mow","money":true,"cents":99999}]}"#.utf8))
         XCTAssertEqual(d?.settings.money, true); XCTAssertEqual(d?.settings.coin, "nickel")
-        XCTAssertEqual(d?.chores.map(\.stars), [15, 20])
+        XCTAssertEqual(d?.chores.map(\.stars), [15, 20, 1])
+        XCTAssertEqual(d?.chores.last?.cents, maxCents, "a chore pays at most $20")
+    }
+
+    func testStarsAndMoney() throws {
+        var f = AppData.starter()
+        f.kids = [Kid(id: "a", name: "Ava", avatar: "🦊", color: "#f00")]
+        f.settings.needsApproval = false
+        let thu = parseDay("2026-11-05")
+        let bed = f.chores[0].id
+        f.chores.append(Chore(id: "mw", pic: "🌱", name: "Mow the lawn", money: true, cents: 135))
+        XCTAssertEqual(f.markDone("a", bed, thu, now: thu), 1)
+        XCTAssertEqual(f.markDone("a", "mw", thu, now: thu), 135)
+        XCTAssertEqual(f.kid("a")?.stars, 1); XCTAssertEqual(f.kid("a")?.cents, 135)
+        XCTAssertTrue(f.log[0].money); XCTAssertFalse(f.log[1].money)
+        let wk = f.weekChart("a", thu)
+        XCTAssertEqual(wk.total, 1); XCTAssertEqual(wk.totalCents, 135); XCTAssertEqual(wk.earnedCents[4], 135)
+        f.undo("a", "mw", thu, now: thu)
+        XCTAssertEqual(f.kid("a")?.stars, 1); XCTAssertEqual(f.kid("a")?.cents, 0)
+        f.markDone("a", "mw", thu, now: thu)
+        XCTAssertEqual(f.addMore("a", "mw", "2026-11-05", now: thu), 135); XCTAssertEqual(f.kid("a")?.cents, 270)
+        f.specials.append(SpecialDay(id: "sp", name: "Birthday", date: "2026-11-06", yearly: false, times: 2))
+        XCTAssertEqual(f.markDone("a", "mw", addDays(thu, 1), now: thu), 270); XCTAssertEqual(f.kid("a")?.cents, 540)
+        // Rewards cost stars or money
+        let movie = f.rewards[2].id // 10 stars
+        f.rewards.append(Reward(id: "bk", pic: "🚲", name: "New bike bell", money: true, cost: 1, cents: 500))
+        XCTAssertFalse(f.canAfford("a", movie)); XCTAssertEqual(f.needed("a", movie), 9)
+        XCTAssertTrue(f.canAfford("a", "bk"))
+        XCTAssertTrue(f.redeem("a", "bk", now: thu)); XCTAssertEqual(f.kid("a")?.cents, 40); XCTAssertEqual(f.kid("a")?.stars, 1)
+        XCTAssertEqual(f.log[0].delta, -500); XCTAssertTrue(f.log[0].money)
+        XCTAssertEqual(f.needed("a", "bk"), 460)
+        // Bonus and take-away in either kind, never below zero
+        XCTAssertEqual(f.adjust("a", 25, money: true, now: thu), 25); XCTAssertEqual(f.kid("a")?.cents, 65); XCTAssertEqual(f.log[0].text, "Bonus money")
+        XCTAssertEqual(f.adjust("a", -100, money: true, now: thu), -65); XCTAssertEqual(f.kid("a")?.cents, 0)
+        XCTAssertEqual(f.adjust("a", 2, now: thu), 2); XCTAssertEqual(f.kid("a")?.stars, 3)
+        XCTAssertTrue(f.usesMoney); XCTAssertTrue(f.usesStars)
+        // A match adds stars to stars and money to money, each with its own limit
+        f.matches.append(MatchOffer(id: "gm", who: "Grandma", percent: 50, capCents: 100))
+        let sat = addDays(thu, 2)
+        f.markDone("a", bed, sat, now: sat); f.markDone("a", f.chores[1].id, sat, now: sat)
+        XCTAssertEqual(f.kid("a")?.stars, 3 + 2 + 1)
+        f.markDone("a", "mw", sat, now: sat)
+        XCTAssertEqual(f.kid("a")?.cents, 135 + 67)
+        f.addMore("a", "mw", dayKey(sat), now: sat)
+        XCTAssertEqual(f.kid("a")?.cents, 270 + 100); XCTAssertEqual(f.matches[0].givenCents["a"], 100); XCTAssertEqual(f.matches[0].given["a"], 1)
+        let again = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(f))
+        XCTAssertEqual(again.kid("a")?.cents, 370, "money survives saving and loading")
+        XCTAssertEqual(again, f)
+    }
+
+    func testOldMoneyModeBecomesRealAmounts() throws {
+        let old = #"{"version":2,"settings":{"money":true,"coin":"quarter"},"kids":[{"id":"a","name":"Ava","stars":6}],"chores":[{"id":"c1","name":"Dishes","stars":2}],"rewards":[{"id":"r1","name":"Toy","cost":20}],"matches":[{"id":"m1","who":"Granddad","percent":100,"cap":4,"earned":{"a":3},"given":{"a":3}}],"log":[{"t":"2026-11-01T12:00:00Z","kid":"a","kind":"chore","text":"Dishes","pic":"🫧","delta":2,"day":"2026-11-01"}]}"#
+        let v = try JSONDecoder().decode(AppData.self, from: Data(old.utf8))
+        XCTAssertEqual(v.version, 3)
+        XCTAssertEqual(v.kids[0].stars, 0); XCTAssertEqual(v.kids[0].cents, 150)
+        XCTAssertTrue(v.chores[0].money); XCTAssertEqual(v.chores[0].cents, 50)
+        XCTAssertTrue(v.rewards[0].money); XCTAssertEqual(v.rewards[0].cents, 500)
+        XCTAssertEqual(v.matches[0].capCents, 100); XCTAssertEqual(v.matches[0].cap, 0); XCTAssertEqual(v.matches[0].givenCents["a"], 75); XCTAssertEqual(v.matches[0].given, [:])
+        XCTAssertTrue(v.log[0].money); XCTAssertEqual(v.log[0].delta, 50)
+        XCTAssertTrue(v.settings.money, "new chores still start as money for this family")
+        let again = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(v))
+        XCTAssertEqual(again, v, "loading it again changes nothing")
+        let stars = try JSONDecoder().decode(AppData.self, from: Data(#"{"version":2,"kids":[{"id":"a","name":"Ava","stars":6}],"chores":[{"id":"c1","name":"Dishes","stars":2}]}"#.utf8))
+        XCTAssertEqual(stars.kids[0].stars, 6); XCTAssertEqual(stars.kids[0].cents, 0); XCTAssertFalse(stars.chores[0].money)
+        XCTAssertFalse(stars.usesMoney)
     }
 
     func testPhotos() {

@@ -33,7 +33,8 @@ let avatars = ["🦊", "🐻", "🐼", "🐯", "🦁", "🐸", "🐵", "🐰", "
     "🪀", "🔮", "🧩", "🎯", "💖", "🏰", "⚓", "🎲"]
 let kidColors = ["#FF8A3D", "#3DA5FF", "#34C47C", "#B36BFF", "#FF5C8A", "#F2B800", "#20B8B0", "#8A6CFF"]
 
-/// Money mode: every star becomes one coin of the family's chosen kind. d = size in millimeters, to draw coins to scale.
+/// Coins, for drawing the money in a jar. d = size in millimeters, to draw coins to scale.
+/// (Before version 3, money mode paid every star as one coin of the family's chosen kind.)
 struct CoinKind {
     let key: String, cents: Int, name: String, plural: String, d: Double, face: String, edge: String
 }
@@ -46,7 +47,58 @@ let coins: [CoinKind] = [
     CoinKind(key: "dollar", cents: 100, name: "dollar coin", plural: "dollar coins", d: 26.49, face: "#E7C25A", edge: "#A9832A"),
 ]
 func coinKind(_ key: String) -> CoinKind { coins.first { $0.key == key } ?? coins[1] }
-let maxPay = 20 // most stars or coins one chore can earn
+
+/// Paper bills, for counting out bigger amounts.
+struct BillKind {
+    let key: String, cents: Int, name: String, plural: String, face: String, edge: String
+}
+let bills: [BillKind] = [
+    BillKind(key: "twenty", cents: 2000, name: "twenty-dollar bill", plural: "twenty-dollar bills", face: "#B9D7A8", edge: "#4E7A3A"),
+    BillKind(key: "ten", cents: 1000, name: "ten-dollar bill", plural: "ten-dollar bills", face: "#C6DDB4", edge: "#557F42"),
+    BillKind(key: "five", cents: 500, name: "five-dollar bill", plural: "five-dollar bills", face: "#D0E2C0", edge: "#5E8A4B"),
+    BillKind(key: "one", cents: 100, name: "dollar bill", plural: "dollar bills", face: "#DAE8CC", edge: "#668F54"),
+]
+/// What a grown-up taps to build an amount, and how a jar's money is counted out, biggest first.
+let pieces = ["twenty", "ten", "five", "one", "quarter", "dime", "nickel", "penny"]
+func pieceCents(_ key: String) -> Int { bills.first { $0.key == key }?.cents ?? coinKind(key).cents }
+func pieceName(_ key: String, _ n: Int) -> String {
+    if let b = bills.first(where: { $0.key == key }) { return n == 1 ? b.name : b.plural }
+    let c = coinKind(key)
+    return n == 1 ? c.name : c.plural
+}
+func isBill(_ key: String) -> Bool { bills.contains { $0.key == key } }
+/// One kind of bill or coin and how many of it.
+struct MoneyPart: Hashable {
+    let key: String
+    let n: Int
+}
+/// Money counted out as the fewest bills and coins, biggest first: 135 -> one dollar bill, 1 quarter, 1 dime.
+func countOut(_ cents: Int) -> [MoneyPart] {
+    var left = max(0, cents)
+    var out: [MoneyPart] = []
+    for key in pieces {
+        let v = pieceCents(key), n = left / v
+        if n > 0 { out.append(MoneyPart(key: key, n: n)); left -= n * v }
+    }
+    return out
+}
+/// "1 quarter and 1 dime"
+func countWords(_ cents: Int) -> String {
+    let parts = countOut(cents).map { "\($0.n) " + pieceName($0.key, $0.n) }
+    if parts.isEmpty { return "nothing" }
+    if parts.count == 1 { return parts[0] }
+    return parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+}
+/// "3 stars" or, for money (in cents), "15¢"
+func amountText(_ isMoney: Bool, _ n: Int) -> String { isMoney ? money(n) : starWord(n) }
+/// "⭐ 3" or "15¢"
+func amountShort(_ isMoney: Bool, _ n: Int) -> String { isMoney ? money(n) : "⭐ \(n)" }
+/// For reading out loud
+func amountSpeech(_ isMoney: Bool, _ n: Int) -> String { isMoney ? moneyWords(n) : starWord(n) }
+
+let maxPay = 20 // most stars one chore can earn
+let maxCents = 2000 // most money one chore can earn ($20)
+let maxPriceCents = 100_000 // most a reward can cost ($1,000)
 let maxCount = 10 // a grown-up can pay a chore up to this many times over (3 goals = 3 times the pay)
 let maxTimes = 3 // a special day can double or triple what chores pay
 let matchPercents = [25, 50, 100, 200]
@@ -136,11 +188,14 @@ struct Kid: Codable, Identifiable, Equatable {
     var avatar: String
     var color: String
     var stars: Int
+    /// Money in the jar, in cents.
+    var cents: Int = 0
     var photo: String = ""
 
-    init(id: String = newId("k"), name: String, avatar: String, color: String, stars: Int = 0, photo: String = "") {
-        self.id = id; self.name = name; self.avatar = avatar; self.color = color; self.stars = stars; self.photo = photo
+    init(id: String = newId("k"), name: String, avatar: String, color: String, stars: Int = 0, cents: Int = 0, photo: String = "") {
+        self.id = id; self.name = name; self.avatar = avatar; self.color = color; self.stars = stars; self.cents = cents; self.photo = photo
     }
+    func balance(_ isMoney: Bool) -> Int { isMoney ? cents : stars }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decode(String.self, forKey: .id)) ?? newId("k")
@@ -149,6 +204,7 @@ struct Kid: Codable, Identifiable, Equatable {
         color = (try? c.decode(String.self, forKey: .color)) ?? kidColors[0]
         let s = (try? c.decode(Double.self, forKey: .stars)) ?? 0
         stars = max(0, Int(s.rounded()))
+        cents = max(0, Int(((try? c.decode(Double.self, forKey: .cents)) ?? 0).rounded()))
         let ph = (try? c.decode(String.self, forKey: .photo)) ?? ""
         photo = validPhoto(ph) ? ph : ""
     }
@@ -158,7 +214,10 @@ struct Chore: Codable, Identifiable, Equatable {
     var id: String
     var pic: String
     var name: String
+    /// Pays money (`cents`) instead of stars.
+    var money: Bool = false
     var stars: Int
+    var cents: Int = 25
     var days: [Int]
     var kids: [String]
     /// A special chore only shows between these days ("YYYY-MM-DD", or "" for no limit).
@@ -167,15 +226,19 @@ struct Chore: Codable, Identifiable, Equatable {
     /// Only needs doing once a day: the first kid to do it gets it, then it leaves the other kids' lists.
     var once: Bool = false
 
-    init(id: String = newId("c"), pic: String, name: String, stars: Int = 1, days: [Int] = allDays, kids: [String] = [], from: String = "", until: String = "", once: Bool = false) {
-        self.id = id; self.pic = pic; self.name = name; self.stars = stars; self.days = days; self.kids = kids; self.from = from; self.until = until; self.once = once
+    init(id: String = newId("c"), pic: String, name: String, money: Bool = false, stars: Int = 1, cents: Int = 25, days: [Int] = allDays, kids: [String] = [], from: String = "", until: String = "", once: Bool = false) {
+        self.id = id; self.pic = pic; self.name = name; self.money = money; self.stars = stars; self.cents = cents; self.days = days; self.kids = kids; self.from = from; self.until = until; self.once = once
     }
+    /// What it pays on an ordinary day, in stars or cents.
+    var amount: Int { money ? cents : stars }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decode(String.self, forKey: .id)) ?? newId("c")
         pic = (try? c.decode(String.self, forKey: .pic)) ?? "⭐"
         name = (try? c.decode(String.self, forKey: .name)) ?? "Chore"
+        money = (try? c.decode(Bool.self, forKey: .money)) ?? false
         stars = min(maxPay, max(1, (try? c.decode(Int.self, forKey: .stars)) ?? 1))
+        cents = min(maxCents, max(1, Int(((try? c.decode(Double.self, forKey: .cents)) ?? 25).rounded())))
         let d = ((try? c.decode([Int].self, forKey: .days)) ?? []).filter { (0...6).contains($0) }
         days = d.isEmpty ? allDays : d
         kids = (try? c.decode([String].self, forKey: .kids)) ?? []
@@ -220,12 +283,15 @@ struct MatchOffer: Codable, Identifiable, Equatable {
     var percent: Int      // 50 = adds half of what the kid earns
     var kids: [String]    // empty = everyone
     var until: String     // last day that counts, or "" for no end
-    var cap: Int          // the most it adds for each kid, 0 = no limit
-    var earned: [String: Int] = [:]  // per kid: earned from chores while the match was on
-    var given: [String: Int] = [:]   // per kid: added by the match so far
+    var cap: Int          // the most stars it adds for each kid, 0 = no limit
+    var capCents = 0      // the most money it adds for each kid, 0 = no limit
+    var earned: [String: Int] = [:]  // per kid: stars earned from chores while the match was on
+    var given: [String: Int] = [:]   // per kid: stars added by the match so far
+    var earnedCents: [String: Int] = [:]  // the same for money, in cents
+    var givenCents: [String: Int] = [:]
 
-    init(id: String = newId("m"), pic: String = "👵", who: String, percent: Int = 100, kids: [String] = [], until: String = "", cap: Int = 0) {
-        self.id = id; self.pic = pic; self.who = who; self.percent = percent; self.kids = kids; self.until = until; self.cap = cap
+    init(id: String = newId("m"), pic: String = "👵", who: String, percent: Int = 100, kids: [String] = [], until: String = "", cap: Int = 0, capCents: Int = 0) {
+        self.id = id; self.pic = pic; self.who = who; self.percent = percent; self.kids = kids; self.until = until; self.cap = cap; self.capCents = capCents
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -240,8 +306,11 @@ struct MatchOffer: Codable, Identifiable, Equatable {
         cap = max(0, Int(((try? c.decode(Double.self, forKey: .cap)) ?? 0).rounded()))
         earned = MatchOffer.counts((try? c.decode([String: Double].self, forKey: .earned)) ?? [:])
         given = MatchOffer.counts((try? c.decode([String: Double].self, forKey: .given)) ?? [:])
+        capCents = max(0, Int(((try? c.decode(Double.self, forKey: .capCents)) ?? 0).rounded()))
+        earnedCents = MatchOffer.counts((try? c.decode([String: Double].self, forKey: .earnedCents)) ?? [:])
+        givenCents = MatchOffer.counts((try? c.decode([String: Double].self, forKey: .givenCents)) ?? [:])
     }
-    private static func counts(_ raw: [String: Double]) -> [String: Int] {
+    static func counts(_ raw: [String: Double]) -> [String: Int] {
         var out: [String: Int] = [:]
         for (k, v) in raw where Int(v.rounded()) > 0 { out[k] = Int(v.rounded()) }
         return out
@@ -250,23 +319,31 @@ struct MatchOffer: Codable, Identifiable, Equatable {
         (kids.isEmpty || kids.contains(kidId)) && (until.isEmpty || day <= until)
     }
     var totalGiven: Int { given.values.reduce(0, +) }
+    var totalGivenCents: Int { givenCents.values.reduce(0, +) }
 }
 
 struct Reward: Codable, Identifiable, Equatable {
     var id: String
     var pic: String
     var name: String
+    /// Costs money (`cents`) instead of stars.
+    var money: Bool = false
     var cost: Int
+    var cents: Int = 500
 
-    init(id: String = newId("r"), pic: String, name: String, cost: Int) {
-        self.id = id; self.pic = pic; self.name = name; self.cost = cost
+    init(id: String = newId("r"), pic: String, name: String, money: Bool = false, cost: Int, cents: Int = 500) {
+        self.id = id; self.pic = pic; self.name = name; self.money = money; self.cost = cost; self.cents = cents
     }
+    /// The price in its own kind: stars, or cents.
+    var price: Int { money ? cents : cost }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decode(String.self, forKey: .id)) ?? newId("r")
         pic = (try? c.decode(String.self, forKey: .pic)) ?? "🎁"
         name = (try? c.decode(String.self, forKey: .name)) ?? "Reward"
+        money = (try? c.decode(Bool.self, forKey: .money)) ?? false
         cost = max(1, (try? c.decode(Int.self, forKey: .cost)) ?? 1)
+        cents = min(maxPriceCents, max(1, Int(((try? c.decode(Double.self, forKey: .cents)) ?? 500).rounded())))
     }
 }
 
@@ -277,11 +354,12 @@ struct LogEntry: Codable, Identifiable, Equatable {
     var kind: String // chore, undo, match, reward, bonus, minus
     var text: String
     var pic: String
-    var delta: Int
+    var delta: Int     // stars, or cents when `money`
     var day: String?
+    var money = false
 
-    init(t: Date, kid: String, kind: String, text: String, pic: String, delta: Int, day: String? = nil) {
-        id = newId("l"); self.t = isoString(t); self.kid = kid; self.kind = kind; self.text = text; self.pic = pic; self.delta = delta; self.day = day
+    init(t: Date, kid: String, kind: String, text: String, pic: String, delta: Int, day: String? = nil, money: Bool = false) {
+        id = newId("l"); self.t = isoString(t); self.kid = kid; self.kind = kind; self.text = text; self.pic = pic; self.delta = delta; self.day = day; self.money = money
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -293,6 +371,7 @@ struct LogEntry: Codable, Identifiable, Equatable {
         pic = (try? c.decode(String.self, forKey: .pic)) ?? "⭐"
         delta = (try? c.decode(Int.self, forKey: .delta)) ?? 0
         day = try? c.decode(String.self, forKey: .day)
+        money = (try? c.decode(Bool.self, forKey: .money)) ?? false
     }
 }
 
@@ -301,6 +380,7 @@ struct Settings: Codable, Equatable {
     var needsApproval = true
     var sound = true
     var speak = true
+    /// New chores and rewards start as money. (Before version 3: the whole family used money, one coin per star.)
     var money = false
     var coin = "nickel"
 
@@ -317,14 +397,6 @@ struct Settings: Codable, Equatable {
     }
 
     var coinKind: CoinKind { JobJar.coinKind(coin) }
-    /// "3 stars" or, in money mode, "15¢"
-    func amountText(_ n: Int) -> String { money ? JobJar.money(n * coinKind.cents) : starWord(n) }
-    /// "⭐ 3" or "15¢"
-    func amountShort(_ n: Int) -> String { money ? JobJar.money(n * coinKind.cents) : "⭐ \(n)" }
-    /// For reading out loud
-    func amountSpeech(_ n: Int) -> String { money ? moneyWords(n * coinKind.cents) : starWord(n) }
-    /// "5 nickels"
-    func coinCount(_ n: Int) -> String { "\(n) " + (n == 1 ? coinKind.name : coinKind.plural) }
 }
 
 enum ChoreStatus: String { case todo = "", waiting, done }
@@ -347,6 +419,8 @@ struct WeekChart {
     var rows: [WeekRow]
     var earned: [Int]
     var total: Int
+    var earnedCents: [Int]
+    var totalCents: Int
 }
 
 /// A chore a kid has finished and been paid for today.
@@ -366,7 +440,7 @@ struct WaitingItem: Identifiable {
 
 /// Everything the app saves. `done` is { "YYYY-MM-DD": { kidId: { choreId: "done" | "waiting" } } }.
 struct AppData: Codable, Equatable {
-    var version = 2   // 2 = "grown-up checks chores first" starts switched on
+    var version = 3   // 2 = "grown-up checks chores first" starts switched on; 3 = stars and money side by side
     var kids: [Kid] = []
     var chores: [Chore] = []
     var rewards: [Reward] = []
@@ -426,7 +500,31 @@ struct AppData: Codable, Equatable {
         // Saves from before version 2 had the grown-up check off unless someone turned it on.
         // Switch it on once; a grown-up can still turn it off in Settings.
         if version < 2 { settings.needsApproval = true; version = 2 }
+        if version < 3 {
+            if settings.money { convertMoneyMode() }
+            version = 3
+        }
     }
+
+    /// Before version 3 a family used stars or money, never both, and in money mode every "star" was one coin.
+    /// Turns such a save into real amounts: balances, chores, rewards, matches and history become cents.
+    private mutating func convertMoneyMode() {
+        let coin = settings.coinKind.cents
+        for i in kids.indices { kids[i].cents = kids[i].stars * coin; kids[i].stars = 0 }
+        for i in chores.indices { chores[i].money = true; chores[i].cents = min(maxCents, max(1, chores[i].stars * coin)) }
+        for i in rewards.indices { rewards[i].money = true; rewards[i].cents = min(maxPriceCents, max(1, rewards[i].cost * coin)) }
+        for i in matches.indices {
+            matches[i].capCents = matches[i].cap * coin; matches[i].cap = 0
+            matches[i].earnedCents = matches[i].earned.mapValues { $0 * coin }; matches[i].earned = [:]
+            matches[i].givenCents = matches[i].given.mapValues { $0 * coin }; matches[i].given = [:]
+        }
+        for i in log.indices { log[i].money = true; log[i].delta *= coin }
+    }
+
+    /// Does the family use money anywhere (a money chore or reward, or money in a jar)? Then kids see their money too.
+    var usesMoney: Bool { chores.contains { $0.money } || rewards.contains { $0.money } || kids.contains { $0.cents > 0 } }
+    /// Does the family use stars anywhere?
+    var usesStars: Bool { chores.contains { !$0.money } || rewards.contains { !$0.money } || kids.contains { $0.stars > 0 } || (chores.isEmpty && rewards.isEmpty) }
 
     // MARK: lookups
     func kid(_ id: String?) -> Kid? { kids.first { $0.id == id } }
@@ -455,8 +553,9 @@ struct AppData: Codable, Equatable {
     }
     /// 1 on an ordinary day, 2 or 3 on a special day.
     func times(_ kidId: String, _ date: Date) -> Int { special(kidId, date)?.times ?? 1 }
-    /// What a chore pays this kid on this date (doubled or tripled on a special day).
-    func pay(_ kidId: String, _ chore: Chore, _ date: Date) -> Int { chore.stars * times(kidId, date) }
+    /// What a chore pays this kid on this date, in stars or cents (doubled or tripled on a special day).
+    func pay(_ kidId: String, _ chore: Chore, _ date: Date) -> Int { chore.amount * times(kidId, date) }
+    private mutating func addTo(_ ki: Int, _ isMoney: Bool, _ n: Int) { if isMoney { kids[ki].cents += n } else { kids[ki].stars += n } }
 
     func matchesFor(_ kidId: String, _ date: Date) -> [MatchOffer] {
         let k = dayKey(date)
@@ -467,22 +566,29 @@ struct AppData: Codable, Equatable {
     /// a 50% match has given half of what the kid earned so far (rounded down), up to its limit.
     /// Returns the total added by matches (negative if some was taken back).
     @discardableResult
-    mutating func settleMatches(_ kidId: String, _ day: String, _ delta: Int, now: Date = Date()) -> Int {
+    mutating func settleMatches(_ kidId: String, _ day: String, _ delta: Int, money isMoney: Bool = false, now: Date = Date()) -> Int {
         guard let ki = kidIndex(kidId), delta != 0 else { return 0 }
         var total = 0
         for i in matches.indices where matches[i].active(kidId, day) {
-            let earned = max(0, (matches[i].earned[kidId] ?? 0) + delta)
-            matches[i].earned[kidId] = earned > 0 ? earned : nil
-            var target = earned * matches[i].percent / 100
-            if matches[i].cap > 0 { target = min(target, matches[i].cap) }
-            let given = matches[i].given[kidId] ?? 0
+            var m = matches[i]
+            let earned = max(0, ((isMoney ? m.earnedCents : m.earned)[kidId] ?? 0) + delta)
+            if isMoney { m.earnedCents[kidId] = earned > 0 ? earned : nil } else { m.earned[kidId] = earned > 0 ? earned : nil }
+            var target = earned * m.percent / 100
+            let cap = isMoney ? m.capCents : m.cap
+            if cap > 0 { target = min(target, cap) }
+            let given = (isMoney ? m.givenCents : m.given)[kidId] ?? 0
             var diff = target - given
-            if diff < 0 { diff = -min(kids[ki].stars, -diff) }
-            if diff == 0 { continue }
-            kids[ki].stars += diff
-            matches[i].given[kidId] = given + diff > 0 ? given + diff : nil
-            total += diff
-            addLog(LogEntry(t: now, kid: kidId, kind: "match", text: matches[i].who + (diff > 0 ? "'s match" : "'s match (taken back)"), pic: matches[i].pic, delta: diff, day: day))
+            if diff < 0 { diff = -min(kids[ki].balance(isMoney), -diff) }
+            if diff != 0 {
+                addTo(ki, isMoney, diff)
+                let now2 = given + diff > 0 ? given + diff : nil
+                if isMoney { m.givenCents[kidId] = now2 } else { m.given[kidId] = now2 }
+                total += diff
+            }
+            matches[i] = m
+            if diff != 0 {
+                addLog(LogEntry(t: now, kid: kidId, kind: "match", text: m.who + (diff > 0 ? "'s match" : "'s match (taken back)"), pic: m.pic, delta: diff, day: day, money: isMoney))
+            }
         }
         return total
     }
@@ -501,10 +607,10 @@ struct AppData: Codable, Equatable {
     private mutating func payChore(_ ki: Int, _ c: Chore, _ date: Date, now: Date, count: Int = 1) -> Int {
         let n = min(maxCount, max(1, count))
         let kidId = kids[ki].id, x = special(kidId, date), amount = pay(kidId, c, date) * n, day = dayKey(date)
-        kids[ki].stars += amount
+        addTo(ki, c.money, amount)
         setCount(kidId, c.id, date, n)
-        addLog(LogEntry(t: now, kid: kidId, kind: "chore", text: c.name + (n > 1 ? " ×\(n)" : "") + (x.map { " (×\($0.times) \($0.name))" } ?? ""), pic: c.pic, delta: amount, day: day))
-        settleMatches(kidId, day, amount, now: now)
+        addLog(LogEntry(t: now, kid: kidId, kind: "chore", text: c.name + (n > 1 ? " ×\(n)" : "") + (x.map { " (×\($0.times) \($0.name))" } ?? ""), pic: c.pic, delta: amount, day: day, money: c.money))
+        settleMatches(kidId, day, amount, money: c.money, now: now)
         return amount
     }
 
@@ -518,10 +624,10 @@ struct AppData: Codable, Equatable {
         let n = min(maxCount, max(1, had + more)), added = n - had
         guard added > 0 else { return 0 }
         let amount = pay(kidId, c, date) * added
-        kids[ki].stars += amount
+        addTo(ki, c.money, amount)
         setCount(kidId, choreId, date, n)
-        addLog(LogEntry(t: now, kid: kidId, kind: "chore", text: c.name + " (\(added) more)", pic: c.pic, delta: amount, day: day))
-        settleMatches(kidId, day, amount, now: now)
+        addLog(LogEntry(t: now, kid: kidId, kind: "chore", text: c.name + " (\(added) more)", pic: c.pic, delta: amount, day: day, money: c.money))
+        settleMatches(kidId, day, amount, money: c.money, now: now)
         return amount
     }
 
@@ -594,11 +700,11 @@ struct AppData: Codable, Equatable {
         guard let ki = kidIndex(kidId), st != .todo else { return 0 }
         setStatus(kidId, choreId, date, .todo)
         guard st == .done, let c = chore(choreId) else { return 0 }
-        let back = min(kids[ki].stars, pay(kidId, c, date) * count(kidId, choreId, date))
+        let back = min(kids[ki].balance(c.money), pay(kidId, c, date) * count(kidId, choreId, date))
         setCount(kidId, choreId, date, 1)
-        kids[ki].stars -= back
-        addLog(LogEntry(t: now, kid: kidId, kind: "undo", text: c.name + " (taken off)", pic: c.pic, delta: -back, day: dayKey(date)))
-        settleMatches(kidId, dayKey(date), -back, now: now)
+        addTo(ki, c.money, -back)
+        addLog(LogEntry(t: now, kid: kidId, kind: "undo", text: c.name + " (taken off)", pic: c.pic, delta: -back, day: dayKey(date), money: c.money))
+        settleMatches(kidId, dayKey(date), -back, money: c.money, now: now)
         return back
     }
 
@@ -629,25 +735,32 @@ struct AppData: Codable, Equatable {
 
     func canAfford(_ kidId: String, _ rewardId: String) -> Bool {
         guard let k = kid(kidId), let r = reward(rewardId) else { return false }
-        return k.stars >= r.cost
+        return k.balance(r.money) >= r.price
+    }
+    /// How many more stars (or cents, for a money reward) a kid needs.
+    func needed(_ kidId: String, _ rewardId: String) -> Int {
+        guard let k = kid(kidId), let r = reward(rewardId) else { return 0 }
+        return max(0, r.price - k.balance(r.money))
     }
 
     @discardableResult
     mutating func redeem(_ kidId: String, _ rewardId: String, now: Date = Date()) -> Bool {
         guard canAfford(kidId, rewardId), let ki = kidIndex(kidId), let r = reward(rewardId) else { return false }
-        kids[ki].stars -= r.cost
-        addLog(LogEntry(t: now, kid: kidId, kind: "reward", text: r.name, pic: r.pic, delta: -r.cost))
+        addTo(ki, r.money, -r.price)
+        addLog(LogEntry(t: now, kid: kidId, kind: "reward", text: r.name, pic: r.pic, delta: -r.price, money: r.money))
         return true
     }
 
-    /// Grown-up gives bonus stars (positive) or takes some away (negative). Returns the actual change.
+    /// Grown-up gives bonus stars or money (positive) or takes some away (negative). Money is in cents. Returns the actual change.
     @discardableResult
-    mutating func adjust(_ kidId: String, _ delta: Int, reason: String = "", now: Date = Date()) -> Int {
+    mutating func adjust(_ kidId: String, _ delta: Int, reason: String = "", money isMoney: Bool = false, now: Date = Date()) -> Int {
         guard let ki = kidIndex(kidId), delta != 0 else { return 0 }
-        let change = delta < 0 ? -min(kids[ki].stars, -delta) : delta
-        kids[ki].stars += change
-        let text = reason.isEmpty ? (change > 0 ? "Bonus stars" : "Stars taken away") : reason
-        addLog(LogEntry(t: now, kid: kidId, kind: change > 0 ? "bonus" : "minus", text: text, pic: change > 0 ? "🌟" : "➖", delta: change))
+        let change = delta < 0 ? -min(kids[ki].balance(isMoney), -delta) : delta
+        guard change != 0 else { return 0 }
+        addTo(ki, isMoney, change)
+        let what = isMoney ? "money" : "stars"
+        let text = reason.isEmpty ? (change > 0 ? "Bonus \(what)" : (isMoney ? "Money" : "Stars") + " taken away") : reason
+        addLog(LogEntry(t: now, kid: kidId, kind: change > 0 ? "bonus" : "minus", text: text, pic: change > 0 ? (isMoney ? "💰" : "🌟") : "➖", delta: change, money: isMoney))
         return change
     }
 
@@ -666,10 +779,13 @@ struct AppData: Codable, Equatable {
                 }
             })
         }
-        let earned = keys.map { k in
-            log.filter { $0.kid == kidId && ($0.kind == "chore" || $0.kind == "undo" || $0.kind == "match") && $0.day == k }.reduce(0) { $0 + $1.delta }
+        func sum(_ isMoney: Bool) -> [Int] {
+            keys.map { k in
+                log.filter { $0.kid == kidId && $0.money == isMoney && ($0.kind == "chore" || $0.kind == "undo" || $0.kind == "match") && $0.day == k }.reduce(0) { $0 + $1.delta }
+            }
         }
-        return WeekChart(days: keys, rows: rows, earned: earned, total: earned.reduce(0, +))
+        let earned = sum(false), earnedCents = sum(true)
+        return WeekChart(days: keys, rows: rows, earned: earned, total: earned.reduce(0, +), earnedCents: earnedCents, totalCents: earnedCents.reduce(0, +))
     }
 
     /// Clears check-offs older than keepDays and data for kids that were removed.
@@ -699,6 +815,8 @@ struct AppData: Codable, Equatable {
             m.kids = m.kids.filter { ids.contains($0) }
             m.earned = m.earned.filter { ids.contains($0.key) }
             m.given = m.given.filter { ids.contains($0.key) }
+            m.earnedCents = m.earnedCents.filter { ids.contains($0.key) }
+            m.givenCents = m.givenCents.filter { ids.contains($0.key) }
             return had && m.kids.isEmpty ? nil : m
         }
         let rewardIds = Set(rewards.map(\.id))

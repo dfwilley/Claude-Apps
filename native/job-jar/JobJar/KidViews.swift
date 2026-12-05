@@ -61,7 +61,7 @@ struct KidTile: View {
             VStack(spacing: 6) {
                 KidAvatar(kid: kid, size: 90)
                 Text(kid.name).font(.system(size: 26, weight: .black, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-                BalanceView(stars: kid.stars).font(.title3.weight(.heavy))
+                BalanceView(kid: kid).font(.title3.weight(.heavy)).minimumScaleFactor(0.6)
                 ProgressView(value: Double(p.finished), total: Double(max(p.total, 1))).tint(Theme.green).scaleEffect(x: 1, y: 2.2).padding(.horizontal, 10).padding(.top, 6)
             }
             .foregroundStyle(.primary)
@@ -72,7 +72,7 @@ struct KidTile: View {
             .shadow(color: .black.opacity(0.07), radius: 8, y: 4)
         }
         .buttonStyle(Squish())
-        .accessibilityLabel("\(kid.name), \(store.data.settings.amountText(kid.stars))")
+        .accessibilityLabel("\(kid.name), \(balanceText(kid, store.data))")
         .accessibilityIdentifier("kid-\(kid.name)")
     }
 }
@@ -110,7 +110,7 @@ struct KidView: View {
                         .accessibilityLabel("Change my picture").accessibilityIdentifier("myPicture")
                     Text(kid.name).font(.system(size: 28, weight: .black, design: .rounded)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
                     Spacer()
-                    BalanceView(stars: kid.stars).font(.title2.weight(.black)).padding(.horizontal, 14).padding(.vertical, 8)
+                    BalanceView(kid: kid, stacked: store.data.usesMoney && store.data.usesStars).font(.title2.weight(.black)).minimumScaleFactor(0.6).padding(.horizontal, 14).padding(.vertical, 8)
                         .background(Theme.goldSoft, in: Capsule())
                         .accessibilityIdentifier("starCount")
                 }
@@ -173,7 +173,7 @@ struct TodayGrid: View {
                     .accessibilityIdentifier("allDone")
             }
             if let sp = store.data.special(kid.id, store.today) {
-                Text("\(sp.pic) \(sp.name)! \(timesWord(sp.times)) \(store.data.settings.money ? "money" : "stars") today!")
+                Text("\(sp.pic) \(sp.name)! \(timesWord(sp.times)) pay today!")
                     .font(.system(size: 22, weight: .black, design: .rounded)).multilineTextAlignment(.center).foregroundStyle(Color(hex: "#5A0A33"))
                     .frame(maxWidth: .infinity).padding(14)
                     .background(LinearGradient(colors: [Color(hex: "#FFD1E8"), Color(hex: "#FF9CC8")], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
@@ -217,11 +217,10 @@ struct TodayGrid: View {
             store.say(st == .done ? "\(c.name). Done!" : "\(c.name). Waiting for a grown-up.")
             return
         }
-        let had = store.data.kid(kid.id)?.stars ?? 0
+        let had = store.data.kid(kid.id)?.balance(c.money) ?? 0
         let got = sync.perform(SyncOp("done", kid: kid.id, chore: c.id, day: dayKey(store.today)))
-        let extra = (store.data.kid(kid.id)?.stars ?? 0) - had - got   // added by someone's match
-        let s = store.data.settings
-        let plus = got > 0 ? "+" + s.amountText(got) + (extra > 0 ? " and +" + s.amountText(extra) + " match" : "") : ""
+        let extra = (store.data.kid(kid.id)?.balance(c.money) ?? 0) - had - got   // added by someone's match
+        let plus = got > 0 ? "+" + amountText(c.money, got) + (extra > 0 ? " and +" + amountText(c.money, extra) + " match" : "") : ""
         store.ding()
         if store.data.progress(kid.id, store.today).allDone {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { store.fanfare() }
@@ -229,7 +228,7 @@ struct TodayGrid: View {
             store.say("Great job \(kid.name)! All your chores are done!")
         } else if got > 0 {
             ui.celebrate(c.pic, "Great job!", plus)
-            store.say("\(c.name). Great job! \(s.amountSpeech(got))!" + (extra > 0 ? " And \(s.amountSpeech(extra)) more from a match!" : ""))
+            store.say("\(c.name). Great job! \(amountSpeech(c.money, got))!" + (extra > 0 ? " And \(amountSpeech(c.money, extra)) more from a match!" : ""))
         } else {
             ui.celebrate("⏳", "Nice work!", "A grown-up will check it")
             store.say("Nice work! A grown-up will check it.")
@@ -250,7 +249,7 @@ struct ChoreCard: View {
             VStack(spacing: 6) {
                 Text(chore.pic).font(.system(size: 80)).opacity(status == .done ? 0.8 : 1)
                 Text(chore.name).font(.system(size: 20, weight: .heavy, design: .rounded)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
-                PayView(n: pay ?? chore.stars)
+                PayView(money: chore.money, n: pay ?? chore.amount)
                 if !ribbon.isEmpty {
                     Text(ribbon).font(.system(size: 14, weight: .black, design: .rounded)).foregroundStyle(Color(hex: "#4A2E00"))
                         .padding(.horizontal, 12).padding(.vertical, 3).background(Color(hex: "#FFE45C"), in: Capsule())
@@ -324,12 +323,19 @@ struct PrizesGrid: View {
             HStack(spacing: 14) {
                 Image("Logo").resizable().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading) {
-                    BalanceView(stars: kid.stars, size: 34).font(.system(size: 38, weight: .black, design: .rounded))
-                    Text("\(store.data.settings.money ? "in" : kid.stars == 1 ? "star in" : "stars in") \(kid.name)'s jar").font(.headline).foregroundStyle(.secondary)
+                    BalanceView(kid: kid, size: 34, stacked: true).font(.system(size: 38, weight: .black, design: .rounded)).minimumScaleFactor(0.5)
+                    Text("in \(kid.name)'s jar").font(.headline).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
             .padding(16).background(Theme.card, in: RoundedRectangle(cornerRadius: 22))
+            if store.data.usesMoney && kid.cents > 0 {
+                VStack(spacing: 6) {
+                    MoneyStacks(cents: kid.cents)
+                    Text(countWords(kid.cents)).font(.subheadline.bold()).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity).padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 22))
+            }
 
             if store.data.rewards.isEmpty {
                 VStack { Text("🎁").font(.system(size: 80)); Text("No rewards yet. Ask a grown-up to add some!").font(.title3).foregroundStyle(.secondary) }.padding(.top, 30)
@@ -341,24 +347,24 @@ struct PrizesGrid: View {
     }
 
     @ViewBuilder private func prize(_ r: Reward) -> some View {
-        let ready = kid.stars >= r.cost
+        let have = kid.balance(r.money), price = r.price
+        let ready = have >= price
         VStack(spacing: 8) {
             Text(r.pic).font(.system(size: 72))
             Text(r.name).font(.system(size: 20, weight: .heavy, design: .rounded)).multilineTextAlignment(.center)
-            let s = store.data.settings
-            if s.money { Text("Costs " + s.amountText(r.cost)).font(.title3.weight(.black)) }
-            if r.cost <= 20 && !s.money {
+            if r.money { Text("Costs " + money(price)).font(.title3.weight(.black)) }
+            if price <= 20 && !r.money {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(20), spacing: 2), count: 8), spacing: 2) {
-                    ForEach(0..<r.cost, id: \.self) { i in
-                        Text("⭐").font(.system(size: 17)).grayscale(i < kid.stars ? 0 : 1).opacity(i < kid.stars ? 1 : 0.3)
+                    ForEach(0..<price, id: \.self) { i in
+                        Text("⭐").font(.system(size: 17)).grayscale(i < have ? 0 : 1).opacity(i < have ? 1 : 0.3)
                     }
                 }
                 .frame(maxWidth: 180)
                 .accessibilityHidden(true)
             } else {
-                ProgressView(value: Double(min(kid.stars, r.cost)), total: Double(r.cost)).tint(Theme.gold).scaleEffect(x: 1, y: 3)
+                ProgressView(value: Double(min(have, price)), total: Double(price)).tint(Theme.gold).scaleEffect(x: 1, y: 3)
             }
-            Text(ready ? "You have enough!" : s.money ? "\(s.amountText(min(kid.stars, r.cost))) of \(s.amountText(r.cost))" : "\(min(kid.stars, r.cost)) of \(r.cost) ⭐").font(.headline).foregroundStyle(.secondary)
+            Text(ready ? "You have enough!" : r.money ? "\(money(min(have, price))) of \(money(price))" : "\(min(have, price)) of \(price) ⭐").font(.headline).foregroundStyle(.secondary)
             if store.data.asked(kid.id, r.id) {
                 Text("⏳ Waiting for a grown-up").font(.headline.weight(.heavy)).padding(.horizontal, 14).padding(.vertical, 10)
                     .background(Theme.waitSoft, in: Capsule())
@@ -371,7 +377,7 @@ struct PrizesGrid: View {
                 }
                 .accessibilityIdentifier("get-\(r.name)")
             } else {
-                Button { store.say("\(r.name). \(s.amountSpeech(r.cost - kid.stars)) to go.") } label: {
+                Button { store.say("\(r.name). \(amountSpeech(r.money, price - have)) to go.") } label: {
                     Image(systemName: "speaker.wave.2.fill").font(.title3).frame(width: 46, height: 46).background(Theme.bg, in: Circle())
                 }
                 .accessibilityLabel("Say \(r.name)")
@@ -397,7 +403,7 @@ struct PrizesGrid: View {
         ui.askGrownUp(store, "Grown-up: OK \(r.name) for \(kid.name)?") {
             if store.data.redeem(kidId, r.id) {
                 store.fanfare()
-                ui.celebrate(r.pic, r.name + "!", "−" + store.data.settings.amountText(r.cost), big: true)
+                ui.celebrate(r.pic, r.name + "!", "−" + amountText(r.money, r.price), big: true)
                 store.say("Hooray! \(r.name)!")
             }
         }
@@ -413,6 +419,7 @@ struct WeekGrid: View {
         let wk = store.data.weekChart(kid.id, store.today)
         let todayKey = dayKey(store.today)
         let color = Color(hex: kid.color)
+        let showStars = store.data.usesStars, showMoney = store.data.usesMoney
         VStack(spacing: 14) {
             if wk.rows.isEmpty {
                 VStack { Text("📅").font(.system(size: 80)); Text("No chores yet.").font(.title3).foregroundStyle(.secondary) }.padding(.top, 30)
@@ -435,28 +442,40 @@ struct WeekGrid: View {
                             }
                             .frame(maxWidth: 200, alignment: .leading)
                             .accessibilityElement(children: .ignore).accessibilityLabel(row.chore.name)
-                            ForEach(0..<7, id: \.self) { i in cell(row.cells[i], today: wk.days[i] == todayKey, color: color) }
+                            ForEach(0..<7, id: \.self) { i in cell(row.cells[i], money: row.chore.money, today: wk.days[i] == todayKey, color: color) }
                         }
                     }
-                    GridRow {
-                        Text(store.data.settings.money ? "Earned" : "Stars").font(.subheadline.bold()).foregroundStyle(.secondary).frame(maxWidth: 200, alignment: .leading)
-                        ForEach(0..<7, id: \.self) { i in
-                            Text(wk.earned[i] == 0 ? "" : store.data.settings.money ? store.data.settings.amountText(wk.earned[i]) : "\(wk.earned[i])").font(.headline.weight(.black)).minimumScaleFactor(0.5).lineLimit(1)
-                                .frame(maxWidth: .infinity, minHeight: 40).background(Theme.goldSoft, in: RoundedRectangle(cornerRadius: 10))
+                    if showStars {
+                        GridRow {
+                            Text("⭐").font(.system(size: 26)).frame(maxWidth: 200, alignment: .leading).accessibilityLabel("Stars")
+                            ForEach(0..<7, id: \.self) { i in
+                                Text(wk.earned[i] == 0 ? "" : "\(wk.earned[i])").font(.headline.weight(.black)).minimumScaleFactor(0.5).lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: 40).background(Theme.goldSoft, in: RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                    }
+                    if showMoney {
+                        GridRow {
+                            Text("💰").font(.system(size: 26)).frame(maxWidth: 200, alignment: .leading).accessibilityLabel("Money")
+                            ForEach(0..<7, id: \.self) { i in
+                                Text(wk.earnedCents[i] == 0 ? "" : money(wk.earnedCents[i])).font(.headline.weight(.black)).minimumScaleFactor(0.5).lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: 40).background(Theme.goldSoft, in: RoundedRectangle(cornerRadius: 10))
+                            }
                         }
                     }
                 }
                 .padding(10)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 22))
-                Text("This week: " + store.data.settings.amountShort(wk.total)).font(.system(size: 24, weight: .black, design: .rounded))
+                Text("This week: " + [showStars ? "⭐ \(wk.total)" : "", showMoney ? money(wk.totalCents) : ""].filter { !$0.isEmpty }.joined(separator: " and "))
+                    .font(.system(size: 24, weight: .black, design: .rounded))
             }
         }
     }
 
-    @ViewBuilder private func cell(_ c: WeekCell, today: Bool, color: Color) -> some View {
+    @ViewBuilder private func cell(_ c: WeekCell, money isMoney: Bool, today: Bool, color: Color) -> some View {
         let symbol: String = { switch c { case .done: return "⭐"; case .waiting: return "⏳"; case .todo: return "○"; default: return "" } }()
         Group {
-            if c == .done && store.data.settings.money { CoinFace(coin: store.data.settings.coinKind, size: 28) }
+            if c == .done && isMoney { CoinFace(coin: coinKind("quarter"), size: 28) }
             else { Text(symbol).font(.system(size: 22)).foregroundStyle(Color.secondary.opacity(0.4)) }
         }
             .frame(maxWidth: .infinity, minHeight: 46)

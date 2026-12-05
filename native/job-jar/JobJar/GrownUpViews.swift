@@ -132,7 +132,7 @@ struct GrownUpView: View {
                             Text(r.pic).font(.system(size: 34))
                             VStack(alignment: .leading) {
                                 Text(r.name).font(.headline)
-                                Text("\(k.name) is asking · costs \(store.data.settings.amountShort(r.cost))").font(.subheadline).foregroundStyle(.secondary)
+                                Text("\(k.name) is asking · costs \(amountShort(r.money, r.price))").font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button { store.data.answer(q.id, yes: false) } label: { Image(systemName: "xmark").font(.headline).padding(10) }
@@ -174,7 +174,7 @@ struct GrownUpView: View {
                         Text("×\(n)").font(.headline.monospacedDigit()).frame(minWidth: 34).accessibilityLabel("\(n) times")
                         Button { mult[w.id] = min(maxCount, n + 1) } label: { Image(systemName: "plus").font(.headline).padding(6) }
                             .buttonStyle(.bordered).disabled(n >= maxCount).accessibilityLabel("One more").accessibilityIdentifier("timesPlus")
-                        Button { store.data.approve(w.kidId, w.chore.id, w.day, count: n); mult[w.id] = nil; store.ding() } label: { Text("✓ " + (store.data.settings.money || pay > 5 ? store.data.settings.amountShort(pay) : String(repeating: "⭐", count: pay))).font(.headline) }
+                        Button { store.data.approve(w.kidId, w.chore.id, w.day, count: n); mult[w.id] = nil; store.ding() } label: { Text("✓ " + (w.chore.money || pay > 5 ? amountShort(w.chore.money, pay) : String(repeating: "⭐", count: pay))).font(.headline) }
                             .buttonStyle(.borderedProminent).tint(Theme.green).accessibilityIdentifier("approve")
                     }
                 }
@@ -188,7 +188,7 @@ struct GrownUpView: View {
                 }.bold()
             }
         } footer: {
-            Text("“Grown-up checks chores first” is \(store.data.settings.needsApproval ? "on" : "off") (Settings). When it's on, a chore turns yellow ⏳ until you OK it here, then the stars go in the jar. Use − and + to pay a chore more than once: ×3 for three goals scored, or ×2 for a job done extra well.")
+            Text("“Grown-up checks chores first” is \(store.data.settings.needsApproval ? "on" : "off") (Settings). When it's on, a chore turns yellow ⏳ until you OK it here, then the stars or money go in the jar. Use − and + to pay a chore more than once: ×3 for three goals scored, or ×2 for a job done extra well.")
         }
         let paid = store.data.doneList(store.today)
         if !paid.isEmpty {
@@ -200,13 +200,13 @@ struct GrownUpView: View {
                         Text(d.chore.pic).font(.system(size: 34))
                         VStack(alignment: .leading) {
                             Text(d.chore.name + (d.count > 1 ? " ×\(d.count)" : "")).font(.headline)
-                            Text("\(k?.photo.isEmpty == false ? "" : k?.avatar ?? "") \(k?.name ?? "") · \(store.data.settings.amountText(one * d.count))").font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(k?.photo.isEmpty == false ? "" : k?.avatar ?? "") \(k?.name ?? "") · \(amountText(d.chore.money, one * d.count))").font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer()
                         if d.count < maxCount {
                             Button {
                                 if store.data.addMore(d.kidId, d.chore.id, dayKey(store.today)) > 0 { store.ding() }
-                            } label: { Text("+ \(store.data.settings.amountShort(one)) more").font(.subheadline.bold()) }
+                            } label: { Text("+ \(amountShort(d.chore.money, one)) more").font(.subheadline.bold()) }
                                 .buttonStyle(.bordered).accessibilityIdentifier("payMore")
                         }
                     }
@@ -228,7 +228,7 @@ struct GrownUpView: View {
                             Text("\(store.data.choresFor(k.id, store.today).count) chores today").font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(store.data.settings.amountShort(k.stars)).bold().foregroundStyle(.secondary)
+                        BalanceView(kid: k, size: 16, stacked: true).font(.subheadline.bold()).foregroundStyle(.secondary)
                     }
                 }
                 .foregroundStyle(.primary)
@@ -236,7 +236,7 @@ struct GrownUpView: View {
             Button { editKid = KidDraftID(id: nil) } label: { Label("Add a kid", systemImage: "plus.circle.fill").bold() }
                 .accessibilityIdentifier("addKid")
         } footer: {
-            Text("Each child gets their own picture, chores and star jar.")
+            Text("Each child gets their own picture, chores and jar for stars and money.")
         }
     }
 
@@ -251,13 +251,13 @@ struct GrownUpView: View {
                             Text("\(daysText(c.days)) · \(whoText(c.kids))" + (c.once ? " · once a day" : "") + (rangeText(c).isEmpty ? "" : " · " + rangeText(c))).font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(store.data.settings.money ? store.data.settings.amountText(c.stars) : c.stars <= 5 ? String(repeating: "⭐", count: c.stars) : "⭐ \(c.stars)").font(store.data.settings.money ? .subheadline.bold() : .caption)
+                        Text(c.money ? money(c.cents) : c.stars <= 5 ? String(repeating: "⭐", count: c.stars) : "⭐ \(c.stars)").font(c.money ? .subheadline.bold() : .caption)
                     }
                 }
                 .foregroundStyle(.primary)
             }
             .onMove { from, to in store.data.chores.move(fromOffsets: from, toOffset: to) }
-            Button { editChore = ChoreDraft(nil) } label: { Label("Add a chore", systemImage: "plus.circle.fill").bold() }
+            Button { editChore = ChoreDraft(nil, startMoney: store.data.settings.money) } label: { Label("Add a chore", systemImage: "plus.circle.fill").bold() }
         } footer: {
             Text("Pick a picture for each chore so kids who can't read yet know what it is. They can also tap the speaker to hear it.")
         }
@@ -271,14 +271,14 @@ struct GrownUpView: View {
                         Text(r.pic).font(.system(size: 34))
                         Text(r.name).font(.headline)
                         Spacer()
-                        Text(store.data.settings.amountShort(r.cost)).bold().foregroundStyle(.secondary)
+                        Text(amountShort(r.money, r.price)).bold().foregroundStyle(.secondary)
                     }
                 }
                 .foregroundStyle(.primary)
             }
-            Button { editReward = RewardDraft(nil) } label: { Label("Add a reward", systemImage: "plus.circle.fill").bold() }
+            Button { editReward = RewardDraft(nil, startMoney: store.data.settings.money) } label: { Label("Add a reward", systemImage: "plus.circle.fill").bold() }
         } footer: {
-            Text(store.data.settings.money ? "When a kid has enough money, a “Get it!” button appears. A grown-up enters the PIN to OK it, and the price comes out of the jar." : "When a kid has enough stars, a “Get it!” button appears. A grown-up enters the PIN to OK it, and the stars come out of the jar.")
+            Text("Each reward costs stars or money. When a kid has enough, a “Get it!” button appears. A grown-up enters the PIN to OK it, and the price comes out of the jar.")
         }
     }
 
@@ -315,12 +315,12 @@ struct GrownUpView: View {
                             Text(rangeText(c) + (!c.until.isEmpty && c.until < todayKey ? " · ended" : "") + " · " + whoText(c.kids)).font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(s.amountShort(c.stars)).bold().foregroundStyle(.secondary)
+                        Text(amountShort(c.money, c.amount)).bold().foregroundStyle(.secondary)
                     }
                 }
                 .foregroundStyle(.primary)
             }
-            Button { editChore = ChoreDraft(nil, special: true) } label: { Label("Add a special chore", systemImage: "plus.circle.fill").bold() }
+            Button { editChore = ChoreDraft(nil, special: true, startMoney: store.data.settings.money) } label: { Label("Add a special chore", systemImage: "plus.circle.fill").bold() }
                 .accessibilityIdentifier("addSpecialChore")
         } header: { Text("Special chores for a short time") } footer: {
             Text("A special chore shows on the kids' charts only between the days you pick, for example “Rake leaves” this weekend.")
@@ -332,10 +332,10 @@ struct GrownUpView: View {
                         Text(m.pic).font(.system(size: 34))
                         VStack(alignment: .leading) {
                             Text(m.who).font(.headline)
-                            Text(matchText(m.who, m.percent, s) + " · " + whoText(m.kids) + (m.until.isEmpty ? "" : (m.until < todayKey ? " · ended " : " · until ") + shortDay(m.until))).font(.subheadline).foregroundStyle(.secondary)
+                            Text(matchText(m.who, m.percent) + " · " + whoText(m.kids) + (m.until.isEmpty ? "" : (m.until < todayKey ? " · ended " : " · until ") + shortDay(m.until))).font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("\(s.amountShort(m.totalGiven)) so far").bold().foregroundStyle(.secondary)
+                        Text("\(bothShort(m.totalGiven, m.totalGivenCents)) so far").bold().foregroundStyle(.secondary)
                     }
                 }
                 .foregroundStyle(.primary)
@@ -366,7 +366,7 @@ struct GrownUpView: View {
                         Text("\(k.map { "\($0.avatar) \($0.name) · " } ?? "")\(when(e.t))").font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text("\(e.delta > 0 ? "+" : "")" + (store.data.settings.money ? money(e.delta * store.data.settings.coinKind.cents) : "\(e.delta) ⭐")).bold().foregroundStyle(e.delta > 0 ? Theme.green : e.delta < 0 ? Theme.red : .secondary)
+                    Text("\(e.delta > 0 ? "+" : "")" + (e.money ? money(e.delta) : "\(e.delta) ⭐")).bold().foregroundStyle(e.delta > 0 ? Theme.green : e.delta < 0 ? Theme.red : .secondary)
                 }
             }
         }
@@ -450,18 +450,25 @@ func rangeText(_ c: Chore) -> String {
     return ""
 }
 
-/// "For every 2 stars earned, Grandma adds 1"
-func matchText(_ who: String, _ percent: Int, _ s: Settings) -> String {
-    let unit = s.money ? s.coinKind.plural : "stars", one = s.money ? s.coinKind.name : "star"
-    let pair: (Int, Int)
+/// "Grandma adds half of what each kid earns, stars and money"
+func matchText(_ who: String, _ percent: Int) -> String {
+    let how: String
     switch percent {
-    case 25: pair = (4, 1)
-    case 50: pair = (2, 1)
-    case 100: pair = (1, 1)
-    case 200: pair = (1, 2)
-    default: pair = (100, percent)
+    case 25: how = "a quarter of"
+    case 50: how = "half of"
+    case 100: how = "the same as"
+    case 200: how = "double"
+    default: how = "\(percent)% of"
     }
-    return "For every \(pair.0 == 1 ? one : "\(pair.0) \(unit)") earned, \(who) adds \(pair.1)"
+    return "\(who) adds \(how) what each kid earns, stars and money"
+}
+
+/// "⭐ 4 and $1.20", leaving out a kind that is 0.
+func bothShort(_ stars: Int, _ cents: Int) -> String {
+    var parts: [String] = []
+    if stars > 0 || cents == 0 { parts.append("⭐ \(stars)") }
+    if cents > 0 { parts.append(money(cents)) }
+    return parts.joined(separator: " and ")
 }
 
 let specialPics: [(String, String)] = [
@@ -541,6 +548,8 @@ struct KidEditor: View {
     @State private var photo = ""
     @State private var confirmPayout = false
     @State private var give = 1
+    @State private var giveCents = 0
+    @State private var giveMoney = false
     @State private var why = ""
     @State private var confirmRemove = false
 
@@ -575,22 +584,27 @@ struct KidEditor: View {
                     .padding(.vertical, 6)
                 }
                 if let kid {
-                    let s = store.data.settings
                     Section {
-                        Stepper(s.money ? "\(s.coinCount(give)) (\(s.amountText(give)))" : starWord(give), value: $give, in: 1...50).font(.headline)
-                        TextField("Why? (optional, e.g. Helped Grandma)", text: $why)
-                        HStack {
-                            Button("Give \(s.amountText(give))") { store.data.adjust(kid.id, give, reason: why.trimmingCharacters(in: .whitespaces)); store.ding(); why = "" }
-                                .buttonStyle(.borderedProminent).tint(Theme.green)
-                            Spacer()
-                            Button("Take away \(s.money ? s.amountText(give) : "\(give)")") { store.data.adjust(kid.id, -give, reason: why.trimmingCharacters(in: .whitespaces)); why = "" }
-                                .buttonStyle(.bordered)
+                        UnitPicker(money: $giveMoney)
+                        if giveMoney {
+                            MoneyPicker(cents: $giveCents, max: maxCents)
+                        } else {
+                            Stepper(starWord(give), value: $give, in: 1...50).font(.headline)
                         }
-                        if s.money && kid.stars > 0 {
-                            Button("💵 I paid \(kid.name) \(s.amountText(kid.stars)) (empty the jar)") { confirmPayout = true }
+                        TextField("Why? (optional, e.g. Helped Grandma)", text: $why)
+                        let n = giveMoney ? giveCents : give
+                        HStack {
+                            Button("Give \(amountText(giveMoney, n))") { store.data.adjust(kid.id, n, reason: why.trimmingCharacters(in: .whitespaces), money: giveMoney); store.ding(); why = "" }
+                                .buttonStyle(.borderedProminent).tint(Theme.green).disabled(n == 0)
+                            Spacer()
+                            Button("Take away \(amountText(giveMoney, n))") { store.data.adjust(kid.id, -n, reason: why.trimmingCharacters(in: .whitespaces), money: giveMoney); why = "" }
+                                .buttonStyle(.bordered).disabled(n == 0)
+                        }
+                        if kid.cents > 0 {
+                            Button("💵 I paid \(kid.name) \(money(kid.cents)) (empty the money; stars stay)") { confirmPayout = true }
                                 .accessibilityIdentifier("payout")
                         }
-                    } header: { Text(s.money ? "Money in the jar: \(s.amountText(kid.stars)) (\(s.coinCount(kid.stars)))" : "Stars in the jar: ⭐ \(kid.stars)") }
+                    } header: { Text("In the jar: ⭐ \(kid.stars) and \(money(kid.cents))" + (kid.cents > 0 ? " (\(countWords(kid.cents)))" : "")) }
                     Section {
                         Button("Remove \(kid.name)", role: .destructive) { confirmRemove = true }
                     }
@@ -604,14 +618,15 @@ struct KidEditor: View {
                     Button("Save") { save() }.bold().disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("saveKid")
                 }
             }
-            .confirmationDialog("Remove \(kid?.name ?? "") and their stars and history? This can't be undone.", isPresented: $confirmRemove, titleVisibility: .visible) {
+            .confirmationDialog("Remove \(kid?.name ?? "") and their stars, money and history? This can't be undone.", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) { if let id = kidId { store.data.removeKid(id) }; dismiss() }
             }
-            .confirmationDialog("Mark \(store.data.settings.amountText(kid?.stars ?? 0)) as paid to \(kid?.name ?? "")? This empties the jar.", isPresented: $confirmPayout, titleVisibility: .visible) {
-                Button("Yes, I paid it") { if let k = kid { store.data.adjust(k.id, -k.stars, reason: "Paid out") } }
+            .confirmationDialog("Mark \(money(kid?.cents ?? 0)) as paid to \(kid?.name ?? "")? This empties the money in the jar. Stars stay.", isPresented: $confirmPayout, titleVisibility: .visible) {
+                Button("Yes, I paid it") { if let k = kid { store.data.adjust(k.id, -k.cents, reason: "Paid out", money: true) } }
             }
         }
         .onAppear {
+            giveMoney = store.data.usesMoney && !store.data.usesStars
             if let k = store.data.kid(kidId) { name = k.name; avatar = k.avatar; color = k.color; photo = k.photo }
             else {
                 let used = Set(store.data.kids.map(\.avatar))
@@ -637,9 +652,9 @@ struct ChoreDraft: Identifiable {
     var id: String
     var isNew: Bool
     var chore: Chore
-    init(_ c: Chore?, special: Bool = false) {
+    init(_ c: Chore?, special: Bool = false, startMoney: Bool = false) {
         isNew = c == nil
-        chore = c ?? Chore(pic: special ? "🧹" : "🛏️", name: "")
+        chore = c ?? Chore(pic: special ? "🧹" : "🛏️", name: "", money: startMoney)
         if c == nil && special { chore.from = dayKey(Date()); chore.until = dayKey(addDays(Date(), 6)) }
         id = chore.id
     }
@@ -663,11 +678,10 @@ struct ChoreEditor: View {
                 Section("Name (read out loud when a kid taps the speaker)") {
                     TextField("Make bed", text: $draft.chore.name).font(.title3)
                 }
-                if store.data.settings.money {
-                    Section("How much it pays (\(store.data.settings.coinKind.plural))") {
-                        Stepper(store.data.settings.coinCount(draft.chore.stars), value: $draft.chore.stars, in: 1...maxPay).font(.title3.bold())
-                            .accessibilityIdentifier("payStepper")
-                        HStack { Spacer(); PayView(n: draft.chore.stars, scale: 1.3); Spacer() }.padding(.vertical, 6)
+                Section("It pays") { UnitPicker(money: $draft.chore.money) }
+                if draft.chore.money {
+                    Section("How much (tap bills and coins to add them up)") {
+                        MoneyPicker(cents: $draft.chore.cents, max: maxCents)
                     }
                 } else {
                     Section("Stars it earns") {
@@ -734,7 +748,7 @@ struct ChoreEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }.bold()
-                        .disabled(draft.chore.name.trimmingCharacters(in: .whitespaces).isEmpty || draft.chore.days.isEmpty)
+                        .disabled(draft.chore.name.trimmingCharacters(in: .whitespaces).isEmpty || draft.chore.days.isEmpty || (draft.chore.money && draft.chore.cents == 0))
                 }
             }
             .confirmationDialog("Delete this chore?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -760,9 +774,9 @@ struct RewardDraft: Identifiable {
     var id: String
     var isNew: Bool
     var reward: Reward
-    init(_ r: Reward?) {
+    init(_ r: Reward?, startMoney: Bool = false) {
         isNew = r == nil
-        reward = r ?? Reward(pic: "🍦", name: "", cost: 10)
+        reward = r ?? Reward(pic: "🍦", name: "", money: startMoney, cost: 10)
         id = reward.id
     }
 }
@@ -783,14 +797,19 @@ struct RewardEditor: View {
                     }
                 }
                 Section("Name") { TextField("Ice cream trip", text: $draft.reward.name).font(.title3) }
+                Section("It costs") { UnitPicker(money: $draft.reward.money) }
                 Section {
-                    Stepper(store.data.settings.money ? "\(store.data.settings.amountText(draft.reward.cost)) (\(store.data.settings.coinCount(draft.reward.cost)))" : "⭐ \(draft.reward.cost)", value: $draft.reward.cost, in: 1...500).font(.title3.bold())
-                    HStack {
-                        Button("−5") { draft.reward.cost = max(1, draft.reward.cost - 5) }.buttonStyle(.bordered)
-                        Spacer()
-                        Button("+5") { draft.reward.cost = min(500, draft.reward.cost + 5) }.buttonStyle(.bordered)
+                    if draft.reward.money {
+                        MoneyPicker(cents: $draft.reward.cents, max: maxPriceCents)
+                    } else {
+                        Stepper("⭐ \(draft.reward.cost)", value: $draft.reward.cost, in: 1...500).font(.title3.bold())
+                        HStack {
+                            Button("−5") { draft.reward.cost = max(1, draft.reward.cost - 5) }.buttonStyle(.bordered)
+                            Spacer()
+                            Button("+5") { draft.reward.cost = min(500, draft.reward.cost + 5) }.buttonStyle(.bordered)
+                        }
                     }
-                } header: { Text("Stars it costs") } footer: {
+                } header: { Text(draft.reward.money ? "How much (tap bills and coins to add them up)" : "Stars it costs") } footer: {
                     Text("Tip: a small treat that takes a few days to earn keeps young kids excited; save bigger trips for a week or two of chores.")
                 }
                 if !draft.isNew {
@@ -802,7 +821,7 @@ struct RewardEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.bold().disabled(draft.reward.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Save") { save() }.bold().disabled(draft.reward.name.trimmingCharacters(in: .whitespaces).isEmpty || (draft.reward.money && draft.reward.cents == 0))
                 }
             }
             .confirmationDialog("Delete this reward?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -933,7 +952,6 @@ struct MatchEditor: View {
     @State private var confirmStop = false
 
     var body: some View {
-        let s = store.data.settings
         NavigationStack {
             Form {
                 Section("Who is matching") {
@@ -953,17 +971,20 @@ struct MatchEditor: View {
                     }
                     .pickerStyle(.segmented)
                 } header: { Text("How much they add") } footer: {
-                    Text(matchText(draft.match.who.trimmingCharacters(in: .whitespaces).isEmpty ? "they" : draft.match.who, draft.match.percent, s) + ".")
+                    Text(matchText(draft.match.who.trimmingCharacters(in: .whitespaces).isEmpty ? "they" : draft.match.who, draft.match.percent) + ".")
                 }
                 Section("Whose earnings they match") { WhoPicker(kids: $draft.match.kids) }
                 Section {
-                    Stepper(draft.match.cap == 0 ? "No limit" : s.amountShort(draft.match.cap), value: $draft.match.cap, in: 0...1000).font(.headline)
+                    Stepper(draft.match.cap == 0 ? "No limit" : amountShort(false, draft.match.cap), value: $draft.match.cap, in: 0...1000).font(.headline)
                     HStack {
                         Button("−5") { draft.match.cap = max(0, draft.match.cap - 5) }.buttonStyle(.bordered)
                         Spacer()
                         Button("+5") { draft.match.cap = min(1000, draft.match.cap + 5) }.buttonStyle(.bordered)
                     }
-                } header: { Text("The most they will add for each kid") }
+                } header: { Text("The most stars they will add for each kid") }
+                Section("The most money they will add for each kid") {
+                    MoneyPicker(cents: $draft.match.capCents, max: 10_000, zeroText: "No limit")
+                }
                 Section {
                     Toggle("The match has a last day", isOn: Binding(
                         get: { !draft.match.until.isEmpty },
@@ -973,7 +994,7 @@ struct MatchEditor: View {
                         DatePicker("Last day", selection: Binding(get: { parseDay(draft.match.until) }, set: { draft.match.until = dayKey($0) }), displayedComponents: .date)
                     }
                 } footer: {
-                    Text(draft.isNew ? "Matching starts with chores finished from now on." : given(s))
+                    Text(draft.isNew ? "Matching starts with chores finished from now on." : given())
                 }
                 if !draft.isNew {
                     Section { Button("Stop this match", role: .destructive) { confirmStop = true } }
@@ -995,10 +1016,11 @@ struct MatchEditor: View {
     }
 
     /// "Grandma has added 25¢ so far: Ava 15¢, Ben 10¢."
-    private func given(_ s: Settings) -> String {
-        let m = draft.match
-        let parts = m.given.sorted { $0.key < $1.key }.compactMap { pair in store.data.kid(pair.key).map { "\($0.name) \(s.amountShort(pair.value))" } }
-        return "\(m.who) has added \(s.amountText(m.totalGiven)) so far" + (parts.isEmpty ? "" : ": " + parts.joined(separator: ", ")) + "." + (s.money ? " That is what they owe the jar." : "")
+    private func given() -> String {
+        let m = store.data.matches.first { $0.id == draft.match.id } ?? draft.match
+        let parts = store.data.kids.filter { (m.given[$0.id] ?? 0) > 0 || (m.givenCents[$0.id] ?? 0) > 0 }
+            .map { "\($0.name) \(bothShort(m.given[$0.id] ?? 0, m.givenCents[$0.id] ?? 0))" }
+        return "\(m.who) has added \(bothShort(m.totalGiven, m.totalGivenCents)) so far" + (parts.isEmpty ? "" : ": " + parts.joined(separator: ", ")) + "." + (m.totalGivenCents > 0 ? " The money is what they owe the jar." : "")
     }
 
     private func save() {
@@ -1008,6 +1030,8 @@ struct MatchEditor: View {
             // keep the running totals: chores may have been OK'd while this sheet was open
             m.earned = store.data.matches[i].earned
             m.given = store.data.matches[i].given
+            m.earnedCents = store.data.matches[i].earnedCents
+            m.givenCents = store.data.matches[i].givenCents
             store.data.matches[i] = m
         } else {
             store.data.matches.append(m)

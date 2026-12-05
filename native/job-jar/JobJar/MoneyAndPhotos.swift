@@ -68,18 +68,75 @@ struct CoinStack: View {
     }
 }
 
-/// What a chore pays: a coin stack with "25¢" under it, or a row of stars.
+/// A pile of n paper bills of one kind, 10 to a pile, each a little higher than the one below so they can be counted.
+struct BillStack: View {
+    let bill: BillKind
+    let count: Int
+    var scale: CGFloat = 1
+
+    private var w: CGFloat { 46 * scale }
+    private var h: CGFloat { 20 * scale }
+    private var step: CGFloat { 5 * scale }
+    private var gap: CGFloat { 6 * scale }
+    private var cols: Int { max(1, Int((Double(count) / 10).rounded(.up))) }
+    private var tallest: Int { min(count, 10) }
+    private var size: CGSize {
+        CGSize(width: CGFloat(cols) * w + CGFloat(cols - 1) * gap + 4, height: CGFloat(max(tallest, 1) - 1) * step + h + 4)
+    }
+
+    var body: some View {
+        Canvas { ctx, sz in
+            let face = Color(hex: bill.face), edge = Color(hex: bill.edge)
+            for col in 0..<cols {
+                let n = min(10, count - col * 10)
+                let x = 2 + CGFloat(col) * (w + gap)
+                for i in 0..<max(n, 0) {
+                    let y = sz.height - 2 - h - CGFloat(i) * step
+                    let r = Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: 2 * scale)
+                    ctx.fill(r, with: .color(face))
+                    ctx.stroke(r, with: .color(edge), lineWidth: 1.4 * scale)
+                    ctx.stroke(Path(ellipseIn: CGRect(x: x + w / 2 - h * 0.42, y: y + h / 2 - h * 0.34, width: h * 0.84, height: h * 0.68)), with: .color(edge.opacity(0.7)), lineWidth: scale)
+                    if i == n - 1 {
+                        ctx.draw(Text("$\(bill.cents / 100)").font(.system(size: 8 * scale, weight: .black)).foregroundColor(edge), at: CGPoint(x: x + 4 * scale, y: y + h * 0.3), anchor: .leading)
+                    }
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .accessibilityElement()
+        .accessibilityLabel("\(count) \(count == 1 ? bill.name : bill.plural)")
+    }
+}
+
+/// Money counted out as the fewest bills and coins, each kind in its own pile.
+struct MoneyStacks: View {
+    let cents: Int
+    var scale: CGFloat = 1
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(countOut(cents), id: \.key) { p in
+                if let b = bills.first(where: { $0.key == p.key }) {
+                    BillStack(bill: b, count: p.n, scale: scale)
+                } else {
+                    CoinStack(coin: coinKind(p.key), count: p.n, scale: scale)
+                }
+            }
+        }
+    }
+}
+
+/// What a chore pays: piles of money with "25¢" under them, or a row of stars.
 struct PayView: View {
-    @EnvironmentObject var store: JarStore
+    let money: Bool
     let n: Int
     var scale: CGFloat = 1
 
     var body: some View {
-        let s = store.data.settings
-        if s.money {
+        if money {
             VStack(spacing: 2) {
-                CoinStack(coin: s.coinKind, count: n, scale: scale)
-                Text(money(n * s.coinKind.cents)).font(.system(size: 19 * min(scale, 1.3), weight: .black, design: .rounded))
+                MoneyStacks(cents: n, scale: scale)
+                Text(JobJar.money(n)).font(.system(size: 19 * min(scale, 1.3), weight: .black, design: .rounded))
             }
         } else {
             Text(n <= 5 ? String(repeating: "⭐", count: n) : "⭐ \(n)").font(.title3)
@@ -87,24 +144,99 @@ struct PayView: View {
     }
 }
 
-/// A kid's jar total: "⭐ 12" or a coin and "60¢".
+/// A kid's jar total: "⭐ 12", a coin and "60¢", or both.
 struct BalanceView: View {
     @EnvironmentObject var store: JarStore
-    let stars: Int
+    let kid: Kid
     var size: CGFloat = 22
+    var stacked = false
 
     var body: some View {
-        let s = store.data.settings
-        HStack(spacing: 5) {
-            if s.money {
-                CoinFace(coin: s.coinKind, size: size * 1.1)
-                Text(money(stars * s.coinKind.cents))
-            } else {
-                Text("⭐ \(stars)")
+        let showStars = store.data.usesStars || kid.stars > 0, showMoney = store.data.usesMoney
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            if showStars { Text("⭐ \(kid.stars)").lineLimit(1) }
+            if showMoney {
+                HStack(spacing: 5) {
+                    CoinFace(coin: coinKind("quarter"), size: size * 1.1)
+                    Text(money(kid.cents)).lineLimit(1)
+                }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(s.amountText(stars))
+        .accessibilityLabel(balanceText(kid, store.data))
+    }
+}
+
+/// "3 stars and $1.25", for reading out loud and labels.
+func balanceText(_ kid: Kid, _ d: AppData) -> String {
+    var parts: [String] = []
+    if d.usesStars || kid.stars > 0 { parts.append(starWord(kid.stars)) }
+    if d.usesMoney { parts.append(money(kid.cents)) }
+    return parts.joined(separator: " and ")
+}
+
+/// Stars-or-money switch for an editor.
+struct UnitPicker: View {
+    @Binding var money: Bool
+    var body: some View {
+        Picker("Stars or money", selection: $money) {
+            Text("⭐ Stars").tag(false)
+            Text("💰 Money").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("unitPicker")
+    }
+}
+
+/// Builds a money amount (in cents) by tapping bills and coins.
+struct MoneyPicker: View {
+    @Binding var cents: Int
+    var max: Int = maxCents
+    /// 0 reads "No limit" (for a match's limit) instead of "0¢".
+    var zeroText: String? = nil
+    @State private var taps: [Int] = []
+    @State private var tooMuch = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            VStack(spacing: 2) {
+                Text(cents == 0 ? (zeroText ?? money(0)) : money(cents)).font(.system(size: 34, weight: .black, design: .rounded))
+                    .accessibilityIdentifier("moneyAmount")
+                if cents > 0 { Text(countWords(cents)).font(.caption.bold()).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            }
+            .frame(maxWidth: .infinity)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(pieces.filter { pieceCents($0) <= max }, id: \.self) { key in
+                    let v = pieceCents(key)
+                    Button {
+                        if cents + v > max { tooMuch = true } else { cents += v; taps.append(v) }
+                    } label: {
+                        VStack(spacing: 4) {
+                            if let b = bills.first(where: { $0.key == key }) { BillStack(bill: b, count: 1, scale: 0.9) } else { CoinFace(coin: coinKind(key), size: 34) }
+                            Text(isBill(key) ? "+$\(v / 100)" : "+" + money(v)).font(.caption.bold())
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 66)
+                        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add \(pieceName(key, 1))")
+                    .accessibilityIdentifier("add-\(key)")
+                }
+            }
+            HStack {
+                Button("↩︎ Take the last one off") {
+                    let last = taps.popLast() ?? countOut(cents).last.map { pieceCents($0.key) } ?? 0
+                    cents = Swift.max(0, cents - last)
+                }
+                .disabled(cents == 0)
+                Spacer()
+                Button("Start over") { cents = 0; taps = [] }.disabled(cents == 0)
+            }
+            .buttonStyle(.bordered)
+            if cents > 0 { MoneyStacks(cents: cents, scale: 1.1).padding(.vertical, 4) }
+        }
+        .alert("That's more than \(money(max)).", isPresented: $tooMuch) { Button("OK", role: .cancel) {} }
     }
 }
 
@@ -250,7 +382,7 @@ struct MyPictureSheet: View {
     }
 }
 
-/// Grown-up setting: stars or money, and which coin.
+/// Grown-up setting: whether new chores and rewards start as stars or money.
 struct MoneySettings: View {
     @EnvironmentObject var store: JarStore
 
@@ -258,39 +390,16 @@ struct MoneySettings: View {
         Section {
             Toggle(isOn: $store.data.settings.money) {
                 VStack(alignment: .leading) {
-                    Text("Pay in money instead of stars")
-                    Text("Each star becomes one coin. Kids see coin stacks and dollars and cents").font(.caption).foregroundStyle(.secondary)
+                    Text("New chores and rewards start as money")
+                    Text("Each chore pays stars or money, and each reward costs stars or money. You pick when you add one").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .tint(Theme.green)
             .accessibilityIdentifier("moneyMode")
-            if store.data.settings.money {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
-                    ForEach(coins, id: \.key) { c in
-                        Button { store.data.settings.coin = c.key } label: {
-                            VStack(spacing: 3) {
-                                CoinFace(coin: c, size: 44)
-                                Text(c.name.prefix(1).uppercased() + c.name.dropFirst()).font(.subheadline.bold())
-                                Text(money(c.cents)).font(.caption).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity).padding(.vertical, 8)
-                            .background(Theme.bg, in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(store.data.settings.coin == c.key ? Theme.purple : .clear, lineWidth: 3))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(c.name)
-                        .accessibilityAddTraits(store.data.settings.coin == c.key ? .isSelected : [])
-                        .accessibilityIdentifier("coin-\(c.key)")
-                    }
-                }
-                .padding(.vertical, 4)
-            }
         } header: {
-            Text("Stars or money")
+            Text("Stars and money")
         } footer: {
-            if store.data.settings.money {
-                Text("Pick the one coin your family uses, then set how many of them each chore pays in Chores. Changing the coin changes what's already in each jar too (10 nickels become 10 dimes).")
-            }
+            Text("Kids keep stars and money side by side in their jar. Money shows as bills and coins they can count.")
         }
     }
 }

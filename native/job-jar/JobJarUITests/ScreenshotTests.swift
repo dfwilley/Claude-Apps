@@ -115,11 +115,8 @@ final class ScreenshotTests: XCTestCase {
         if app.buttons["approve"].firstMatch.waitForExistence(timeout: 3) { app.buttons["approve"].firstMatch.tap(); sleep(1) }
         snap(app, "15-checked")
 
-        // Money mode: nickels, and Brush teeth pays 5 of them (25¢)
+        // Money: Brush teeth pays a quarter (25¢), next to the star chores
         app.buttons["gu-settings"].tap(); sleep(1)
-        let money = app.switches["moneyMode"]
-        if money.waitForExistence(timeout: 3) { money.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
-        if app.buttons["coin-nickel"].waitForExistence(timeout: 3) { app.buttons["coin-nickel"].tap() }
         // turn checking off again so chores pay right away
         let approvalAgain = app.switches["needsApproval"]
         if !approvalAgain.isHittable { app.swipeUp(); sleep(1) }
@@ -128,10 +125,17 @@ final class ScreenshotTests: XCTestCase {
         snap(app, "16-money-settings")
         app.buttons["gu-chores"].tap(); sleep(1)
         app.staticTexts["Brush teeth"].firstMatch.tap(); sleep(1)
-        let inc = app.buttons["Increment"].firstMatch
-        if inc.waitForExistence(timeout: 3) { for _ in 0..<4 { inc.tap() } }
+        let moneyUnit = app.buttons["💰 Money"].firstMatch
+        if moneyUnit.waitForExistence(timeout: 3) { moneyUnit.tap(); sleep(1) }
+        let quarter = app.buttons["add-quarter"].firstMatch
+        if quarter.waitForExistence(timeout: 3) {
+            if !quarter.isHittable { app.swipeUp(); sleep(1) }
+            let startOver = app.buttons["Start over"].firstMatch
+            if startOver.exists && startOver.isEnabled { startOver.tap() }
+            quarter.tap()
+        }
         sleep(1)
-        snap(app, "17-chore-pays-nickels")
+        snap(app, "17-chore-pays-money")
         app.buttons["Save"].firstMatch.tap(); sleep(1)
         app.buttons["guDone"].tap(); sleep(1)
         snap(app, "18-home-money")

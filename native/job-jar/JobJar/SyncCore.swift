@@ -116,6 +116,8 @@ extension AppData {
             }
             copy.earned = m.earned.filter { ids.contains($0.key) }
             copy.given = m.given.filter { ids.contains($0.key) }
+            copy.earnedCents = m.earnedCents.filter { ids.contains($0.key) }
+            copy.givenCents = m.givenCents.filter { ids.contains($0.key) }
             return copy
         }
         for (day, byKid) in done {
