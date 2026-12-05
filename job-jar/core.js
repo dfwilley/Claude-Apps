@@ -36,7 +36,7 @@
     "🎺", "🎻", "🎤", "🎧", "🎭", "🎪", "🪁", "🌸", "🌺", "🌷", "🌵", "🌴", "🍀", "🍄", "🌊", "🔥", "⚡", "❄️", "☀️", "🌟",
     "💎", "🌋", "🪐", "🌎", "🍓", "🍉", "🍌", "🍒", "🥑", "🍔", "🌮", "🍩", "🍪", "🧁", "🍭", "🍦", "🥕", "🎈", "🎁", "🧸",
     "🪀", "🔮", "🧩", "🎯", "💖", "🏰", "⚓", "🎲"];
-  // Money mode: every star becomes one coin of the family's chosen kind.
+  // Coins, for drawing the money in a jar. (Before version 3, money mode paid every star as one coin of the family's chosen kind.)
   // d = coin size in millimeters (to draw them to scale), face/edge = drawing colors.
   const COINS = {
     penny: { cents: 1, name: "penny", plural: "pennies", d: 19.05, face: "#D9894A", edge: "#9C5A2A" },
@@ -47,7 +47,20 @@
     dollar: { cents: 100, name: "dollar coin", plural: "dollar coins", d: 26.49, face: "#E7C25A", edge: "#A9832A" },
   };
   const COIN_KEYS = Object.keys(COINS);
-  const MAX_PAY = 20; // most stars or coins one chore can earn
+  // Money is kept in cents. A jar's money is shown as the fewest bills and coins, biggest first.
+  // Bills: w x h in millimeters are all the same real size, so they're drawn smaller than to scale.
+  const BILLS = {
+    twenty: { cents: 2000, name: "twenty-dollar bill", plural: "twenty-dollar bills", face: "#B9D7A8", edge: "#4E7A3A" },
+    ten: { cents: 1000, name: "ten-dollar bill", plural: "ten-dollar bills", face: "#C6DDB4", edge: "#557F42" },
+    five: { cents: 500, name: "five-dollar bill", plural: "five-dollar bills", face: "#D0E2C0", edge: "#5E8A4B" },
+    one: { cents: 100, name: "dollar bill", plural: "dollar bills", face: "#DAE8CC", edge: "#668F54" },
+  };
+  // What a grown-up taps to build an amount, and how a jar's money is counted out.
+  const PIECES = ["twenty", "ten", "five", "one", "quarter", "dime", "nickel", "penny"];
+  function pieceOf(key) { return BILLS[key] || COINS[key]; }
+  const MAX_PAY = 20; // most stars one chore can earn
+  const MAX_CENTS = 2000; // most money one chore can earn ($20)
+  const MAX_PRICE_CENTS = 100000; // most a reward can cost ($1,000)
   const MAX_COUNT = 10; // a grown-up can pay a chore up to this many times over (3 goals = 3 times the pay)
   const MAX_TIMES = 3; // a special day can double or triple what chores pay
   const MATCH_PERCENTS = [25, 50, 100, 200];
@@ -76,7 +89,7 @@
     const chore = (pic, name, stars) => ({ id: newId("c"), pic, name, stars: stars || 1, days: ALL_DAYS.slice(), kids: [] });
     const reward = (pic, name, cost) => ({ id: newId("r"), pic, name, cost });
     return {
-      version: 2, // 2 = "grown-up checks chores first" starts switched on
+      version: 3, // 2 = "grown-up checks chores first" starts switched on; 3 = stars and money side by side
       kids: [],
       chores: [
         chore("🛏️", "Make bed"), chore("🪥", "Brush teeth"), chore("🧸", "Pick up toys"),
@@ -91,7 +104,7 @@
       counts: {}, // chores a grown-up paid more than once: { "YYYY-MM-DD": { kidId: { choreId: 3 } } }
       done: {}, // { "YYYY-MM-DD": { kidId: { choreId: "done" | "waiting" } } }
       log: [], // newest first: { t, kid, kind, text, pic, delta }
-      settings: { pin: "", needsApproval: true, sound: true, speak: true, money: false, coin: "nickel" },
+      settings: { pin: "", needsApproval: true, sound: true, speak: true, money: false, coin: "nickel" }, // money = new chores and rewards start as money
       setupDone: false,
     };
   }
@@ -106,17 +119,25 @@
     // Switch it on once; a grown-up can still turn it off in Settings.
     if ((Number(s.version) || 1) < 2) out.settings.needsApproval = true;
     out.settings.needsApproval = !!out.settings.needsApproval;
-    out.version = 2;
     out.settings.money = !!out.settings.money;
     if (!COINS[out.settings.coin]) out.settings.coin = "nickel";
+    // Before version 3 a family used stars or money, never both, and in money mode every "star" was one coin.
+    // Turn those saves into real amounts: a money family's balances, chores, rewards, matches and history become cents.
+    const old = (Number(s.version) || 1) < 3, wasMoney = old && out.settings.money, coin = COINS[out.settings.coin].cents;
+    const toCents = (n) => Math.round(Number(n) || 0) * coin;
+    out.version = 3;
     out.kids = (Array.isArray(s.kids) ? s.kids : []).map((k, i) => ({
       id: k.id || newId("k"), name: String(k.name || "Kid"), avatar: k.avatar || AVATARS[i % AVATARS.length],
-      color: k.color || COLORS[i % COLORS.length], stars: Math.max(0, Math.round(Number(k.stars) || 0)),
+      color: k.color || COLORS[i % COLORS.length],
+      stars: wasMoney ? 0 : Math.max(0, Math.round(Number(k.stars) || 0)),
+      cents: Math.max(0, wasMoney ? toCents(k.stars) : Math.round(Number(k.cents) || 0)),
       photo: validPhoto(k.photo) ? k.photo : "",
     }));
     out.chores = (Array.isArray(s.chores) ? s.chores : d.chores).map((c) => ({
       id: c.id || newId("c"), pic: c.pic || "⭐", name: String(c.name || "Chore"),
+      money: wasMoney || (!old && !!c.money), // pays money instead of stars
       stars: clamp(Math.round(Number(c.stars) || 1), 1, MAX_PAY),
+      cents: clamp(wasMoney ? toCents(c.stars) : Math.round(Number(c.cents) || 0), 1, MAX_CENTS),
       days: Array.isArray(c.days) && c.days.length ? c.days.filter((x) => x >= 0 && x <= 6) : ALL_DAYS.slice(),
       kids: Array.isArray(c.kids) ? c.kids : [],
       from: validDay(c.from) ? c.from : "", until: validDay(c.until) ? c.until : "", // a special chore only shows between these days
@@ -126,14 +147,22 @@
       id: x.id || newId("s"), pic: x.pic || "🎉", name: String(x.name || "Special day"), date: x.date, yearly: !!x.yearly,
       times: clamp(Math.round(Number(x.times) || 2), 2, MAX_TIMES), kids: Array.isArray(x.kids) ? x.kids : [],
     }));
+    const scale = (o) => { const c = counts(o); Object.keys(c).forEach((k) => { c[k] *= coin; }); return c; };
+    // A match adds to stars from star chores and to money from money chores; cap / capCents are the most it adds per kid (0 = no limit).
     out.matches = (Array.isArray(s.matches) ? s.matches : []).filter((m) => m && typeof m === "object").map((m) => ({
       id: m.id || newId("m"), pic: m.pic || "💝", who: String(m.who || "Grandma"),
       percent: clamp(Math.round(Number(m.percent) || 100), 1, 500), kids: Array.isArray(m.kids) ? m.kids : [],
-      until: validDay(m.until) ? m.until : "", cap: Math.max(0, Math.round(Number(m.cap) || 0)),
-      earned: counts(m.earned), given: counts(m.given),
+      until: validDay(m.until) ? m.until : "",
+      cap: wasMoney ? 0 : Math.max(0, Math.round(Number(m.cap) || 0)),
+      capCents: wasMoney ? toCents(m.cap) : Math.max(0, Math.round(Number(m.capCents) || 0)),
+      earned: wasMoney ? {} : counts(m.earned), given: wasMoney ? {} : counts(m.given),
+      earnedCents: wasMoney ? scale(m.earned) : counts(m.earnedCents), givenCents: wasMoney ? scale(m.given) : counts(m.givenCents),
     }));
     out.rewards = (Array.isArray(s.rewards) ? s.rewards : d.rewards).map((r) => ({
-      id: r.id || newId("r"), pic: r.pic || "🎁", name: String(r.name || "Reward"), cost: Math.max(1, Math.round(Number(r.cost) || 1)),
+      id: r.id || newId("r"), pic: r.pic || "🎁", name: String(r.name || "Reward"),
+      money: wasMoney || (!old && !!r.money), // costs money instead of stars
+      cost: Math.max(1, Math.round(Number(r.cost) || 1)),
+      cents: clamp(wasMoney ? toCents(r.cost) : Math.round(Number(r.cents) || 0), 1, MAX_PRICE_CENTS),
     }));
     out.done = s.done && typeof s.done === "object" ? s.done : {};
     out.counts = {};
@@ -146,6 +175,7 @@
       });
     });
     out.log = Array.isArray(s.log) ? s.log : [];
+    if (wasMoney) out.log = out.log.map((e) => Object.assign({}, e, { money: true, delta: toCents(e.delta) }));
     out.setupDone = !!s.setupDone;
     return out;
   }
@@ -182,8 +212,11 @@
   }
   /** 1 on an ordinary day, 2 or 3 on a special day. */
   function timesFor(s, kidId, date) { const x = specialFor(s, kidId, date); return x ? x.times : 1; }
-  /** What a chore pays this kid on this date (doubled or tripled on a special day). */
-  function payFor(s, kidId, chore, date) { return chore.stars * timesFor(s, kidId, date); }
+  /** What a chore pays this kid on this date, in stars or cents (doubled or tripled on a special day). */
+  function payFor(s, kidId, chore, date) { return (chore.money ? chore.cents : chore.stars) * timesFor(s, kidId, date); }
+  /** A kid's stars, or money in cents. */
+  function balance(kid, money) { return money ? kid.cents || 0 : kid.stars; }
+  function addTo(kid, money, n) { if (money) kid.cents = (kid.cents || 0) + n; else kid.stars += n; }
 
   /** Is this match counting for this kid on this day? */
   function matchActive(m, kidId, day) {
@@ -196,23 +229,25 @@
    * a 50% match has given half of what the kid earned so far (rounded down), up to its limit.
    * Returns the total added by matches (negative if some was taken back).
    */
-  function settleMatches(s, kidId, day, delta, now) {
+  function settleMatches(s, kidId, day, delta, now, money) {
     const kid = kidById(s, kidId);
     let total = 0;
     if (!kid || !delta) return 0;
     (s.matches || []).forEach((m) => {
       if (!matchActive(m, kidId, day)) return;
-      m.earned[kidId] = Math.max(0, (m.earned[kidId] || 0) + delta);
-      let target = Math.floor((m.earned[kidId] * m.percent) / 100);
-      if (m.cap > 0) target = Math.min(target, m.cap);
-      const given = m.given[kidId] || 0;
-      let diff = target - given;
-      if (diff < 0) diff = -Math.min(kid.stars, -diff);
+      const earned = money ? (m.earnedCents = m.earnedCents || {}) : m.earned, given = money ? (m.givenCents = m.givenCents || {}) : m.given;
+      const cap = money ? m.capCents || 0 : m.cap;
+      earned[kidId] = Math.max(0, (earned[kidId] || 0) + delta);
+      let target = Math.floor((earned[kidId] * m.percent) / 100);
+      if (cap > 0) target = Math.min(target, cap);
+      const had = given[kidId] || 0;
+      let diff = target - had;
+      if (diff < 0) diff = -Math.min(balance(kid, money), -diff);
       if (!diff) return;
-      kid.stars += diff;
-      m.given[kidId] = given + diff;
+      addTo(kid, money, diff);
+      given[kidId] = had + diff;
       total += diff;
-      addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "match", text: m.who + (diff > 0 ? "'s match" : "'s match (taken back)"), pic: m.pic, delta: diff, day });
+      addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "match", text: m.who + (diff > 0 ? "'s match" : "'s match (taken back)"), pic: m.pic, delta: diff, day, money: !!money });
     });
     return total;
   }
@@ -236,10 +271,10 @@
   function payChore(s, kid, chore, date, now, count) {
     const n = clamp(Math.round(Number(count) || 1), 1, MAX_COUNT);
     const x = specialFor(s, kid.id, date), pay = payFor(s, kid.id, chore, date) * n, day = dayKey(date);
-    kid.stars += pay;
+    addTo(kid, chore.money, pay);
     setCount(s, kid.id, chore.id, date, n);
-    addLog(s, { t: (now || new Date()).toISOString(), kid: kid.id, kind: "chore", text: chore.name + (n > 1 ? " ×" + n : "") + (x ? " (×" + x.times + " " + x.name + ")" : ""), pic: chore.pic, delta: pay, day });
-    settleMatches(s, kid.id, day, pay, now);
+    addLog(s, { t: (now || new Date()).toISOString(), kid: kid.id, kind: "chore", text: chore.name + (n > 1 ? " ×" + n : "") + (x ? " (×" + x.times + " " + x.name + ")" : ""), pic: chore.pic, delta: pay, day, money: !!chore.money });
+    settleMatches(s, kid.id, day, pay, now, chore.money);
     return pay;
   }
 
@@ -254,10 +289,10 @@
     const n = clamp(had + Math.round(Number(more) || 1), 1, MAX_COUNT), added = n - had;
     if (added <= 0) return 0;
     const pay = payFor(s, kidId, chore, date) * added;
-    kid.stars += pay;
+    addTo(kid, chore.money, pay);
     setCount(s, kidId, choreId, date, n);
-    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "chore", text: chore.name + " (" + added + " more)", pic: chore.pic, delta: pay, day });
-    settleMatches(s, kidId, day, pay, now);
+    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "chore", text: chore.name + " (" + added + " more)", pic: chore.pic, delta: pay, day, money: !!chore.money });
+    settleMatches(s, kidId, day, pay, now, chore.money);
     return pay;
   }
 
@@ -331,11 +366,11 @@
     if (!kid || !st) return 0;
     setStatus(s, kidId, choreId, date, "");
     if (st !== "done" || !chore) return 0;
-    const back = Math.min(kid.stars, payFor(s, kidId, chore, date) * countOf(s, kidId, choreId, date));
+    const back = Math.min(balance(kid, chore.money), payFor(s, kidId, chore, date) * countOf(s, kidId, choreId, date));
     setCount(s, kidId, choreId, date, 1);
-    kid.stars -= back;
-    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "undo", text: chore.name + " (taken off)", pic: chore.pic, delta: -back, day: dayKey(date) });
-    settleMatches(s, kidId, dayKey(date), -back, now);
+    addTo(kid, chore.money, -back);
+    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "undo", text: chore.name + " (taken off)", pic: chore.pic, delta: -back, day: dayKey(date), money: !!chore.money });
+    settleMatches(s, kidId, dayKey(date), -back, now, chore.money);
     return back;
   }
 
@@ -366,31 +401,36 @@
     if (statusOf(s, kidId, choreId, date) === "waiting") setStatus(s, kidId, choreId, date, "");
   }
 
+  /** A reward's price in its own kind: stars, or cents. */
+  function priceOf(r) { return r.money ? r.cents : r.cost; }
   function canAfford(s, kidId, rewardId) {
     const kid = kidById(s, kidId), r = rewardById(s, rewardId);
-    return !!(kid && r && kid.stars >= r.cost);
+    return !!(kid && r && balance(kid, r.money) >= priceOf(r));
   }
+  /** How many more stars (or cents, for a money reward) a kid needs. */
   function starsNeeded(s, kidId, rewardId) {
     const kid = kidById(s, kidId), r = rewardById(s, rewardId);
-    return kid && r ? Math.max(0, r.cost - kid.stars) : 0;
+    return kid && r ? Math.max(0, priceOf(r) - balance(kid, r.money)) : 0;
   }
 
-  /** Trades stars for a reward (a grown-up has already said yes). */
+  /** Trades stars or money for a reward (a grown-up has already said yes). */
   function redeem(s, kidId, rewardId, now) {
     if (!canAfford(s, kidId, rewardId)) return false;
     const kid = kidById(s, kidId), r = rewardById(s, rewardId);
-    kid.stars -= r.cost;
-    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "reward", text: r.name, pic: r.pic, delta: -r.cost });
+    addTo(kid, r.money, -priceOf(r));
+    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: "reward", text: r.name, pic: r.pic, delta: -priceOf(r), money: !!r.money });
     return true;
   }
 
-  /** Grown-up gives bonus stars (positive) or takes some away (negative). */
-  function adjust(s, kidId, delta, reason, now) {
+  /** Grown-up gives bonus stars or money (positive) or takes some away (negative). Money is in cents. */
+  function adjust(s, kidId, delta, reason, now, money) {
     const kid = kidById(s, kidId);
     if (!kid || !delta) return 0;
-    const change = delta < 0 ? -Math.min(kid.stars, -delta) : delta;
-    kid.stars += change;
-    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: change > 0 ? "bonus" : "minus", text: reason || (change > 0 ? "Bonus stars" : "Stars taken away"), pic: change > 0 ? "🌟" : "➖", delta: change });
+    const change = delta < 0 ? -Math.min(balance(kid, money), -delta) : delta;
+    if (!change) return 0;
+    addTo(kid, money, change);
+    const what = money ? "money" : "stars";
+    addLog(s, { t: (now || new Date()).toISOString(), kid: kidId, kind: change > 0 ? "bonus" : "minus", text: reason || (change > 0 ? "Bonus " + what : (money ? "Money" : "Stars") + " taken away"), pic: change > 0 ? (money ? "💰" : "🌟") : "➖", delta: change, money: !!money });
     return change;
   }
 
@@ -409,10 +449,11 @@
         return dayKey(d) > todayKey ? "future" : "";
       }),
     }));
-    const earned = days.map((d) => s.log
-      .filter((e) => e.kid === kidId && (e.kind === "chore" || e.kind === "undo" || e.kind === "match") && e.day === dayKey(d))
+    const sum = (money) => days.map((d) => s.log
+      .filter((e) => e.kid === kidId && !!e.money === money && (e.kind === "chore" || e.kind === "undo" || e.kind === "match") && e.day === dayKey(d))
       .reduce((a, e) => a + e.delta, 0));
-    return { days: days.map(dayKey), rows, earned, total: earned.reduce((a, b) => a + b, 0) };
+    const earned = sum(false), earnedCents = sum(true);
+    return { days: days.map(dayKey), rows, earned, total: earned.reduce((a, b) => a + b, 0), earnedCents, totalCents: earnedCents.reduce((a, b) => a + b, 0) };
   }
 
   /** Clears check-offs older than KEEP_DAYS and removes data for kids/chores that were deleted. */
@@ -427,7 +468,7 @@
     const keep = (x) => { const had = x.kids.length; x.kids = x.kids.filter((id) => kidIds.has(id)); return !had || x.kids.length; };
     s.specials = (s.specials || []).filter(keep);
     s.matches = (s.matches || []).filter(keep);
-    s.matches.forEach((m) => [m.earned, m.given].forEach((o) => Object.keys(o).forEach((id) => { if (!kidIds.has(id)) delete o[id]; })));
+    s.matches.forEach((m) => [m.earned, m.given, m.earnedCents, m.givenCents].forEach((o) => Object.keys(o || {}).forEach((id) => { if (!kidIds.has(id)) delete o[id]; })));
     return s;
   }
 
@@ -467,17 +508,35 @@
     if (ct || !dol) parts.push(ct + (ct === 1 ? " cent" : " cents"));
     return parts.join(" and ");
   }
-  /** How an amount of stars shows on screen: "3 stars" or, in money mode, "15¢". */
-  function amountText(s, n) { return s.settings.money ? money(n * coinOf(s).cents) : starWord(n); }
-  function amountShort(s, n) { return s.settings.money ? money(n * coinOf(s).cents) : "⭐ " + n; }
-  function amountSpeech(s, n) { return s.settings.money ? moneyWords(n * coinOf(s).cents) : starWord(n); }
-  /** "5 nickels" */
-  function coinCount(s, n) { const c = coinOf(s); return n + " " + (n === 1 ? c.name : c.plural); }
+  /** How an amount shows on screen: "3 stars", or for money (in cents) "15¢". */
+  function amountText(isMoney, n) { return isMoney ? money(n) : starWord(n); }
+  function amountShort(isMoney, n) { return isMoney ? money(n) : "⭐ " + n; }
+  function amountSpeech(isMoney, n) { return isMoney ? moneyWords(n) : starWord(n); }
+  /**
+   * Counts money out as the fewest bills and coins, biggest first: 135 -> [{ key: "one", n: 1 }, { key: "quarter", n: 1 }, { key: "dime", n: 1 }].
+   * Whole dollars come out as bills ($1, $5, $10, $20); half dollars and dollar coins aren't used.
+   */
+  function countOut(cents) {
+    let left = Math.max(0, Math.round(Number(cents) || 0));
+    const out = [];
+    PIECES.forEach((key) => { const v = pieceOf(key).cents, n = Math.floor(left / v); if (n) { out.push({ key, n }); left -= n * v; } });
+    return out;
+  }
+  /** "2 quarters and 1 dime" */
+  function countWords(cents) {
+    const parts = countOut(cents).map((p) => p.n + " " + (p.n === 1 ? pieceOf(p.key).name : pieceOf(p.key).plural));
+    return parts.length ? (parts.length === 1 ? parts[0] : parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1]) : "nothing";
+  }
+  /** Does the family use money anywhere (a money chore or reward, or money in a jar)? Then kids see their money too. */
+  function usesMoney(s) { return s.chores.some((c) => c.money) || s.rewards.some((r) => r.money) || s.kids.some((k) => k.cents > 0); }
+  /** Does the family use stars anywhere? */
+  function usesStars(s) { return s.chores.some((c) => !c.money) || s.rewards.some((r) => !r.money) || s.kids.some((k) => k.stars > 0) || (!s.chores.length && !s.rewards.length); }
 
   return {
     ALL_DAYS, DAY_LETTERS, DAY_NAMES, CHORE_PICS, REWARD_PICS, AVATARS, COLORS, KEEP_DAYS, COINS, COIN_KEYS, MAX_PAY, MAX_TIMES, MATCH_PERCENTS,
     MAX_COUNT, countOf, addMore, doneList, takenBy, takenByOther, pickEmoji, validDay, specialFor, timesFor, payFor, matchesFor, matchActive, settleMatches,
-    validPhoto, coinOf, money, moneyWords, amountText, amountShort, amountSpeech, coinCount,
+    validPhoto, coinOf, money, moneyWords, amountText, amountShort, amountSpeech, BILLS, PIECES, pieceOf, MAX_CENTS, MAX_PRICE_CENTS,
+    countOut, countWords, usesMoney, usesStars, balance, priceOf,
     newId, dayKey, parseDay, addDays, weekStart, defaultState, normalize, kidById, choreById, rewardById,
     isDue, statusOf, choresFor, progress, markDone, undo, waitingList, approve, reject,
     canAfford, starsNeeded, redeem, adjust, weekChart, prune, removeKid, starWord, validPin,

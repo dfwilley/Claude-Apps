@@ -26,21 +26,22 @@
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const kid = () => J.kidById(S, view.kidId);
   const stars = (n) => "⭐".repeat(Math.max(0, n));
-  const isMoney = () => !!S.settings.money;
-  const amt = (n) => J.amountText(S, n); // "3 stars" or "15¢"
-  const amtShort = (n) => J.amountShort(S, n); // "⭐ 3" or "15¢"
-  const amtSay = (n) => J.amountSpeech(S, n); // for reading out loud
+  // Each chore and reward pays or costs stars or money (cents). `m` below is true for money.
+  const amt = (m, n) => J.amountText(m, n); // "3 stars" or "15¢"
+  const amtShort = (m, n) => J.amountShort(m, n); // "⭐ 3" or "15¢"
+  const amtSay = (m, n) => J.amountSpeech(m, n); // for reading out loud
+  const choreAmt = (c) => (c.money ? c.cents : c.stars);
 
   // ---------- coins ----------
   // One coin seen from above (used as a small icon).
   function coinFace(key, px) {
-    const c = J.COINS[key] || J.coinOf(S);
+    const c = J.COINS[key] || J.COINS.quarter;
     const label = c.cents >= 100 ? "$1" : c.cents + "¢";
     return `<svg class="coin" width="${px}" height="${px}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="${c.face}" stroke="${c.edge}" stroke-width="3"/><circle cx="20" cy="20" r="13" fill="none" stroke="${c.edge}" stroke-width="1" opacity=".6"/><text x="20" y="24.5" text-anchor="middle" font-size="${label.length > 2 ? 11 : 13}" font-weight="900" font-family="system-ui,sans-serif" fill="${c.edge}">${label}</text></svg>`;
   }
   // A stack of n coins, 10 to a stack, drawn to scale (a nickel is bigger than a dime).
   function coinStack(n, key, scale) {
-    const c = J.COINS[key] || J.coinOf(S);
+    const c = J.COINS[key] || J.COINS.quarter;
     const k = scale || 1;
     // Each coin sits a little to the left or right of the one below it, with a dark gap between, so a kid can count them.
     const rx = c.d * 0.82 * k, ry = rx * 0.36, t = 6.5 * k, per = 10, shift = rx * 0.16, gap = 4 * k + shift * 2;
@@ -57,14 +58,64 @@
         if (i === count - 1) out += `<text x="${cx}" y="${cy + ry * 0.45}" text-anchor="middle" font-size="${Math.round(ry * 1.15)}" font-weight="900" font-family="system-ui,sans-serif" fill="${c.edge}">${label}</text>`;
       }
     }
-    return `<svg class="stack" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="${esc(J.coinCount(S, n))}">${out}</svg>`;
+    return `<svg class="stack" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="${n} ${esc(n === 1 ? c.name : c.plural)}">${out}</svg>`;
   }
-  /** What a chore pays: a coin stack plus "25¢", or a row of stars. */
-  function payHTML(n, scale) {
-    return isMoney() ? `<span class="pay">${coinStack(n, null, scale)}<b>${J.money(n * J.coinOf(S).cents)}</b></span>` : stars(n);
+  // A pile of n paper bills of one kind, 10 to a pile, each a little higher than the one below so they can be counted.
+  function billStack(n, key, scale) {
+    const b = J.BILLS[key], k = scale || 1, per = 10;
+    const w = 46 * k, h = 20 * k, step = 5 * k, gap = 6 * k;
+    const cols = Math.max(1, Math.ceil(n / per)), tallest = Math.min(n, per);
+    const W = cols * w + (cols - 1) * gap + 4, H = (tallest - 1) * step + h + 4;
+    const label = "$" + b.cents / 100;
+    let out = "";
+    for (let col = 0; col < cols; col++) {
+      const count = Math.min(per, n - col * per), x = 2 + col * (w + gap);
+      for (let i = 0; i < count; i++) {
+        const y = H - 2 - h - i * step;
+        out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${2 * k}" fill="${b.face}" stroke="${b.edge}" stroke-width="${1.4 * k}"/>` +
+          `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${h * 0.42}" ry="${h * 0.34}" fill="none" stroke="${b.edge}" stroke-width="${k}" opacity=".7"/>`;
+        if (i === count - 1) out += `<text x="${x + 5 * k}" y="${y + h * 0.42}" font-size="${Math.round(8 * k)}" font-weight="900" font-family="system-ui,sans-serif" fill="${b.edge}">${label}</text>`;
+      }
+    }
+    return `<svg class="stack" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="${n} ${esc(n === 1 ? b.name : b.plural)}">${out}</svg>`;
   }
-  /** A kid's jar total for headers and tiles. */
-  function balanceHTML(k) { return isMoney() ? `${coinFace(null, 26)} ${J.money(k.stars * J.coinOf(S).cents)}` : `⭐ ${k.stars}`; }
+  /** Money counted out as the fewest bills and coins, each kind in its own pile. */
+  function moneyStacks(cents, scale) {
+    const parts = J.countOut(cents);
+    if (!parts.length) return "";
+    return `<span class="stacks">${parts.map((p) => (J.BILLS[p.key] ? billStack(p.n, p.key, scale) : coinStack(p.n, p.key, scale))).join("")}</span>`;
+  }
+  /** What a chore pays: piles of money plus "25¢", or a row of stars. */
+  function payHTML(money, n, scale) {
+    return money ? `<span class="pay">${moneyStacks(n, scale)}<b>${J.money(n)}</b></span>` : stars(n);
+  }
+  /** A kid's jar total for headers and tiles: stars, money, or both. */
+  function balanceHTML(k) {
+    const parts = [];
+    if (J.usesStars(S) || k.stars) parts.push(`<span class="bal">⭐ ${k.stars}</span>`);
+    if (J.usesMoney(S)) parts.push(`<span class="bal">${coinFace("quarter", 26)} ${J.money(k.cents || 0)}</span>`);
+    return parts.join(`<span class="and"> </span>`);
+  }
+  /** "3 stars and $1.25" for reading out loud and labels. */
+  function balanceText(k) {
+    const parts = [];
+    if (J.usesStars(S) || k.stars) parts.push(J.starWord(k.stars));
+    if (J.usesMoney(S)) parts.push(J.money(k.cents || 0));
+    return parts.join(" and ");
+  }
+  /** Stars-or-money switch for an editor. */
+  const unitSeg = (money, act) => `<div class="seg"><button class="${!money ? "on" : ""}" data-act="${act}" data-m="0">⭐ Stars</button><button class="${money ? "on" : ""}" data-act="${act}" data-m="1">💰 Money</button></div>`;
+  /** Builds a money amount by tapping bills and coins. `field` is the draft field (in cents); `max` the most it can be. */
+  function moneyPicker(field, max, allowZero) {
+    const v = draft[field] || 0;
+    return `<div class="money-amt"><output>${v ? J.money(v) : allowZero ? "No limit" : J.money(0)}</output>${v ? `<small>${esc(J.countWords(v))}</small>` : ""}</div>
+      <div class="money-pick">${J.PIECES.filter((key) => J.pieceOf(key).cents <= max).map((key) => {
+        const p = J.pieceOf(key), face = J.BILLS[key] ? billStack(1, key, 0.9) : coinFace(key, 34);
+        return `<button data-act="d-money" data-f="${field}" data-n="${p.cents}" data-max="${max}" aria-label="Add ${esc(p.name)}">${face}<small>+${J.BILLS[key] ? "$" + p.cents / 100 : J.money(p.cents)}</small></button>`;
+      }).join("")}</div>
+      <div class="actions" style="margin-top:6px"><button class="btn grow" data-act="d-money-back" data-f="${field}"${v ? "" : " disabled"}>↩︎ Take the last one off</button><button class="btn grow" data-act="d-money-clear" data-f="${field}"${v ? "" : " disabled"}>Start over</button></div>
+      ${v ? `<div class="pay-preview">${moneyStacks(v, 1.1)}</div>` : ""}`;
+  }
 
   // ---------- kid pictures ----------
   function avatarHTML(k, px) {
@@ -102,13 +153,19 @@
   }
   const shortDay = (key) => J.parseDay(key).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const timesWord = (n) => (n === 2 ? "Double" : n === 3 ? "Triple" : n + "×");
-  /** "For every 2 stars earned, Grandma adds 1" */
+  /** "Grandma adds half of what each kid earns (stars and money)" */
   function matchText(m) {
-    const unit = isMoney() ? J.coinOf(S).plural : "stars", one = isMoney() ? J.coinOf(S).name : "star";
-    const [earn, add] = { 25: [4, 1], 50: [2, 1], 100: [1, 1], 200: [1, 2] }[m.percent] || [100, m.percent];
-    return `For every ${earn === 1 ? one : earn + " " + unit} earned, ${m.who} adds ${add}`;
+    const how = { 25: "a quarter of", 50: "half of", 100: "the same as", 200: "double" }[m.percent] || m.percent + "% of";
+    return `${m.who} adds ${how} what each kid earns, stars and money`;
   }
-  const matchGiven = (m) => Object.keys(m.given).reduce((a, id) => a + m.given[id], 0);
+  const sumOf = (o) => Object.keys(o || {}).reduce((a, id) => a + o[id], 0);
+  /** "⭐ 4 and $1.20" (what a match added), leaving out a kind that is 0 */
+  function bothShort(starsN, cents) {
+    const parts = [];
+    if (starsN || !cents) parts.push("⭐ " + starsN);
+    if (cents) parts.push(J.money(cents));
+    return parts.join(" and ");
+  }
   function kidStyle(k) { return k ? ` style="--kid:${esc(k.color)}"` : ""; }
 
   // ---------- sound & voice ----------
@@ -244,7 +301,7 @@
     const tiles = S.kids.map((k) => {
       const p = J.progress(S, k.id, today);
       const pct = p.total ? Math.round((p.finished / p.total) * 100) : 0;
-      return `<button class="kid-tile" data-act="pick-kid" data-id="${k.id}"${kidStyle(k)} aria-label="${esc(k.name)}, ${esc(amt(k.stars))}">
+      return `<button class="kid-tile" data-act="pick-kid" data-id="${k.id}"${kidStyle(k)} aria-label="${esc(k.name)}, ${esc(balanceText(k))}">
         <div class="face">${avatarHTML(k, 96)}</div><div class="name">${esc(k.name)}</div>
         <div class="stars">${balanceHTML(k)}</div>
         <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
@@ -266,42 +323,45 @@
       const p = J.progress(S, k.id, today);
       const sp = J.specialFor(S, k.id, today), mt = J.matchesFor(S, k.id, today);
       body = (p.allDone ? `<div class="alldone">🎉 All done today! 🎉</div>` : "") +
-        (sp ? `<div class="banner special">${sp.pic} ${esc(sp.name)}! ${timesWord(sp.times)} ${isMoney() ? "money" : "stars"} today!</div>` : "") +
+        (sp ? `<div class="banner special">${sp.pic} ${esc(sp.name)}! ${timesWord(sp.times)} pay today!</div>` : "") +
         mt.map((m) => `<div class="banner match">${m.pic} ${esc(m.who)} is adding to your jar!</div>`).join("") + (list.length ? `<div class="chores">${list.map(({ chore, status }) => `
         <div class="chore ${status}" role="button" tabindex="0" data-act="chore" data-id="${chore.id}" aria-label="${esc(chore.name)}${status === "done" ? ", done" : status === "waiting" ? ", waiting for a grown-up" : ""}">
           <button class="say" data-act="say" data-text="${esc(chore.name)}" aria-label="Say it">🔊</button>
-          <div class="pic">${chore.pic}</div><div class="label">${esc(chore.name)}</div><div class="pips">${payHTML(J.payFor(S, k.id, chore, today))}</div>
+          <div class="pic">${chore.pic}</div><div class="label">${esc(chore.name)}</div><div class="pips">${payHTML(chore.money, J.payFor(S, k.id, chore, today))}</div>
           ${chore.until ? `<div class="ribbon">🌟 Special${chore.until === J.dayKey(today) ? " · last day" : ""}</div>` : chore.once && S.kids.length > 1 && !status ? `<div class="ribbon first">🏁 First one gets it</div>` : ""}
           ${status ? `<div class="mark" aria-hidden="true">${status === "done" ? "✓" : "⏳"}</div>` : ""}
         </div>`).join("")}</div>` : `<div class="empty"><span class="big">🌈</span>No chores today. Enjoy!</div>`);
     } else if (view.kidTab === "prizes") {
-      body = `<div class="jar-strip"><img src="icon.svg" alt=""><div><div class="n">${balanceHTML(k)}</div><div class="t">${isMoney() ? "in" : k.stars === 1 ? "star in" : "stars in"} ${esc(k.name)}'s jar</div></div></div>` +
+      body = `<div class="jar-strip"><img src="icon.svg" alt=""><div><div class="n">${balanceHTML(k)}</div><div class="t">in ${esc(k.name)}'s jar</div></div></div>` +
+        (J.usesMoney(S) && k.cents > 0 ? `<div class="jar-money">${moneyStacks(k.cents, 1)}<small>${esc(J.countWords(k.cents))}</small></div>` : "") +
         (S.rewards.length ? `<div class="prizes">${S.rewards.map((r) => {
-          const ready = k.stars >= r.cost;
-          const showDots = r.cost <= 20 && !isMoney();
+          const ready = J.canAfford(S, k.id, r.id), have = J.balance(k, r.money), price = J.priceOf(r);
+          const showDots = !r.money && price <= 20;
           return `<div class="prize ${ready ? "ready" : ""}">
             <div class="pic">${r.pic}</div><div class="label">${esc(r.name)}</div>
-            ${showDots ? `<div class="need" aria-hidden="true">${Array.from({ length: r.cost }, (_, i) => `<span class="${i < k.stars ? "" : "off"}">⭐</span>`).join("")}</div>`
-              : `<div class="meter" aria-hidden="true"><i style="width:${Math.min(100, Math.round((k.stars / r.cost) * 100))}%"></i></div>`}
-            <div class="cost">${isMoney() ? "Costs " + J.money(r.cost * J.coinOf(S).cents) : ""}</div>
-            <div class="count">${ready ? "You have enough!" : isMoney() ? `${J.money(Math.min(k.stars, r.cost) * J.coinOf(S).cents)} of ${J.money(r.cost * J.coinOf(S).cents)}` : `${Math.min(k.stars, r.cost)} of ${r.cost} ⭐`}</div>
-            ${ready ? `<button class="get" data-act="get" data-id="${r.id}">Get it!</button>` : `<button class="say" style="position:static;margin-top:8px" data-act="say" data-text="${esc(r.name)}. ${esc(amtSay(r.cost - k.stars))} to go." aria-label="Say it">🔊</button>`}
+            ${showDots ? `<div class="need" aria-hidden="true">${Array.from({ length: price }, (_, i) => `<span class="${i < have ? "" : "off"}">⭐</span>`).join("")}</div>`
+              : `<div class="meter" aria-hidden="true"><i style="width:${Math.min(100, Math.round((have / price) * 100))}%"></i></div>`}
+            <div class="cost">${r.money ? "Costs " + J.money(price) : ""}</div>
+            <div class="count">${ready ? "You have enough!" : r.money ? `${J.money(Math.min(have, price))} of ${J.money(price)}` : `${Math.min(have, price)} of ${price} ⭐`}</div>
+            ${ready ? `<button class="get" data-act="get" data-id="${r.id}">Get it!</button>` : `<button class="say" style="position:static;margin-top:8px" data-act="say" data-text="${esc(r.name)}. ${esc(amtSay(r.money, price - have))} to go." aria-label="Say it">🔊</button>`}
           </div>`;
         }).join("")}</div>` : `<div class="empty"><span class="big">🎁</span>No rewards yet. Ask a grown-up to add some!</div>`);
     } else {
       const wk = J.weekChart(S, k.id, today);
       const tk = J.dayKey(today);
-      const icon = { done: isMoney() ? coinFace(null, 28) : "⭐", waiting: "⏳", "": "○", off: "", future: "" };
+      const icon = (c, chore) => (c === "done" ? (chore.money ? coinFace("quarter", 28) : "⭐") : { waiting: "⏳", "": "○", off: "", future: "" }[c]);
+      const showStars = J.usesStars(S), showMoney = J.usesMoney(S);
       body = wk.rows.length ? `<div class="week"><table>
         <thead><tr><th></th>${wk.days.map((d, i) => `<th class="${d === tk ? "today" : ""}" title="${J.DAY_NAMES[i]}">${J.DAY_LETTERS[i]}</th>`).join("")}</tr></thead>
-        <tbody>${wk.rows.map((r) => `<tr><td class="pic" title="${esc(r.chore.name)}">${r.chore.pic}<small>${esc(r.chore.name)}</small></td>${r.cells.map((c, i) => `<td class="${c === "off" ? "off" : ""} ${c === "" ? "miss" : ""} ${wk.days[i] === tk ? "today" : ""}">${icon[c]}</td>`).join("")}</tr>`).join("")}</tbody>
-        <tfoot><tr><td class="pic"><small>${isMoney() ? "Earned" : "Stars"}</small></td>${wk.earned.map((n) => `<td>${n ? (isMoney() ? J.money(n * J.coinOf(S).cents) : n) : ""}</td>`).join("")}</tr></tfoot>
-      </table></div><div class="week-total">This week: ${isMoney() ? J.money(wk.total * J.coinOf(S).cents) : "⭐ " + wk.total}</div>` : `<div class="empty"><span class="big">📅</span>No chores yet.</div>`;
+        <tbody>${wk.rows.map((r) => `<tr><td class="pic" title="${esc(r.chore.name)}">${r.chore.pic}<small>${esc(r.chore.name)}</small></td>${r.cells.map((c, i) => `<td class="${c === "off" ? "off" : ""} ${c === "" ? "miss" : ""} ${wk.days[i] === tk ? "today" : ""}">${icon(c, r.chore)}</td>`).join("")}</tr>`).join("")}</tbody>
+        <tfoot>${showStars ? `<tr><td class="pic" title="Stars">⭐<small>Stars</small></td>${wk.earned.map((n) => `<td>${n || ""}</td>`).join("")}</tr>` : ""}
+          ${showMoney ? `<tr><td class="pic" title="Money">💰<small>Money</small></td>${wk.earnedCents.map((n) => `<td>${n ? J.money(n) : ""}</td>`).join("")}</tr>` : ""}</tfoot>
+      </table></div><div class="week-total">This week: ${[showStars ? "⭐ " + wk.total : "", showMoney ? J.money(wk.totalCents) : ""].filter(Boolean).join(" and ")}</div>` : `<div class="empty"><span class="big">📅</span>No chores yet.</div>`;
     }
     $app.innerHTML = `<div${kidStyle(k)}>
       <header class="top kid-head"><button class="round" data-act="home" aria-label="Home">🏠</button>
         <button class="face" data-act="my-pic" aria-label="Change my picture">${avatarHTML(k, 56)}</button><span class="name">${esc(k.name)}</span>
-        <span class="pill" aria-label="${esc(amt(k.stars))}">${balanceHTML(k)}</span></header>
+        <span class="pill" aria-label="${esc(balanceText(k))}">${balanceHTML(k)}</span></header>
       <div class="wrap">${body}</div>
       <nav class="tabs">
         <button class="tab ${view.kidTab === "today" ? "on" : ""}" data-act="kid-tab" data-tab="today"><b>✅</b>Today</button>
@@ -325,29 +385,29 @@
         return `<div class="row check-row"><span class="pic">${w.chore.pic}</span><div class="main"><b>${esc(w.chore.name)}</b><small>${avatarHTML(k, 20)} ${esc(k.name)} · ${w.day === J.dayKey(today) ? "today" : esc(J.parseDay(w.day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}</small></div>
           <div class="check-btns"><button class="btn" data-act="reject" data-kid="${w.kidId}" data-chore="${w.chore.id}" data-day="${w.day}" aria-label="Not done">✗</button>
           <span class="times" role="group" aria-label="How many times to pay it"><button data-act="mult" data-key="${key}" data-n="-1" aria-label="One fewer"${n <= 1 ? " disabled" : ""}>−</button><output>×${n}</output><button data-act="mult" data-key="${key}" data-n="1" aria-label="One more"${n >= J.MAX_COUNT ? " disabled" : ""}>+</button></span>
-          <button class="btn good" data-act="approve" data-kid="${w.kidId}" data-chore="${w.chore.id}" data-day="${w.day}">✓ ${isMoney() || pay > 5 ? esc(amtShort(pay)) : stars(pay)}</button></div></div>`;
+          <button class="btn good" data-act="approve" data-kid="${w.kidId}" data-chore="${w.chore.id}" data-day="${w.day}">✓ ${w.chore.money || pay > 5 ? esc(amtShort(w.chore.money, pay)) : stars(pay)}</button></div></div>`;
       }).join("")}</div>${waiting.length > 1 ? `<button class="add" data-act="approve-all">✓ OK all of them</button>` : ""}` : `<div class="empty"><span class="big">👍</span>Nothing waiting to be checked.</div>`;
-      body += `<p class="note">“Grown-up checks chores first” is ${S.settings.needsApproval ? "on" : "off"} (Settings). When it's on, a chore turns yellow ⏳ until you OK it here, then the stars go in the jar. Use − and + to pay a chore more than once: ×3 for three goals scored, or ×2 for a job done extra well.</p>`;
+      body += `<p class="note">“Grown-up checks chores first” is ${S.settings.needsApproval ? "on" : "off"} (Settings). When it's on, a chore turns yellow ⏳ until you OK it here, then the stars or money go in the jar. Use − and + to pay a chore more than once: ×3 for three goals scored, or ×2 for a job done extra well.</p>`;
       if (paid.length) body += `<div class="section">Paid today</div><div class="list">${paid.map((d) => {
         const k = J.kidById(S, d.kidId), one = J.payFor(S, d.kidId, d.chore, today);
-        return `<div class="row"><span class="pic">${d.chore.pic}</span><div class="main"><b>${esc(d.chore.name)}${d.count > 1 ? " ×" + d.count : ""}</b><small>${avatarHTML(k, 20)} ${esc(k.name)} · ${esc(amt(one * d.count))}</small></div>
-          ${d.count < J.MAX_COUNT ? `<button class="btn" data-act="more" data-kid="${d.kidId}" data-chore="${d.chore.id}">+ ${esc(amtShort(one))} more</button>` : ""}</div>`;
+        return `<div class="row"><span class="pic">${d.chore.pic}</span><div class="main"><b>${esc(d.chore.name)}${d.count > 1 ? " ×" + d.count : ""}</b><small>${avatarHTML(k, 20)} ${esc(k.name)} · ${esc(amt(d.chore.money, one * d.count))}</small></div>
+          ${d.count < J.MAX_COUNT ? `<button class="btn" data-act="more" data-kid="${d.kidId}" data-chore="${d.chore.id}">+ ${esc(amtShort(d.chore.money, one))} more</button>` : ""}</div>`;
       }).join("")}</div><p class="note">Did it again, or did it extra well? Tap “more” to pay the chore one more time.</p>`;
     } else if (t === "kids") {
       body = (S.kids.length ? `<div class="list">${S.kids.map((k) => `<button class="row" data-act="edit-kid" data-id="${k.id}"><span class="pic">${avatarHTML(k, 40)}</span>
-          <div class="main"><b style="color:${esc(k.color)}">${esc(k.name)}</b><small>${J.choresFor(S, k.id, today).length} chores today</small></div><span class="end">${esc(amtShort(k.stars))} ›</span></button>`).join("")}</div>`
-        : `<p class="note">Add each child who will use The Job Jar! on this device. Each gets their own picture, chores and star jar.</p>`) +
+          <div class="main"><b style="color:${esc(k.color)}">${esc(k.name)}</b><small>${J.choresFor(S, k.id, today).length} chores today</small></div><span class="end">${balanceHTML(k).replace(/<svg[\s\S]*?<\/svg>/g, "")} ›</span></button>`).join("")}</div>`
+        : `<p class="note">Add each child who will use The Job Jar! on this device. Each gets their own picture, chores and jar for stars and money.</p>`) +
         `<button class="add" data-act="edit-kid">+ Add a kid</button>`;
     } else if (t === "chores") {
       body = `<div class="list">${S.chores.map((c) => `<button class="row" data-act="edit-chore" data-id="${c.id}"><span class="pic">${c.pic}</span>
-          <div class="main"><b>${esc(c.name)}</b><small>${daysText(c.days)} · ${whoText(c.kids)}${c.once ? " · once a day" : ""}${rangeText(c) ? " · " + esc(rangeText(c)) : ""}</small></div><span class="end">${isMoney() ? esc(amt(c.stars)) : stars(c.stars)} ›</span></button>`).join("")}</div>
+          <div class="main"><b>${esc(c.name)}</b><small>${daysText(c.days)} · ${whoText(c.kids)}${c.once ? " · once a day" : ""}${rangeText(c) ? " · " + esc(rangeText(c)) : ""}</small></div><span class="end">${c.money ? esc(J.money(c.cents)) : stars(c.stars)} ›</span></button>`).join("")}</div>
         <button class="add" data-act="edit-chore">+ Add a chore</button>
         <p class="note">Pick a picture for each chore so kids who can't read yet know what it is. They can also tap 🔊 to hear it.</p>`;
     } else if (t === "rewards") {
       body = `<div class="list">${S.rewards.map((r) => `<button class="row" data-act="edit-reward" data-id="${r.id}"><span class="pic">${r.pic}</span>
-          <div class="main"><b>${esc(r.name)}</b></div><span class="end">${esc(amtShort(r.cost))} ›</span></button>`).join("")}</div>
+          <div class="main"><b>${esc(r.name)}</b></div><span class="end">${esc(amtShort(r.money, J.priceOf(r)))} ›</span></button>`).join("")}</div>
         <button class="add" data-act="edit-reward">+ Add a reward</button>
-        <p class="note">When a kid has enough ${isMoney() ? "money" : "stars"}, a “Get it!” button appears. A grown-up enters the PIN to OK it, and the ${isMoney() ? "price" : "stars"} come out of the jar.</p>`;
+        <p class="note">Each reward costs stars or money. When a kid has enough, a “Get it!” button appears. A grown-up enters the PIN to OK it, and the price comes out of the jar.</p>`;
     } else if (t === "specials") {
       const tk = J.dayKey(today);
       const limited = S.chores.filter((c) => c.from || c.until);
@@ -358,12 +418,12 @@
         <p class="note">On a special day, like a birthday, every chore pays double or triple.</p>
         <div class="section">Special chores for a short time</div>
         ${limited.length ? `<div class="list">${limited.map((c) => `<button class="row" data-act="edit-chore" data-id="${c.id}"><span class="pic">${c.pic}</span>
-          <div class="main"><b>${esc(c.name)}</b><small>${esc(rangeText(c))}${c.until && c.until < tk ? " · ended" : ""} · ${whoText(c.kids)}</small></div><span class="end">${esc(amtShort(c.stars))} ›</span></button>`).join("")}</div>` : ""}
+          <div class="main"><b>${esc(c.name)}</b><small>${esc(rangeText(c))}${c.until && c.until < tk ? " · ended" : ""} · ${whoText(c.kids)}</small></div><span class="end">${esc(amtShort(c.money, choreAmt(c)))} ›</span></button>`).join("")}</div>` : ""}
         <button class="add" data-act="edit-chore" data-special="1">+ Add a special chore</button>
         <p class="note">A special chore shows on the kids' charts only between the days you pick, for example “Rake leaves” this weekend.</p>
         <div class="section">Matching from Grandma, Granddad or anyone</div>
         ${S.matches.length ? `<div class="list">${S.matches.map((m) => `<button class="row" data-act="edit-match" data-id="${m.id}"><span class="pic">${m.pic}</span>
-          <div class="main"><b>${esc(m.who)}</b><small>${esc(matchText(m))} · ${whoText(m.kids)}${m.until ? (m.until < tk ? " · ended " : " · until ") + esc(shortDay(m.until)) : ""}</small></div><span class="end">${esc(amtShort(matchGiven(m)))} so far ›</span></button>`).join("")}</div>` : ""}
+          <div class="main"><b>${esc(m.who)}</b><small>${esc(matchText(m))} · ${whoText(m.kids)}${m.until ? (m.until < tk ? " · ended " : " · until ") + esc(shortDay(m.until)) : ""}</small></div><span class="end">${esc(bothShort(sumOf(m.given), sumOf(m.givenCents)))} so far ›</span></button>`).join("")}</div>` : ""}
         <button class="add" data-act="edit-match">+ Add a match</button>
         <p class="note">When someone offers to match what a kid earns, enter it here. The app adds their share each time a chore ${S.settings.needsApproval ? "is OK'd" : "is done"}, and keeps count of how much they have added.</p>`;
     } else if (t === "history") {
@@ -371,31 +431,29 @@
       body = `<div class="seg" style="margin-bottom:12px"><button class="${!view.histKid ? "on" : ""}" data-act="hist-kid" data-id="">Everyone</button>${S.kids.map((k) => `<button class="${view.histKid === k.id ? "on" : ""}" data-act="hist-kid" data-id="${k.id}">${avatarHTML(k, 22)} ${esc(k.name)}</button>`).join("")}</div>` +
         (list.length ? `<div class="list">${list.map((e) => { const k = J.kidById(S, e.kid); return `<div class="row"><span class="pic">${e.pic || "⭐"}</span>
           <div class="main"><b>${esc(e.text)}</b><small>${k ? avatarHTML(k, 18) + " " + esc(k.name) + " · " : ""}${esc(fmtWhen(e.t))}</small></div>
-          <span class="end ${e.delta > 0 ? "plus" : e.delta < 0 ? "minus" : ""}">${isMoney() ? (e.delta > 0 ? "+" : "") + esc(J.money(e.delta * J.coinOf(S).cents)) : (e.delta > 0 ? "+" : "") + e.delta + " ⭐"}</span></div>`; }).join("")}</div>` : `<div class="empty">Nothing yet.</div>`);
+          <span class="end ${e.delta > 0 ? "plus" : e.delta < 0 ? "minus" : ""}">${e.money ? (e.delta > 0 ? "+" : "") + esc(J.money(e.delta)) : (e.delta > 0 ? "+" : "") + e.delta + " ⭐"}</span></div>`; }).join("")}</div>` : `<div class="empty">Nothing yet.</div>`);
     } else {
       body = `<div class="section">Grown-up PIN</div><div class="list">
           <button class="row" data-act="change-pin"><span class="pic">🔒</span><div class="main"><b>${J.validPin(S.settings.pin) ? "Change the PIN" : "Set a PIN"}</b><small>${J.validPin(S.settings.pin) ? "Needed to open Grown-ups and to OK rewards" : "No PIN: anyone can open Grown-ups"}</small></div><span class="end">›</span></button>
           ${J.validPin(S.settings.pin) ? `<button class="row" data-act="remove-pin"><span class="pic">🔓</span><div class="main"><b>Remove the PIN</b></div></button>` : ""}
         </div>
-        <div class="section">Stars or money</div><div class="list">
-          ${toggle("money", "Pay in money instead of stars", "Each star becomes one coin. Kids see coin stacks and dollars and cents")}
+        <div class="section">Stars and money</div><div class="list">
+          ${toggle("money", "New chores and rewards start as money", "Each chore pays stars or money, and each reward costs stars or money. You pick when you add one")}
         </div>
-        ${isMoney() ? `<p class="note">Pick the one coin your family uses. Then set how many of them each chore pays in Chores.</p>
-          <div class="coin-pick">${J.COIN_KEYS.map((key) => { const c = J.COINS[key]; return `<button class="${S.settings.coin === key ? "on" : ""}" data-act="coin" data-key="${key}">${coinFace(key, 44)}<b>${c.name[0].toUpperCase() + c.name.slice(1)}</b><small>${J.money(c.cents)}</small></button>`; }).join("")}</div>
-          <p class="note">Changing the coin changes what's already in each jar too (10 nickels become 10 dimes).</p>` : ""}
+        <p class="note">Kids keep stars and money side by side in their jar. Money shows as bills and coins they can count.</p>
         <div class="section">How it works</div><div class="list">
-          ${toggle("needsApproval", "Grown-up checks chores first", "Kids get their stars only after you OK each chore")}
-          ${toggle("sound", "Sounds", "A happy chime when a star is earned")}
+          ${toggle("needsApproval", "Grown-up checks chores first", "Kids get their stars or money only after you OK each chore")}
+          ${toggle("sound", "Sounds", "A happy chime when a chore is done")}
           ${toggle("speak", "Read chores out loud", "Says the chore name when a kid taps 🔊 or finishes a chore")}
         </div>
         <div class="section">Backup</div><div class="list">
-          <button class="row" data-act="backup"><span class="pic">💾</span><div class="main"><b>Save a backup file</b><small>Kids, chores, rewards and stars</small></div></button>
+          <button class="row" data-act="backup"><span class="pic">💾</span><div class="main"><b>Save a backup file</b><small>Kids, chores, rewards, stars and money</small></div></button>
           <label class="row" style="cursor:pointer"><span class="pic">📂</span><div class="main"><b>Restore from a backup file</b><small>Replaces what's on this device</small></div><input type="file" accept=".json,application/json" id="restore" hidden></label>
         </div>
         <div class="section">Start over</div><div class="list">
-          <button class="row" data-act="erase"><span class="pic">🗑️</span><div class="main"><b style="color:var(--red)">Erase everything</b><small>Removes all kids, chores, rewards and stars on this device</small></div></button>
+          <button class="row" data-act="erase"><span class="pic">🗑️</span><div class="main"><b style="color:var(--red)">Erase everything</b><small>Removes all kids, chores, rewards, stars and money on this device</small></div></button>
         </div>
-        <p class="note">Everything stays on this device. Nothing is sent anywhere. Version 1.1.</p>`;
+        <p class="note">Everything stays on this device. Nothing is sent anywhere. Version 1.2.</p>`;
     }
     $app.innerHTML = `<header class="top"><h1>Grown-ups</h1><button class="btn primary" data-act="home">Done</button></header>
       <div class="wrap gu"><div class="gu-tabs">${tabs.map(([id, label]) => `<button class="${view.guTab === id ? "on" : ""}" data-act="gu-tab" data-tab="${id}">${label}</button>`).join("")}</div>${body}</div>`;
@@ -436,7 +494,7 @@
     const k = id ? J.kidById(S, id) : null;
     const used = S.kids.map((x) => x.avatar);
     draft = k ? Object.assign({}, k) : { id: null, name: "", avatar: J.AVATARS.find((a) => !used.includes(a)) || J.AVATARS[0], color: J.COLORS[S.kids.length % J.COLORS.length], give: 1 };
-    draft.give = 1;
+    draft.give = 1; draft.giveCents = 0; draft.giveMoney = J.usesMoney(S) && !J.usesStars(S);
     draft.photo = draft.photo || "";
     drawSheet = () => {
       openSheet(`<div class="sheet-head"><h2>${k ? "Edit " + esc(k.name) : "Add a kid"}</h2><button class="btn" data-act="close">Cancel</button></div>
@@ -447,11 +505,12 @@
         ${picGrid(J.AVATARS, draft.photo ? "" : draft.avatar, "d-avatar")}
         ${emojiBox("avatar")}
         <span class="field">Color</span><div class="colors">${J.COLORS.map((c) => `<button class="${c === draft.color ? "on" : ""}" style="background:${c}" data-act="d-color" data-c="${c}" aria-label="Color ${c}"></button>`).join("")}</div>
-        ${k ? `<span class="field">${isMoney() ? "Money in the jar: " + J.money(k.stars * J.coinOf(S).cents) + " (" + esc(J.coinCount(S, k.stars)) + ")" : "Stars in the jar: ⭐ " + k.stars}</span>
-          <div class="stepper"><button data-act="d-give" data-n="-1" aria-label="Less">−</button><output>${isMoney() ? esc(J.coinCount(S, draft.give)) : draft.give}</output><button data-act="d-give" data-n="1" aria-label="More">+</button></div>
+        ${k ? `<span class="field">In the jar: ⭐ ${k.stars} stars and ${J.money(k.cents || 0)}${k.cents ? " (" + esc(J.countWords(k.cents)) + ")" : ""}</span>
+          <span class="field">Give or take away</span>${unitSeg(draft.giveMoney, "d-give-unit")}
+          ${draft.giveMoney ? moneyPicker("giveCents", 2000) : `<div class="stepper" style="margin-top:10px"><button data-act="d-give" data-n="-1" aria-label="Less">−</button><output>${draft.give}</output><button data-act="d-give" data-n="1" aria-label="More">+</button></div>`}
           <input class="text" id="why" placeholder="Why? (optional, e.g. Helped Grandma)" maxlength="40" style="margin-top:10px">
-          <div class="actions"><button class="btn good grow" data-act="give" data-sign="1">Give ${esc(amt(draft.give))}</button><button class="btn grow" data-act="give" data-sign="-1">Take away ${isMoney() ? esc(amt(draft.give)) : draft.give}</button></div>
-          ${isMoney() && k.stars > 0 ? `<div class="actions"><button class="btn grow" data-act="payout">💵 I paid ${esc(k.name)} ${J.money(k.stars * J.coinOf(S).cents)} (empty the jar)</button></div>` : ""}` : ""}
+          ${(() => { const n = draft.giveMoney ? draft.giveCents : draft.give, off = draft.giveMoney && !n ? " disabled" : ""; return `<div class="actions"><button class="btn good grow" data-act="give" data-sign="1"${off}>Give ${esc(amt(draft.giveMoney, n))}</button><button class="btn grow" data-act="give" data-sign="-1"${off}>Take away ${esc(amt(draft.giveMoney, n))}</button></div>`; })()}
+          ${k.cents > 0 ? `<div class="actions"><button class="btn grow" data-act="payout">💵 I paid ${esc(k.name)} ${J.money(k.cents)} (empty the money; stars stay)</button></div>` : ""}` : ""}
         <div class="actions">${k ? `<button class="btn danger" data-act="del-kid">Remove</button>` : ""}<button class="btn primary grow" data-act="save-kid">Save</button></div>`);
     };
     drawSheet();
@@ -459,7 +518,7 @@
 
   function editChore(id, special) {
     const c = id ? J.choreById(S, id) : null;
-    draft = c ? JSON.parse(JSON.stringify(c)) : { id: null, pic: "🛏️", name: "", stars: 1, days: J.ALL_DAYS.slice(), kids: [], from: "", until: "", once: false };
+    draft = c ? JSON.parse(JSON.stringify(c)) : { id: null, pic: "🛏️", name: "", money: !!S.settings.money, stars: 1, cents: 25, days: J.ALL_DAYS.slice(), kids: [], from: "", until: "", once: false };
     if (!c && special) { draft.pic = "🧹"; draft.from = J.dayKey(today); draft.until = J.dayKey(J.addDays(today, 6)); }
     draft.limited = !!(draft.from || draft.until);
     drawSheet = () => {
@@ -467,9 +526,8 @@
         <span class="field">Picture</span>${picGrid(J.CHORE_PICS, draft.pic, "d-pic")}
         ${emojiBox("pic")}
         <label class="field" for="nm">Name (read out loud when a kid taps 🔊)</label><input class="text" id="nm" value="${esc(draft.name)}" maxlength="30" autocomplete="off" placeholder="Make bed">
-        ${isMoney() ? `<span class="field">How much it pays (${esc(J.coinOf(S).plural)})</span>
-          <div class="stepper"><button data-act="d-pay" data-n="-1" aria-label="One coin less">−</button><output>${esc(J.coinCount(S, draft.stars))}</output><button data-act="d-pay" data-n="1" aria-label="One coin more">+</button></div>
-          <div class="pay-preview">${payHTML(draft.stars, 1.3)}</div>`
+        <span class="field">It pays</span>${unitSeg(draft.money, "d-unit")}
+        ${draft.money ? `<span class="field">How much (tap bills and coins to add them up)</span>${moneyPicker("cents", J.MAX_CENTS)}`
         : `<span class="field">Stars it earns</span><div class="seg">${[1, 2, 3, 4, 5].concat(draft.stars > 5 ? [draft.stars] : []).map((n) => `<button class="${draft.stars === n ? "on" : ""}" data-act="d-stars" data-n="${n}">${n > 5 ? "⭐ " + n : stars(n)}</button>`).join("")}</div>`}
         <span class="field">Which days</span><div class="seg">${J.ALL_DAYS.map((d) => `<button class="${draft.days.includes(d) ? "on" : ""}" data-act="d-day" data-d="${d}" aria-label="${J.DAY_NAMES[d]}">${J.DAY_NAMES[d].slice(0, 3)}</button>`).join("")}
           <button data-act="d-everyday">Every day</button></div>
@@ -484,14 +542,15 @@
 
   function editReward(id) {
     const r = id ? J.rewardById(S, id) : null;
-    draft = r ? Object.assign({}, r) : { id: null, pic: "🍦", name: "", cost: 10 };
+    draft = r ? Object.assign({}, r) : { id: null, pic: "🍦", name: "", money: !!S.settings.money, cost: 10, cents: 500 };
     drawSheet = () => {
       openSheet(`<div class="sheet-head"><h2>${r ? "Edit reward" : "Add a reward"}</h2><button class="btn" data-act="close">Cancel</button></div>
         <span class="field">Picture</span>${picGrid(J.REWARD_PICS, draft.pic, "d-pic")}
         <label class="field" for="nm">Name</label><input class="text" id="nm" value="${esc(draft.name)}" maxlength="30" autocomplete="off" placeholder="Ice cream trip">
-        <span class="field">Stars it costs</span>
-        <div class="stepper"><button data-act="d-cost" data-n="-5" aria-label="5 less">−5</button><button data-act="d-cost" data-n="-1" aria-label="Less">−</button><output>${esc(amtShort(draft.cost))}</output><button data-act="d-cost" data-n="1" aria-label="More">+</button><button data-act="d-cost" data-n="5" aria-label="5 more">+5</button></div>
-        ${isMoney() ? `<p class="note">${esc(J.coinCount(S, draft.cost))}.</p>` : ""}
+        <span class="field">It costs</span>${unitSeg(draft.money, "d-unit")}
+        ${draft.money ? `<span class="field">How much (tap bills and coins to add them up)</span>${moneyPicker("cents", J.MAX_PRICE_CENTS)}`
+        : `<span class="field">Stars it costs</span>
+        <div class="stepper"><button data-act="d-cost" data-n="-5" aria-label="5 less">−5</button><button data-act="d-cost" data-n="-1" aria-label="Less">−</button><output>${esc(amtShort(false, draft.cost))}</output><button data-act="d-cost" data-n="1" aria-label="More">+</button><button data-act="d-cost" data-n="5" aria-label="5 more">+5</button></div>`}
         <p class="note">Tip: a small treat that takes a few days to earn keeps young kids excited; save bigger trips for a week or two of chores.</p>
         <div class="actions">${r ? `<button class="btn danger" data-act="del-reward">Delete</button>` : ""}<button class="btn primary grow" data-act="save-reward">Save</button></div>`);
     };
@@ -520,7 +579,7 @@
 
   function editMatch(id) {
     const m = id ? S.matches.find((x) => x.id === id) : null;
-    draft = m ? { id: m.id, pic: m.pic, name: m.who, percent: m.percent, kids: m.kids.slice(), until: m.until, cap: m.cap } : { id: null, pic: "👵", name: "Grandma", percent: 100, kids: [], until: "", cap: 0 };
+    draft = m ? { id: m.id, pic: m.pic, name: m.who, percent: m.percent, kids: m.kids.slice(), until: m.until, cap: m.cap, capCents: m.capCents || 0 } : { id: null, pic: "👵", name: "Grandma", percent: 100, kids: [], until: "", cap: 0, capCents: 0 };
     draft.limited = !!draft.until;
     drawSheet = () => {
       const preview = { who: draft.name.trim() || "they", percent: draft.percent };
@@ -530,11 +589,12 @@
         <span class="field">How much they add</span><div class="seg">${J.MATCH_PERCENTS.map((n) => `<button class="${draft.percent === n ? "on" : ""}" data-act="d-percent" data-n="${n}">${{ 25: "A quarter", 50: "Half", 100: "The same", 200: "Double" }[n]}</button>`).join("")}</div>
         <p class="note">${esc(matchText(preview))}.</p>
         <span class="field">Whose earnings they match</span>${kidSeg()}
-        <span class="field">The most they will add for each kid</span>
-        <div class="stepper"><button data-act="d-cap" data-n="-5" aria-label="5 less">−5</button><button data-act="d-cap" data-n="-1" aria-label="Less">−</button><output>${draft.cap ? esc(amtShort(draft.cap)) : "No limit"}</output><button data-act="d-cap" data-n="1" aria-label="More">+</button><button data-act="d-cap" data-n="5" aria-label="5 more">+5</button></div>
+        <span class="field">The most stars they will add for each kid</span>
+        <div class="stepper"><button data-act="d-cap" data-n="-5" aria-label="5 less">−5</button><button data-act="d-cap" data-n="-1" aria-label="Less">−</button><output>${draft.cap ? esc(amtShort(false, draft.cap)) : "No limit"}</output><button data-act="d-cap" data-n="1" aria-label="More">+</button><button data-act="d-cap" data-n="5" aria-label="5 more">+5</button></div>
+        <span class="field">The most money they will add for each kid</span>${moneyPicker("capCents", 10000, true)}
         <label class="toggle-row" style="margin-top:14px"><span>The match has a last day<small>Chores done after that day aren't matched</small></span><input type="checkbox" class="switch" data-draft="limited" ${draft.limited ? "checked" : ""}></label>
         ${draft.limited ? `<div class="dates"><label>Last day<input class="text" type="date" data-draft="until" value="${esc(draft.until || J.dayKey(J.addDays(today, 30)))}"></label></div>` : ""}
-        ${m ? `<p class="note">${esc(m.who)} has added ${esc(amt(matchGiven(m)))} so far${Object.keys(m.given).length ? ": " + Object.keys(m.given).map((id) => { const k = J.kidById(S, id); return k ? esc(k.name) + " " + esc(amtShort(m.given[id])) : ""; }).filter(Boolean).join(", ") : ""}.${isMoney() ? " That is what they owe the jar." : ""}</p>` : `<p class="note">Matching starts with chores finished from now on.</p>`}
+        ${m ? `<p class="note">${esc(m.who)} has added ${esc(bothShort(sumOf(m.given), sumOf(m.givenCents)))} so far${S.kids.some((k) => m.given[k.id] || (m.givenCents || {})[k.id]) ? ": " + S.kids.filter((k) => m.given[k.id] || (m.givenCents || {})[k.id]).map((k) => esc(k.name) + " " + esc(bothShort(m.given[k.id] || 0, (m.givenCents || {})[k.id] || 0))).join(", ") : ""}.${sumOf(m.givenCents) ? " The money is what they owe the jar." : ""}</p>` : `<p class="note">Matching starts with chores finished from now on.</p>`}
         <div class="actions">${m ? `<button class="btn danger" data-act="del-match">Stop</button>` : ""}<button class="btn primary grow" data-act="save-match">Save</button></div>`);
     };
     drawSheet();
@@ -583,9 +643,10 @@
         say(st === "done" ? c.name + ". Done!" : c.name + ". Waiting for a grown-up.");
         return;
       }
-      const had = k.stars;
+      const had = J.balance(k, c.money);
       const got = J.markDone(S, k.id, c.id, today);
-      const extra = k.stars - had - got; // added by someone's match
+      const extra = J.balance(k, c.money) - had - got; // added by someone's match
+      const amt = (n) => J.amountText(c.money, n), amtSay = (n) => J.amountSpeech(c.money, n);
       const plus = got ? "+" + amt(got) + (extra > 0 ? " and +" + amt(extra) + " match" : "") : "";
       save(); render(); ding();
       const p = J.progress(S, k.id, today);
@@ -609,7 +670,7 @@
       grownUp("Grown-up: OK " + r.name + " for " + k.name + "?", () => {
         if (J.redeem(S, k.id, r.id)) {
           save(); render(); fanfare();
-          celebrate(r.pic, r.name + "!", "−" + amt(r.cost), true);
+          celebrate(r.pic, r.name + "!", "−" + amt(r.money, J.priceOf(r)), true);
           say("Hooray! " + r.name + "!");
         }
       });
@@ -646,9 +707,9 @@
       const who = draft.name.trim();
       if (!who) { const n = document.getElementById("nm"); n.focus(); n.placeholder = "Who is matching?"; return; }
       const until = draft.limited && J.validDay(draft.until) ? draft.until : "";
-      const m = { pic: draft.pic, who, percent: draft.percent, kids: draft.kids.slice(), until, cap: draft.cap };
+      const m = { pic: draft.pic, who, percent: draft.percent, kids: draft.kids.slice(), until, cap: draft.cap, capCents: draft.capCents || 0 };
       const old = draft.id && S.matches.find((x) => x.id === draft.id);
-      if (old) Object.assign(old, m); else S.matches.push(Object.assign({ id: J.newId("m"), earned: {}, given: {} }, m));
+      if (old) Object.assign(old, m); else S.matches.push(Object.assign({ id: J.newId("m"), earned: {}, given: {}, earnedCents: {}, givenCents: {} }, m));
       save(); closeSheet(); render();
     },
     "del-match"() {
@@ -658,12 +719,29 @@
     "edit-reward"(d) { editReward(d.id); },
     "d-avatar"(d) { keepName(); draft.avatar = d.pic; draft.photo = ""; drawSheet(); },
     "d-nophoto"() { keepName(); draft.photo = ""; drawSheet(); },
-    "d-pay"(d) { keepName(); draft.stars = Math.max(1, Math.min(J.MAX_PAY, draft.stars + Number(d.n))); drawSheet(); },
-    coin(d) { S.settings.coin = d.key; save(); render(); },
+    // Money amounts: tapping a bill or coin adds it; "take the last one off" undoes the last tap.
+    "d-money"(d) {
+      keepName();
+      const f = d.f, n = Number(d.n), max = Number(d.max) || J.MAX_CENTS;
+      if ((draft[f] || 0) + n > max) { alert("That's more than " + J.money(max) + "."); return; }
+      draft[f] = (draft[f] || 0) + n;
+      (draft.taps = draft.taps || {})[f] = (draft.taps[f] || []).concat(n);
+      drawSheet();
+    },
+    "d-money-back"(d) {
+      keepName();
+      const taps = (draft.taps || {})[d.f] || [];
+      const last = taps.pop() || J.countOut(draft[d.f]).map((p) => J.pieceOf(p.key).cents).pop() || 0;
+      draft[d.f] = Math.max(0, (draft[d.f] || 0) - last);
+      drawSheet();
+    },
+    "d-money-clear"(d) { keepName(); draft[d.f] = 0; if (draft.taps) draft.taps[d.f] = []; drawSheet(); },
+    "d-unit"(d) { keepName(); draft.money = d.m === "1"; drawSheet(); },
+    "d-give-unit"(d) { keepName(); draft.giveMoney = d.m === "1"; drawSheet(); },
     payout() {
       const k = J.kidById(S, draft.id);
-      if (!k || !confirm("Mark " + J.money(k.stars * J.coinOf(S).cents) + " as paid to " + k.name + "? This empties the jar.")) return;
-      J.adjust(S, k.id, -k.stars, "Paid out"); save(); render(); editKid(k.id);
+      if (!k || !confirm("Mark " + J.money(k.cents) + " as paid to " + k.name + "? This empties the money in the jar. Stars stay.")) return;
+      J.adjust(S, k.id, -k.cents, "Paid out", null, true); save(); render(); editKid(k.id);
     },
     "my-pic"() {
       const k = kid();
@@ -681,8 +759,10 @@
     give(d) {
       keepName();
       const why = (document.getElementById("why") || {}).value || "";
-      J.adjust(S, draft.id, Number(d.sign) * draft.give, why.trim());
-      save(); render(); const id = draft.id, name = draft.name; editKid(id); draft.name = name; drawSheet();
+      const n = draft.giveMoney ? draft.giveCents : draft.give;
+      if (!n) return;
+      J.adjust(S, draft.id, Number(d.sign) * n, why.trim(), null, draft.giveMoney);
+      save(); render(); const id = draft.id, name = draft.name, gm = draft.giveMoney; editKid(id); draft.name = name; draft.giveMoney = gm; drawSheet();
       if (Number(d.sign) > 0) ding();
     },
     "save-kid"() {
@@ -690,12 +770,12 @@
       const name = draft.name.trim();
       if (!name) { const n = document.getElementById("nm"); n.focus(); n.placeholder = "Type a name first"; return; }
       if (draft.id) Object.assign(J.kidById(S, draft.id), { name, avatar: draft.avatar, color: draft.color, photo: draft.photo || "" });
-      else S.kids.push({ id: J.newId("k"), name, avatar: draft.avatar, color: draft.color, stars: 0, photo: draft.photo || "" });
+      else S.kids.push({ id: J.newId("k"), name, avatar: draft.avatar, color: draft.color, stars: 0, cents: 0, photo: draft.photo || "" });
       save(); closeSheet(); render();
     },
     "del-kid"() {
       const k = J.kidById(S, draft.id);
-      if (!confirm("Remove " + k.name + " and their stars and history? This can't be undone.")) return;
+      if (!confirm("Remove " + k.name + " and their stars, money and history? This can't be undone.")) return;
       J.removeKid(S, k.id); save(); closeSheet(); render();
     },
     "d-pic"(d) {
@@ -728,7 +808,8 @@
       const from = draft.limited && J.validDay(draft.from) ? draft.from : "", until = draft.limited && J.validDay(draft.until) ? draft.until : "";
       if (draft.limited && !from && !until) { alert("Pick the first and last day for this special chore, or turn that switch off."); return; }
       if (from && until && until < from) { alert("The last day is before the first day."); return; }
-      const c = { pic: draft.pic, name, stars: draft.stars, days: draft.days.slice().sort(), kids: draft.kids.slice(), from, until, once: !!draft.once };
+      if (draft.money && !draft.cents) { alert("Tap the bills and coins to set how much it pays."); return; }
+      const c = { pic: draft.pic, name, money: !!draft.money, stars: draft.stars, cents: draft.cents || 25, days: draft.days.slice().sort(), kids: draft.kids.slice(), from, until, once: !!draft.once };
       if (draft.id) Object.assign(J.choreById(S, draft.id), c); else S.chores.push(Object.assign({ id: J.newId("c") }, c));
       save(); closeSheet(); render();
     },
@@ -738,7 +819,8 @@
       keepName();
       const name = draft.name.trim();
       if (!name) { const n = document.getElementById("nm"); n.focus(); n.placeholder = "Type a name first"; return; }
-      const r = { pic: draft.pic, name, cost: draft.cost };
+      if (draft.money && !draft.cents) { alert("Tap the bills and coins to set the price."); return; }
+      const r = { pic: draft.pic, name, money: !!draft.money, cost: draft.cost, cents: draft.cents || 500 };
       if (draft.id) Object.assign(J.rewardById(S, draft.id), r); else S.rewards.push(Object.assign({ id: J.newId("r") }, r));
       save(); closeSheet(); render();
     },
@@ -747,7 +829,7 @@
     "remove-pin"() { if (confirm("Remove the PIN? Anyone could then open Grown-ups and OK rewards.")) { S.settings.pin = ""; save(); render(); } },
     backup() { backup(); },
     erase() {
-      if (!confirm("Erase all kids, chores, rewards and stars on this device?")) return;
+      if (!confirm("Erase all kids, chores, rewards, stars and money on this device?")) return;
       if (!confirm("Are you sure? This can't be undone. (Save a backup first if you might want it.)")) return;
       S = J.defaultState(); save(); view = { screen: "welcome", kidTab: "today", guTab: "kids", histKid: "" }; render();
     },

@@ -12,7 +12,7 @@ assert.equal(J.dayKey(J.parseDay("2026-03-08")), "2026-03-08"); // daylight savi
 let s = J.defaultState();
 assert.equal(s.chores.length, 6); assert.equal(s.rewards.length, 4); assert.equal(s.setupDone, false);
 assert.equal(s.settings.needsApproval, true, "a new family starts with the grown-up check on");
-assert.equal(s.version, 2);
+assert.equal(s.version, 3);
 s.settings.needsApproval = false; // first, the rules with the grown-up check turned off
 s.kids.push({ id: "a", name: "Ava", avatar: "🦊", color: "#f00", stars: 0 }, { id: "b", name: "Ben", avatar: "🐻", color: "#00f", stars: 0 });
 const bed = s.chores[0], dog = s.chores[5];
@@ -110,7 +110,7 @@ assert.equal(n.chores[0].stars, 9); assert.deepEqual(n.chores[0].days, J.ALL_DAY
 assert.equal(n.rewards.length, 4); assert.equal(n.settings.pin, "1234"); assert.equal(n.settings.sound, true);
 assert.equal(J.normalize(null).chores.length, 6);
 // The grown-up check is switched on once for saves made before it became the usual setting...
-assert.equal(n.settings.needsApproval, true); assert.equal(n.version, 2);
+assert.equal(n.settings.needsApproval, true); assert.equal(n.version, 3);
 assert.equal(J.normalize({ version: 1, settings: { needsApproval: false } }).settings.needsApproval, true);
 // ...and after that a grown-up's choice to turn it off is kept
 assert.equal(J.normalize({ version: 2, settings: { needsApproval: false } }).settings.needsApproval, false);
@@ -130,23 +130,102 @@ assert.equal(J.starWord(1), "1 star"); assert.equal(J.starWord(3), "3 stars");
 assert(J.validPin("0420")); assert(!J.validPin("123")); assert(!J.validPin("12a4"));
 assert.notEqual(J.newId("k"), J.newId("k"));
 
-// Money mode
-const m = J.defaultState();
-assert.equal(m.settings.money, false); assert.equal(m.settings.coin, "nickel");
-assert.equal(J.amountText(m, 3), "3 stars");
-m.settings.money = true;
-assert.equal(J.amountText(m, 5), "25¢"); assert.equal(J.amountShort(m, 5), "25¢");
-assert.equal(J.amountSpeech(m, 5), "25 cents"); assert.equal(J.coinCount(m, 5), "5 nickels"); assert.equal(J.coinCount(m, 1), "1 nickel");
-m.settings.coin = "quarter";
-assert.equal(J.amountText(m, 6), "$1.50"); assert.equal(J.amountSpeech(m, 6), "1 dollar and 50 cents");
-m.settings.coin = "penny"; assert.equal(J.coinCount(m, 2), "2 pennies"); assert.equal(J.amountText(m, 1), "1¢");
-m.settings.coin = "dollar"; assert.equal(J.amountText(m, 2), "$2.00"); assert.equal(J.amountSpeech(m, 2), "2 dollars");
+// Money amounts (in cents)
+assert.equal(J.amountText(false, 3), "3 stars"); assert.equal(J.amountShort(false, 3), "⭐ 3");
+assert.equal(J.amountText(true, 25), "25¢"); assert.equal(J.amountShort(true, 150), "$1.50");
+assert.equal(J.amountSpeech(true, 25), "25 cents"); assert.equal(J.amountSpeech(true, 150), "1 dollar and 50 cents");
 assert.equal(J.money(0), "0¢"); assert.equal(J.money(-35), "−35¢"); assert.equal(J.money(1005), "$10.05");
 assert.equal(J.moneyWords(0), "0 cents"); assert.equal(J.moneyWords(101), "1 dollar and 1 cent");
+// Counting money out as the fewest bills and coins
+assert.deepEqual(J.countOut(35), [{ key: "quarter", n: 1 }, { key: "dime", n: 1 }]);
+assert.deepEqual(J.countOut(3891), [{ key: "twenty", n: 1 }, { key: "ten", n: 1 }, { key: "five", n: 1 }, { key: "one", n: 3 }, { key: "quarter", n: 3 }, { key: "dime", n: 1 }, { key: "nickel", n: 1 }, { key: "penny", n: 1 }]);
+assert.deepEqual(J.countOut(0), []);
+assert.equal(J.countWords(35), "1 quarter and 1 dime"); assert.equal(J.countWords(7), "1 nickel and 2 pennies");
+assert.equal(J.countWords(1100), "1 ten-dollar bill and 1 dollar bill"); assert.equal(J.countWords(0), "nothing");
+J.PIECES.forEach((k) => assert(J.pieceOf(k).cents > 0 && J.pieceOf(k).name, k));
+// Chore and reward limits
+assert.equal(J.normalize({ version: 3, chores: [{ name: "Big job", stars: 15 }] }).chores[0].stars, 15);
+assert.equal(J.normalize({ version: 3, chores: [{ name: "Huge", stars: 99 }] }).chores[0].stars, 20);
+assert.equal(J.normalize({ version: 3, chores: [{ name: "Mow", money: true, cents: 99999 }] }).chores[0].cents, J.MAX_CENTS, "a chore pays at most $20");
+assert.equal(J.normalize({ version: 3, rewards: [{ name: "Bike", money: true, cents: 4500 }] }).rewards[0].cents, 4500);
 assert.equal(J.normalize({ settings: { money: 1, coin: "doubloon" } }).settings.coin, "nickel");
-assert.equal(J.normalize({ settings: { money: 1 } }).settings.money, true);
-assert.equal(J.normalize({ chores: [{ name: "Big job", stars: 15 }] }).chores[0].stars, 15, "money jobs can pay up to 20 coins");
-assert.equal(J.normalize({ chores: [{ name: "Huge", stars: 99 }] }).chores[0].stars, 20);
+
+// Stars and money side by side: each chore pays one or the other
+{
+  const f = J.defaultState();
+  f.kids.push({ id: "a", name: "Ava", avatar: "🦊", color: "#f00", stars: 0, cents: 0 });
+  f.settings.needsApproval = false;
+  const bed = f.chores[0]; // pays 1 star
+  const mow = { id: "mw", pic: "🌱", name: "Mow the lawn", money: true, stars: 1, cents: 135, days: J.ALL_DAYS.slice(), kids: [] };
+  f.chores.push(mow);
+  assert.equal(J.markDone(f, "a", bed.id, thu, thu), 1);
+  assert.equal(J.markDone(f, "a", mow.id, thu, thu), 135);
+  const ava = J.kidById(f, "a");
+  assert.equal(ava.stars, 1); assert.equal(ava.cents, 135);
+  assert.equal(f.log[0].money, true); assert.equal(f.log[1].money, false);
+  const wk = J.weekChart(f, "a", thu);
+  assert.equal(wk.total, 1); assert.equal(wk.totalCents, 135); assert.equal(wk.earnedCents[4], 135);
+  // Undo takes back only its own kind
+  J.undo(f, "a", mow.id, thu, thu);
+  assert.equal(ava.stars, 1); assert.equal(ava.cents, 0);
+  J.markDone(f, "a", mow.id, thu, thu);
+  // Paying more than once, and special days, work for money too
+  assert.equal(J.addMore(f, "a", mow.id, "2026-11-05", 1, thu), 135); assert.equal(ava.cents, 270);
+  f.specials.push({ id: "sp", pic: "🎂", name: "Birthday", date: "2026-11-06", yearly: false, times: 2, kids: [] });
+  assert.equal(J.markDone(f, "a", mow.id, J.addDays(thu, 1), thu), 270); assert.equal(ava.cents, 540);
+  // Rewards cost stars or money
+  const movie = f.rewards[2]; // 10 stars
+  const bike = { id: "bk", pic: "🚲", name: "New bike bell", money: true, cost: 1, cents: 500 };
+  f.rewards.push(bike);
+  assert(!J.canAfford(f, "a", movie.id)); assert.equal(J.starsNeeded(f, "a", movie.id), 9);
+  assert(J.canAfford(f, "a", bike.id)); assert.equal(J.starsNeeded(f, "a", bike.id), 0);
+  assert(J.redeem(f, "a", bike.id, thu)); assert.equal(ava.cents, 40); assert.equal(ava.stars, 1);
+  assert.equal(f.log[0].delta, -500); assert.equal(f.log[0].money, true);
+  assert(!J.canAfford(f, "a", bike.id)); assert.equal(J.starsNeeded(f, "a", bike.id), 460);
+  // Bonus and take-away in either kind, never below zero
+  assert.equal(J.adjust(f, "a", 25, "", thu, true), 25); assert.equal(ava.cents, 65); assert.equal(f.log[0].text, "Bonus money");
+  assert.equal(J.adjust(f, "a", -100, "", thu, true), -65); assert.equal(ava.cents, 0);
+  assert.equal(J.adjust(f, "a", 2, "", thu), 2); assert.equal(ava.stars, 3); assert.equal(f.log[0].money, false);
+  assert(J.usesMoney(f) && J.usesStars(f));
+  // A match adds stars to stars and money to money, each with its own limit
+  f.matches.push({ id: "gm", pic: "👵", who: "Grandma", percent: 50, kids: [], until: "", cap: 0, capCents: 100, earned: {}, given: {}, earnedCents: {}, givenCents: {} });
+  const fri = J.addDays(thu, 1), sat = J.addDays(thu, 2);
+  J.markDone(f, "a", bed.id, sat, sat); J.markDone(f, "a", f.chores[1].id, sat, sat); // 2 stars, Grandma adds 1
+  assert.equal(ava.stars, 3 + 2 + 1);
+  J.markDone(f, "a", mow.id, sat, sat); // $1.35, Grandma adds half (67¢)
+  assert.equal(ava.cents, 135 + 67);
+  J.addMore(f, "a", mow.id, J.dayKey(sat), 1, sat); // another $1.35; Grandma's limit is $1
+  assert.equal(ava.cents, 270 + 100); assert.equal(f.matches[0].givenCents.a, 100); assert.equal(f.matches[0].given.a, 1);
+  assert.equal(J.normalize(JSON.parse(JSON.stringify(f))).kids[0].cents, 370, "money survives saving and loading");
+  void fri;
+}
+
+// A family that used money mode before version 3 keeps what it had, now as real amounts
+{
+  const old = {
+    version: 2, settings: { money: true, coin: "quarter" },
+    kids: [{ id: "a", name: "Ava", stars: 6 }],
+    chores: [{ id: "c1", name: "Dishes", stars: 2 }],
+    rewards: [{ id: "r1", name: "Toy", cost: 20 }],
+    matches: [{ id: "m1", who: "Granddad", percent: 100, cap: 4, earned: { a: 3 }, given: { a: 3 } }],
+    log: [{ t: "2026-11-01T12:00:00Z", kid: "a", kind: "chore", text: "Dishes", pic: "🫧", delta: 2, day: "2026-11-01" }],
+  };
+  const v = J.normalize(old);
+  assert.equal(v.version, 3);
+  assert.equal(v.kids[0].stars, 0); assert.equal(v.kids[0].cents, 150);
+  assert.equal(v.chores[0].money, true); assert.equal(v.chores[0].cents, 50);
+  assert.equal(v.rewards[0].money, true); assert.equal(v.rewards[0].cents, 500);
+  assert.equal(v.matches[0].capCents, 100); assert.equal(v.matches[0].cap, 0); assert.equal(v.matches[0].givenCents.a, 75); assert.deepEqual(v.matches[0].given, {});
+  assert.equal(v.log[0].money, true); assert.equal(v.log[0].delta, 50);
+  assert.equal(v.settings.money, true, "new chores still start as money for this family");
+  // Loading it again changes nothing
+  assert.deepEqual(J.normalize(JSON.parse(JSON.stringify(v))).kids, v.kids);
+  assert.equal(J.normalize(JSON.parse(JSON.stringify(v))).chores[0].cents, 50);
+  // A star family is untouched
+  const st = J.normalize({ version: 2, kids: [{ id: "a", name: "Ava", stars: 6 }], chores: [{ id: "c1", name: "Dishes", stars: 2 }] });
+  assert.equal(st.kids[0].stars, 6); assert.equal(st.kids[0].cents, 0); assert.equal(st.chores[0].money, false);
+  assert(!J.usesMoney(st));
+}
 // Coin sizes are in real proportion: a dime is the smallest, the half dollar the biggest
 assert(J.COINS.dime.d < J.COINS.penny.d && J.COINS.penny.d < J.COINS.nickel.d && J.COINS.quarter.d < J.COINS.half.d);
 
