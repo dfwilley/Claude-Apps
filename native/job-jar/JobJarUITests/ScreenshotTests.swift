@@ -125,15 +125,15 @@ final class ScreenshotTests: XCTestCase {
         snap(app, "16-money-settings")
         app.buttons["gu-chores"].tap(); sleep(1)
         app.staticTexts["Brush teeth"].firstMatch.tap(); sleep(1)
-        let moneyUnit = app.buttons["💰 Money"].firstMatch
-        if moneyUnit.waitForExistence(timeout: 3) { moneyUnit.tap(); sleep(1) }
+        // The stars-or-money switch is below the pictures: scroll down to it
+        let unit = app.segmentedControls["unitPicker"].firstMatch
+        for _ in 0..<5 where !(unit.exists && unit.isHittable) { app.swipeUp(); sleep(1) }
+        if unit.exists { unit.buttons.element(boundBy: 1).tap(); sleep(1) }
         let quarter = app.buttons["add-quarter"].firstMatch
-        if quarter.waitForExistence(timeout: 3) {
-            if !quarter.isHittable { app.swipeUp(); sleep(1) }
-            let startOver = app.buttons["Start over"].firstMatch
-            if startOver.exists && startOver.isEnabled { startOver.tap() }
-            quarter.tap()
-        }
+        for _ in 0..<3 where !(quarter.exists && quarter.isHittable) { app.swipeUp(); sleep(1) }
+        let startOver = app.buttons["Start over"].firstMatch
+        if startOver.exists && startOver.isEnabled { startOver.tap(); sleep(1) }
+        if quarter.exists { quarter.tap() }
         sleep(1)
         snap(app, "17-chore-pays-money")
         app.buttons["Save"].firstMatch.tap(); sleep(1)
