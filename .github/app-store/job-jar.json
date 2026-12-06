@@ -7,12 +7,12 @@
   "marketingUrl": "https://dfwilley.github.io/Claude-Apps/job-jar/",
   "primaryCategory": "LIFESTYLE",
   "secondaryCategory": "EDUCATION",
-  "promotionalText": "Kids tap a picture when a chore is done. Stars or coins fill their jar and buy rewards your family picks.",
+  "promotionalText": "Kids tap a picture when a chore is done. Stars and real coins fill their jar and buy rewards your family picks.",
   "keywords": "chore,chart,kids,allowance,reward,stars,jobs,family,routine,responsibility,money,coins,preschool",
   "description": [
     "The Job Jar! is a picture chore chart for kids about 4 to 8, including kids who can't read yet.",
     "",
-    "Each child taps their own picture, then taps a chore when it's done. Every chore has a big picture and can be read out loud. Finished chores earn stars, and stars buy rewards your family chooses, like extra story time or an ice cream trip.",
+    "Each child taps their own picture, then taps a chore when it's done. Every chore has a big picture and can be read out loud. Finished chores earn stars or money, and those buy rewards your family chooses, like extra story time or an ice cream trip.",
     "",
     "FOR KIDS",
     "• Big pictures, big buttons, cheerful sounds",
@@ -23,7 +23,8 @@
     "• A 4-number PIN keeps settings and rewards for grown-ups",
     "• Check each chore before the stars go in the jar",
     "• Choose which days and which kids each chore is for",
-    "• Pay in stars, or in real coins your child can count: pennies, nickels, dimes, quarters",
+    "• Stars and money side by side: each chore pays stars or money, and each reward costs stars or money",
+    "• Money shows as real coins your child can count: pennies, nickels, dimes, quarters and dollar coins",
     "• Special days such as birthdays, when chores pay double or triple",
     "• Special chores that show up only for a few days",
     "• Chores that only need doing once a day: the first kid to do it gets it",
@@ -39,9 +40,9 @@
     "No accounts, no ads, no tracking. Everything stays on your devices. Nothing is sent over the internet."
   ],
   "reviewNotes": [
-    "VERSION 1.1 adds: more built-in pictures and the option to type any emoji as a picture; chores that only need doing once a day (the first child to do it gets it); and, on the grown-up Check tab, paying a chore more than once (the − ×1 + control, and \"more\" under Paid today). No new permissions, services or data collection.",
-    "PURPOSE AND AUDIENCE: The Job Jar! is a picture chore chart for families with young children (about ages 4 to 8), including children who cannot read yet. Problem it solves: paper chore charts get lost and need a grown-up to keep score. Here a child taps a picture when a chore is done, a grown-up confirms it, and the stars (or coins) earned buy rewards the family has chosen. Parents set it up; children use the simple picture screens.",
-    "HOW TO SET UP AND USE THE MAIN FEATURES (no account, no login, no sample files needed):\n1. Launch the app. Tap \"Let's start\" and choose any 4-number grown-up PIN (enter it twice), or tap \"Skip the PIN for now\".\n2. Add a kid: type a name, pick a picture, tap Save. Tap Done.\n3. On the home screen tap the kid. Tap any chore picture: it turns yellow with an hourglass, waiting for a grown-up.\n4. Tap the house button, then Grown-ups, and enter the PIN. On the Check tab tap the green button to OK the chore. The stars go into the kid's jar.\n5. Tap Done, tap the kid, then Prizes to see rewards and the \"Get it!\" button once there are enough stars. \"My week\" shows the week chart.\n6. Grown-ups > Chores and Rewards: add or edit chores and rewards. Grown-ups > Specials: special days (chores pay double), short-time chores, and matching (a grandparent adds a share of what a child earns; this is only a tally inside the app, no payment happens). Grown-ups > Settings: \"Pay in money instead of stars\" shows the same totals as coins. This is pretend bookkeeping for a family allowance; the app handles no real money and has no purchases.",
+    "VERSION 1.2 adds: stars and money side by side. Each chore now pays either stars or money (not both), and each reward costs either stars or money. A child's jar keeps both. Money amounts are set by tapping coins (penny, nickel, dime, quarter, dollar coin). Matching and special days work with both. To see it: Grown-ups > Chores > edit a chore > switch \"Stars / Money\" to Money and tap coins. Families who used the old money setting are converted automatically. This is a pretend tally of a family allowance: the app handles no real money and has no purchases. No new permissions, services or data collection.",
+    "PURPOSE AND AUDIENCE: The Job Jar! is a picture chore chart for families with young children (about ages 4 to 8), including children who cannot read yet. Problem it solves: paper chore charts get lost and need a grown-up to keep score. Here a child taps a picture when a chore is done, a grown-up confirms it, and the stars or money earned buy rewards the family has chosen. Parents set it up; children use the simple picture screens.",
+    "HOW TO SET UP AND USE THE MAIN FEATURES (no account, no login, no sample files needed):\n1. Launch the app. Tap \"Let's start\" and choose any 4-number grown-up PIN (enter it twice), or tap \"Skip the PIN for now\".\n2. Add a kid: type a name, pick a picture, tap Save. Tap Done.\n3. On the home screen tap the kid. Tap any chore picture: it turns yellow with an hourglass, waiting for a grown-up.\n4. Tap the house button, then Grown-ups, and enter the PIN. On the Check tab tap the green button to OK the chore. The stars go into the kid's jar.\n5. Tap Done, tap the kid, then Prizes to see rewards and the \"Get it!\" button once there are enough stars. \"My week\" shows the week chart.\n6. Grown-ups > Chores and Rewards: add or edit chores and rewards. Grown-ups > Specials: special days (chores pay double), short-time chores, and matching (a grandparent adds a share of what a child earns; this is only a tally inside the app, no payment happens). Grown-ups > Settings > Stars and money: \"New chores and rewards start as money\" changes what new chores start with. This is pretend bookkeeping for a family allowance; the app handles no real money and has no purchases.",
     "OPTIONAL SECOND DEVICE: a child's own iPhone or iPad can show just that child's chart. Both devices must be on the same Wi-Fi. On the grown-up's device: Grown-ups > Devices > Link a kid's device, pick the kid, and a 6-number code appears. On the other device, at first launch tap \"This is a kid's device\" and type the code. The local network permission is used only for this. The app is fully usable on one device without it.",
     "EXTERNAL SERVICES: none. No server, no accounts or authentication, no analytics, no advertising, no payment processor, no AI service, no third-party SDKs. The app makes no internet connections; all data is stored on the device. Linking uses Apple's MultipeerConnectivity between the family's own devices.",
     "REGIONS: the app works the same in every region. It is in English. Money mode shows US coins (pennies to dollar coins).",
@@ -78,12 +79,13 @@
       }
     ]
   },
-  "version": "1.1",
+  "version": "1.2",
   "whatsNew": [
     "New in this version:",
-    "• Many more pictures for chores and kids, and you can now use any emoji from your keyboard",
-    "• Chores that only need doing once a day: the first kid to do it gets it, then it leaves the other kids' lists until tomorrow",
-    "• Grown-ups can pay a chore more than once, for three goals scored or a job done extra well",
-    "• Coin stacks are easier for kids to count"
+    "• Stars and money side by side: each chore pays stars or money, and each reward costs stars or money",
+    "• Set money amounts by tapping coins: pennies, nickels, dimes, quarters and dollar coins",
+    "• Kids see their stars and their money in their jar, with coins they can count",
+    "• Matching and special days work with stars and money",
+    "• More pictures to choose from for each kid"
   ]
 }
