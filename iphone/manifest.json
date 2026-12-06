@@ -1,0 +1,359 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "02FB9CD9-E2EC-4866-B9A3-6792842180A9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "33-kid-device-menu_0_C3E146EA-25E6-443E-91B9-FDA7C6D026AD.png",
+        "timestamp" : 1796563251.245
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "44D78DFA-A5A6-4E0A-BAA4-1A3F2C7102E9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "32-kid-device-asked_0_AF89C24F-62B5-47D3-AA62-72BE79BEC440.png",
+        "timestamp" : 1796563248.788
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "2AA5D2A6-BA39-4DD9-8A9E-772DF3DA6AFD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "31-kid-device-prizes_0_90693BBF-55E3-47DC-B72A-CD71A0A40D3F.png",
+        "timestamp" : 1796563243.824
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "B1E5DCB4-736F-498F-B574-C1EE56C70733.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "30-kid-device-today_0_9868F9FB-3D22-4E8B-BF62-2B588B00F879.png",
+        "timestamp" : 1796563238.076
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testKidDevice()",
+    "testIdentifierURL" : "test://com.apple.xcode/JobJar/JobJarUITests/ScreenshotTests/testKidDevice"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "A96717C8-6FE9-46E0-95BB-4B7EF26BAE4A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "34-kid-link-screen_0_F94D3462-4937-427D-B85D-FF881C860C99.png",
+        "timestamp" : 1796563277.828
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testKidLinkScreen()",
+    "testIdentifierURL" : "test://com.apple.xcode/JobJar/JobJarUITests/ScreenshotTests/testKidLinkScreen"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "34C428CB-9954-40E1-8D46-B4F980B34937.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "21-pick-my-picture_0_AC6C5FA5-7BD5-4FB0-8DEF-168B66CCB355.png",
+        "timestamp" : 1796563451.129
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "37E42117-7A4C-4935-935A-96759A06AAEC.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "20-earned-25c_0_434BDD40-AD39-4114-A7EA-5C93BC6E8CE4.png",
+        "timestamp" : 1796563442.71
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "31E02CFD-5DBE-44DD-9684-F6B5F78462B2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "19-ben-money_0_5AF6A389-C5E0-49D4-93FB-7B770C36D77B.png",
+        "timestamp" : 1796563441.167
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "4AFA964B-D910-429E-BEF7-185524EF1D0D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "18-home-money_0_DAFE274F-9F78-4356-A0BF-4FC9CCDBE1AB.png",
+        "timestamp" : 1796563439.453
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "1B8CE05F-2EAF-4A84-9511-18ED1D2C3756.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "17-chore-pays-money_0_B4D9CF7C-9697-41D8-A167-4679375281BE.png",
+        "timestamp" : 1796563436.264
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "BAFE13BC-EE1D-439D-ADF2-A75E4E2BAA83.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "16-money-settings_0_79AB7E28-9500-4835-8256-027C259CD359.png",
+        "timestamp" : 1796563412.086
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "6F967CC8-E837-4B2F-8503-502CBA0B4814.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "15-checked_0_D85A4C5F-358D-4CA6-B6CC-495BD46EA60C.png",
+        "timestamp" : 1796563405.797
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "E8908AE2-D4D8-48AE-A3AF-130CC9D23148.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "14-check_0_83DF1FFF-2727-4EBD-A457-61B90325DC5E.png",
+        "timestamp" : 1796563402.967
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "2E6E4BE2-8175-4D10-90B8-396EF7784019.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "13-ben-waiting_0_9F42BCB0-8D62-4AF5-8B05-B84E9113D8A8.png",
+        "timestamp" : 1796563396.225
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "CFC29579-8570-4BD2-8F39-9CF81746C73D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "12-settings_0_2870F3F8-0411-4771-88A9-6F1AAEC777EE.png",
+        "timestamp" : 1796563387.801
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "2F20C8D7-B4F9-4F99-8D9E-A67E59B09554.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "25-add-match_0_969EAC90-81D1-478C-935F-6DC90A24B9AE.png",
+        "timestamp" : 1796563379.776
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "9223D9C1-22F9-4B5B-92D8-EF45AC361D0B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "24-add-special-chore_0_41A044BF-6413-4C32-B102-A94353472788.png",
+        "timestamp" : 1796563368.672
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "648BF993-F4F9-49D6-9C63-3EBE95291BF1.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "23-add-special-day_0_229D6B64-A036-44E3-82A9-F1DF7386EB1A.png",
+        "timestamp" : 1796563355.161
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "2065890E-82F9-4A75-BFCD-37EB05D6DD67.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "22-specials_0_A45662F8-AC8B-487D-9E1D-D9BE56D74BE0.png",
+        "timestamp" : 1796563349.885
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "7A96509B-A379-47FC-9CA4-5966056BB606.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "11-history_0_DA248B51-E8B9-42D9-9051-DA8C4A85D86B.png",
+        "timestamp" : 1796563348.236
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "603D5079-EC6F-40DA-A8AB-83D442370348.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "10-edit-chore_0_DA6347AB-FE87-42A5-8D13-2D7FD0E74FBC.png",
+        "timestamp" : 1796563344.702
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "AB8D5587-3C13-4A6D-94BA-6780B914BECD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "9-grownups-chores_0_949FA841-D95D-4866-B0DB-93971AB4F162.png",
+        "timestamp" : 1796563342.391
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "DFA60C15-45C2-486F-9BFD-A2B64BAD203F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "25-reward-asked_0_7523BAA0-B7BF-42F8-AD87-023267D58124.png",
+        "timestamp" : 1796563336.765
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "B9FA43B4-0004-44A2-BB91-6DC99D81DC7A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "24-link-code_0_4B237169-9F91-4507-81A0-04611F550309.png",
+        "timestamp" : 1796563333.222
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "B0F0C76A-A5C1-4C1E-AEFE-7DE60BFA8826.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "23-whose-device_0_4A5FE57C-C622-4ECF-9B35-7FCF2F2C46DF.png",
+        "timestamp" : 1796563330.471
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "02D42422-1894-4AA6-9A0F-F5F9F514DC96.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "22-devices_0_E7A9FA00-2F14-408D-975E-DDD12BF22213.png",
+        "timestamp" : 1796563328.431
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "D611F4B5-E581-4F4A-91AD-BB7A96FE7C55.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "8-grownups-kids_0_CE5C0C94-58C1-4A33-AADC-FC276F38AE0D.png",
+        "timestamp" : 1796563326.887
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "B4C7DC46-BC18-492A-88C6-5A8B92551321.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "7-week_0_8BBA181E-45F9-4AA7-BD22-9232EF495FA8.png",
+        "timestamp" : 1796563318.701
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "C9FD9280-D400-4F00-96FD-5E3B09C7B2B6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "6-reward_0_ABEF116F-9808-4016-B128-377D1253D04E.png",
+        "timestamp" : 1796563314.036
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "2BED06C6-F3A3-4E5B-981A-6EFE4CC29DE0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "5-pin-pad_0_1D698ADB-F81F-4810-BD48-CF24DE147C8B.png",
+        "timestamp" : 1796563310.151
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "33A132AC-819C-4BDC-86F7-FD818A04E5F0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "4-prizes_0_39FA0D5D-EEE0-4885-B1CB-03B81DA7BE77.png",
+        "timestamp" : 1796563306.205
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "89A1FFCC-1B06-4614-95DB-CA413B28269F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "3-great-job_0_99C56BB5-EE79-4124-8109-3D077DAA7EC6.png",
+        "timestamp" : 1796563302.074
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "8CA25C68-D05B-49FA-9640-E1B37F424943.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "2-ava-today_0_32547C17-80DD-431E-98B1-65686084B498.png",
+        "timestamp" : 1796563299.218
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "DE525BBF-53DC-49F9-8C9C-1469421515E4.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "1-home_0_A0782C9A-D41B-4A7A-BBCD-7A17DBF04FC8.png",
+        "timestamp" : 1796563296.88
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testMainScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/JobJar/JobJarUITests/ScreenshotTests/testMainScreens"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "CB2CF103-21C0-418B-9930-BB55A7C8B1CC.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "0-first-home_0_8328968E-8CA7-4B3A-9073-45E8F13383DF.png",
+        "timestamp" : 1796563483.351
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "A47D174F-696F-490A-B45C-083B9C581E08.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "0-add-kid_0_C546F8F6-97A9-4D4D-A288-E5443676C3DB.png",
+        "timestamp" : 1796563478.044
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9001C34B-37BD-4A20-9862-F35846808C34",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "2997E7B7-D907-4188-A355-5453EA4C2981.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "0-welcome_0_EE61E390-4761-4177-8BA9-EF9ED15169C6.png",
+        "timestamp" : 1796563460.32
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testWelcome()",
+    "testIdentifierURL" : "test://com.apple.xcode/JobJar/JobJarUITests/ScreenshotTests/testWelcome"
+  }
+]
