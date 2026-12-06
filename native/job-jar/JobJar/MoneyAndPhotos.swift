@@ -68,47 +68,7 @@ struct CoinStack: View {
     }
 }
 
-/// A pile of n paper bills of one kind, 10 to a pile, each a little higher than the one below so they can be counted.
-struct BillStack: View {
-    let bill: BillKind
-    let count: Int
-    var scale: CGFloat = 1
-
-    private var w: CGFloat { 46 * scale }
-    private var h: CGFloat { 20 * scale }
-    private var step: CGFloat { 5 * scale }
-    private var gap: CGFloat { 6 * scale }
-    private var cols: Int { max(1, Int((Double(count) / 10).rounded(.up))) }
-    private var tallest: Int { min(count, 10) }
-    private var size: CGSize {
-        CGSize(width: CGFloat(cols) * w + CGFloat(cols - 1) * gap + 4, height: CGFloat(max(tallest, 1) - 1) * step + h + 4)
-    }
-
-    var body: some View {
-        Canvas { ctx, sz in
-            let face = Color(hex: bill.face), edge = Color(hex: bill.edge)
-            for col in 0..<cols {
-                let n = min(10, count - col * 10)
-                let x = 2 + CGFloat(col) * (w + gap)
-                for i in 0..<max(n, 0) {
-                    let y = sz.height - 2 - h - CGFloat(i) * step
-                    let r = Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: 2 * scale)
-                    ctx.fill(r, with: .color(face))
-                    ctx.stroke(r, with: .color(edge), lineWidth: 1.4 * scale)
-                    ctx.stroke(Path(ellipseIn: CGRect(x: x + w / 2 - h * 0.42, y: y + h / 2 - h * 0.34, width: h * 0.84, height: h * 0.68)), with: .color(edge.opacity(0.7)), lineWidth: scale)
-                    if i == n - 1 {
-                        ctx.draw(Text("$\(bill.cents / 100)").font(.system(size: 8 * scale, weight: .black)).foregroundColor(edge), at: CGPoint(x: x + 4 * scale, y: y + h * 0.3), anchor: .leading)
-                    }
-                }
-            }
-        }
-        .frame(width: size.width, height: size.height)
-        .accessibilityElement()
-        .accessibilityLabel("\(count) \(count == 1 ? bill.name : bill.plural)")
-    }
-}
-
-/// Money counted out as the fewest bills and coins, each kind in its own pile.
+/// Money counted out as the fewest coins, each kind in its own pile.
 struct MoneyStacks: View {
     let cents: Int
     var scale: CGFloat = 1
@@ -116,11 +76,7 @@ struct MoneyStacks: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(countOut(cents), id: \.key) { p in
-                if let b = bills.first(where: { $0.key == p.key }) {
-                    BillStack(bill: b, count: p.n, scale: scale)
-                } else {
-                    CoinStack(coin: coinKind(p.key), count: p.n, scale: scale)
-                }
+                CoinStack(coin: coinKind(p.key), count: p.n, scale: scale)
             }
         }
     }
@@ -189,7 +145,7 @@ struct UnitPicker: View {
     }
 }
 
-/// Builds a money amount (in cents) by tapping bills and coins.
+/// Builds a money amount (in cents) by tapping coins.
 struct MoneyPicker: View {
     @Binding var cents: Int
     var max: Int = maxCents
@@ -206,15 +162,15 @@ struct MoneyPicker: View {
                 if cents > 0 { Text(countWords(cents)).font(.caption.bold()).foregroundStyle(.secondary).multilineTextAlignment(.center) }
             }
             .frame(maxWidth: .infinity)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
                 ForEach(pieces.filter { pieceCents($0) <= max }, id: \.self) { key in
                     let v = pieceCents(key)
                     Button {
                         if cents + v > max { tooMuch = true } else { cents += v; taps.append(v) }
                     } label: {
                         VStack(spacing: 4) {
-                            if let b = bills.first(where: { $0.key == key }) { BillStack(bill: b, count: 1, scale: 0.9) } else { CoinFace(coin: coinKind(key), size: 34) }
-                            Text(isBill(key) ? "+$\(v / 100)" : "+" + money(v)).font(.caption.bold())
+                            CoinFace(coin: coinKind(key), size: 34)
+                            Text("+" + money(v)).font(.caption.bold())
                         }
                         .frame(maxWidth: .infinity, minHeight: 66)
                         .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12))
@@ -399,7 +355,7 @@ struct MoneySettings: View {
         } header: {
             Text("Stars and money")
         } footer: {
-            Text("Kids keep stars and money side by side in their jar. Money shows as bills and coins they can count.")
+            Text("Kids keep stars and money side by side in their jar. Money shows as coins they can count.")
         }
     }
 }

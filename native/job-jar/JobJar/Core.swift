@@ -48,31 +48,20 @@ let coins: [CoinKind] = [
 ]
 func coinKind(_ key: String) -> CoinKind { coins.first { $0.key == key } ?? coins[1] }
 
-/// Paper bills, for counting out bigger amounts.
-struct BillKind {
-    let key: String, cents: Int, name: String, plural: String, face: String, edge: String
-}
-let bills: [BillKind] = [
-    BillKind(key: "twenty", cents: 2000, name: "twenty-dollar bill", plural: "twenty-dollar bills", face: "#B9D7A8", edge: "#4E7A3A"),
-    BillKind(key: "ten", cents: 1000, name: "ten-dollar bill", plural: "ten-dollar bills", face: "#C6DDB4", edge: "#557F42"),
-    BillKind(key: "five", cents: 500, name: "five-dollar bill", plural: "five-dollar bills", face: "#D0E2C0", edge: "#5E8A4B"),
-    BillKind(key: "one", cents: 100, name: "dollar bill", plural: "dollar bills", face: "#DAE8CC", edge: "#668F54"),
-]
 /// What a grown-up taps to build an amount, and how a jar's money is counted out, biggest first.
-let pieces = ["twenty", "ten", "five", "one", "quarter", "dime", "nickel", "penny"]
-func pieceCents(_ key: String) -> Int { bills.first { $0.key == key }?.cents ?? coinKind(key).cents }
+/// Coins only (no paper bills), so kids learn to count coins. Half dollars aren't used.
+let pieces = ["dollar", "quarter", "dime", "nickel", "penny"]
+func pieceCents(_ key: String) -> Int { coinKind(key).cents }
 func pieceName(_ key: String, _ n: Int) -> String {
-    if let b = bills.first(where: { $0.key == key }) { return n == 1 ? b.name : b.plural }
     let c = coinKind(key)
     return n == 1 ? c.name : c.plural
 }
-func isBill(_ key: String) -> Bool { bills.contains { $0.key == key } }
-/// One kind of bill or coin and how many of it.
+/// One kind of coin and how many of it.
 struct MoneyPart: Hashable {
     let key: String
     let n: Int
 }
-/// Money counted out as the fewest bills and coins, biggest first: 135 -> one dollar bill, 1 quarter, 1 dime.
+/// Money counted out as the fewest coins, biggest first: 135 -> 1 dollar coin, 1 quarter, 1 dime.
 func countOut(_ cents: Int) -> [MoneyPart] {
     var left = max(0, cents)
     var out: [MoneyPart] = []
@@ -97,7 +86,7 @@ func amountShort(_ isMoney: Bool, _ n: Int) -> String { isMoney ? money(n) : "тн
 func amountSpeech(_ isMoney: Bool, _ n: Int) -> String { isMoney ? moneyWords(n) : starWord(n) }
 
 let maxPay = 20 // most stars one chore can earn
-let maxCents = 2000 // most money one chore can earn ($20)
+let maxCents = 100_000 // no real limit on what a money chore pays; this only stops typing mistakes ($1,000)
 let maxPriceCents = 100_000 // most a reward can cost ($1,000)
 let maxCount = 10 // a grown-up can pay a chore up to this many times over (3 goals = 3 times the pay)
 let maxTimes = 3 // a special day can double or triple what chores pay

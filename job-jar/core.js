@@ -47,19 +47,12 @@
     dollar: { cents: 100, name: "dollar coin", plural: "dollar coins", d: 26.49, face: "#E7C25A", edge: "#A9832A" },
   };
   const COIN_KEYS = Object.keys(COINS);
-  // Money is kept in cents. A jar's money is shown as the fewest bills and coins, biggest first.
-  // Bills: w x h in millimeters are all the same real size, so they're drawn smaller than to scale.
-  const BILLS = {
-    twenty: { cents: 2000, name: "twenty-dollar bill", plural: "twenty-dollar bills", face: "#B9D7A8", edge: "#4E7A3A" },
-    ten: { cents: 1000, name: "ten-dollar bill", plural: "ten-dollar bills", face: "#C6DDB4", edge: "#557F42" },
-    five: { cents: 500, name: "five-dollar bill", plural: "five-dollar bills", face: "#D0E2C0", edge: "#5E8A4B" },
-    one: { cents: 100, name: "dollar bill", plural: "dollar bills", face: "#DAE8CC", edge: "#668F54" },
-  };
-  // What a grown-up taps to build an amount, and how a jar's money is counted out.
-  const PIECES = ["twenty", "ten", "five", "one", "quarter", "dime", "nickel", "penny"];
-  function pieceOf(key) { return BILLS[key] || COINS[key]; }
+  // Money is kept in cents. A jar's money is shown as the fewest coins, biggest first (coins only, so kids learn to count them).
+  // What a grown-up taps to build an amount, and how a jar's money is counted out. Half dollars aren't used.
+  const PIECES = ["dollar", "quarter", "dime", "nickel", "penny"];
+  function pieceOf(key) { return COINS[key]; }
   const MAX_PAY = 20; // most stars one chore can earn
-  const MAX_CENTS = 2000; // most money one chore can earn ($20)
+  const MAX_CENTS = 100000; // no real limit on what a money chore pays; this only stops typing mistakes ($1,000)
   const MAX_PRICE_CENTS = 100000; // most a reward can cost ($1,000)
   const MAX_COUNT = 10; // a grown-up can pay a chore up to this many times over (3 goals = 3 times the pay)
   const MAX_TIMES = 3; // a special day can double or triple what chores pay
@@ -513,8 +506,8 @@
   function amountShort(isMoney, n) { return isMoney ? money(n) : "⭐ " + n; }
   function amountSpeech(isMoney, n) { return isMoney ? moneyWords(n) : starWord(n); }
   /**
-   * Counts money out as the fewest bills and coins, biggest first: 135 -> [{ key: "one", n: 1 }, { key: "quarter", n: 1 }, { key: "dime", n: 1 }].
-   * Whole dollars come out as bills ($1, $5, $10, $20); half dollars and dollar coins aren't used.
+   * Counts money out as the fewest coins, biggest first: 135 -> [{ key: "dollar", n: 1 }, { key: "quarter", n: 1 }, { key: "dime", n: 1 }].
+   * Whole dollars come out as dollar coins; half dollars aren't used.
    */
   function countOut(cents) {
     let left = Math.max(0, Math.round(Number(cents) || 0));
@@ -535,7 +528,7 @@
   return {
     ALL_DAYS, DAY_LETTERS, DAY_NAMES, CHORE_PICS, REWARD_PICS, AVATARS, COLORS, KEEP_DAYS, COINS, COIN_KEYS, MAX_PAY, MAX_TIMES, MATCH_PERCENTS,
     MAX_COUNT, countOf, addMore, doneList, takenBy, takenByOther, pickEmoji, validDay, specialFor, timesFor, payFor, matchesFor, matchActive, settleMatches,
-    validPhoto, coinOf, money, moneyWords, amountText, amountShort, amountSpeech, BILLS, PIECES, pieceOf, MAX_CENTS, MAX_PRICE_CENTS,
+    validPhoto, coinOf, money, moneyWords, amountText, amountShort, amountSpeech, PIECES, pieceOf, MAX_CENTS, MAX_PRICE_CENTS,
     countOut, countWords, usesMoney, usesStars, balance, priceOf,
     newId, dayKey, parseDay, addDays, weekStart, defaultState, normalize, kidById, choreById, rewardById,
     isDue, statusOf, choresFor, progress, markDone, undo, waitingList, approve, reject,

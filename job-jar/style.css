@@ -266,7 +266,7 @@ h1, h2, h3 { margin: 0; }
 .money-amt { display: flex; flex-direction: column; align-items: center; margin: 6px 0 8px; }
 .money-amt output { font-size: 34px; font-weight: 900; }
 .money-amt small { color: var(--soft); font-weight: 700; text-align: center; }
-.money-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.money-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .money-pick button { background: var(--card); border-radius: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 72px; box-shadow: var(--shadow); }
 .money-pick small { font-weight: 800; color: var(--ink); }
 .jar-money { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--card); border-radius: 18px; padding: 14px; margin-bottom: 14px; box-shadow: var(--shadow); }

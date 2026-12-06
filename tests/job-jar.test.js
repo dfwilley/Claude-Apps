@@ -136,17 +136,18 @@ assert.equal(J.amountText(true, 25), "25¢"); assert.equal(J.amountShort(true, 1
 assert.equal(J.amountSpeech(true, 25), "25 cents"); assert.equal(J.amountSpeech(true, 150), "1 dollar and 50 cents");
 assert.equal(J.money(0), "0¢"); assert.equal(J.money(-35), "−35¢"); assert.equal(J.money(1005), "$10.05");
 assert.equal(J.moneyWords(0), "0 cents"); assert.equal(J.moneyWords(101), "1 dollar and 1 cent");
-// Counting money out as the fewest bills and coins
+// Counting money out as the fewest coins (coins only, no paper bills)
 assert.deepEqual(J.countOut(35), [{ key: "quarter", n: 1 }, { key: "dime", n: 1 }]);
-assert.deepEqual(J.countOut(3891), [{ key: "twenty", n: 1 }, { key: "ten", n: 1 }, { key: "five", n: 1 }, { key: "one", n: 3 }, { key: "quarter", n: 3 }, { key: "dime", n: 1 }, { key: "nickel", n: 1 }, { key: "penny", n: 1 }]);
+assert.deepEqual(J.countOut(3891), [{ key: "dollar", n: 38 }, { key: "quarter", n: 3 }, { key: "dime", n: 1 }, { key: "nickel", n: 1 }, { key: "penny", n: 1 }]);
 assert.deepEqual(J.countOut(0), []);
 assert.equal(J.countWords(35), "1 quarter and 1 dime"); assert.equal(J.countWords(7), "1 nickel and 2 pennies");
-assert.equal(J.countWords(1100), "1 ten-dollar bill and 1 dollar bill"); assert.equal(J.countWords(0), "nothing");
+assert.equal(J.countWords(1100), "11 dollar coins"); assert.deepEqual(J.PIECES, ["dollar", "quarter", "dime", "nickel", "penny"]); assert.equal(J.countWords(0), "nothing");
 J.PIECES.forEach((k) => assert(J.pieceOf(k).cents > 0 && J.pieceOf(k).name, k));
 // Chore and reward limits
 assert.equal(J.normalize({ version: 3, chores: [{ name: "Big job", stars: 15 }] }).chores[0].stars, 15);
 assert.equal(J.normalize({ version: 3, chores: [{ name: "Huge", stars: 99 }] }).chores[0].stars, 20);
-assert.equal(J.normalize({ version: 3, chores: [{ name: "Mow", money: true, cents: 99999 }] }).chores[0].cents, J.MAX_CENTS, "a chore pays at most $20");
+assert.equal(J.normalize({ version: 3, chores: [{ name: "Mow", money: true, cents: 9999 }] }).chores[0].cents, 9999, "no $20 cap on a money chore");
+assert.equal(J.normalize({ version: 3, chores: [{ name: "Typo", money: true, cents: 9999999 }] }).chores[0].cents, J.MAX_CENTS);
 assert.equal(J.normalize({ version: 3, rewards: [{ name: "Bike", money: true, cents: 4500 }] }).rewards[0].cents, 4500);
 assert.equal(J.normalize({ settings: { money: 1, coin: "doubloon" } }).settings.coin, "nickel");
 

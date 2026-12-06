@@ -680,7 +680,7 @@ struct ChoreEditor: View {
                 }
                 Section("It pays") { UnitPicker(money: $draft.chore.money) }
                 if draft.chore.money {
-                    Section("How much (tap bills and coins to add them up)") {
+                    Section("How much (tap coins to add them up)") {
                         MoneyPicker(cents: $draft.chore.cents, max: maxCents)
                     }
                 } else {
@@ -809,7 +809,7 @@ struct RewardEditor: View {
                             Button("+5") { draft.reward.cost = min(500, draft.reward.cost + 5) }.buttonStyle(.bordered)
                         }
                     }
-                } header: { Text(draft.reward.money ? "How much (tap bills and coins to add them up)" : "Stars it costs") } footer: {
+                } header: { Text(draft.reward.money ? "How much (tap coins to add them up)" : "Stars it costs") } footer: {
                     Text("Tip: a small treat that takes a few days to earn keeps young kids excited; save bigger trips for a week or two of chores.")
                 }
                 if !draft.isNew {
