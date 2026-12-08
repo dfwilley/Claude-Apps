@@ -8,6 +8,8 @@
   const today = () => B.ymd(new Date());
 
   let db = B.emptyDB(), tab = "log", sheets = [], draft = null, showAll = false, plantQuery = "";
+  // Finds: the category being shown, where you were standing when you last asked, and the forms being filled in.
+  let findCat = "", here = null, fdraft = null, vdraft = null;
 
   // ---------- small helpers ----------
   let toastTimer = null;
@@ -57,7 +59,7 @@
   // ---------- the four tabs ----------
   function render() {
     for (const b of document.querySelectorAll(".tabs button")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
-    app.innerHTML = { log: viewLog, calendar: viewCalendar, plants: viewPlants, more: viewMore }[tab]();
+    app.innerHTML = { log: viewLog, calendar: viewCalendar, plants: viewPlants, finds: viewFinds, more: viewMore }[tab]();
     fillPhotos(app);
     renderSheet();
   }
@@ -106,14 +108,42 @@
       <div id="plantList">${plantListHTML()}</div><button class="btn" data-act="add-plant" type="button" style="margin-top:10px">＋ Add a plant that isn't listed</button></div>`;
   }
 
+  // ---------- finds: plants worth going back to ----------
+  const sameCat = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  function findItem(x) {
+    const f = x.find, ph = f.photoIds[0];
+    const sub = [x.miles != null ? B.awayText(here.lat, here.lon, f.lat, f.lon) : "", f.name ? f.category : "", f.place, f.lat == null ? "no spot saved" : ""].filter(Boolean).join(" · ");
+    return `<li><button class="item" data-open-find="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" data-photo="${esc(ph)}_t">` : '<span class="thumb sw">🌵</span>'}<span class="body">
+      <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
+  }
+  function viewFinds() {
+    const cats = B.categories(db);
+    if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
+    let h = `<button class="big primary" data-act="new-find" type="button">＋ Save a plant to find again</button>`;
+    if (!db.finds.length) {
+      return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
+        <p>Stand at the plant and tap the button above. The ${Store.kind === "native" ? "iPhone" : "phone"} marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
+    }
+    const list = B.listFinds(db, findCat, here);
+    h += `<div class="card"><h2>Finds <span class="soft small">(${db.finds.length})</span></h2>
+      <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
+      <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}</div>
+      ${here ? '<p class="soft small">Nearest first, with the distance and direction from where you were standing when you tapped the button.</p>' : ""}`;
+    if (here || findCat) h += `<ul class="list">${list.map(findItem).join("")}</ul>`;
+    else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(findItem).join("")}</ul>`;
+    return h + "</div>";
+  }
+
   function viewMore() {
     const n = realCount(), plants = new Set(db.sightings.filter((s) => !s.sample).map((s) => s.plantId)).size, photos = db.sightings.filter((s) => s.photoId).length;
+    const nf = db.finds.length, nc = B.categories(db).length;
     return `<div class="card"><h2>Your log</h2><p>${n} sighting${n === 1 ? "" : "s"} of ${plants} plant${plants === 1 ? "" : "s"}, ${photos} with a photo.</p>
+        <p>${nf} plant${nf === 1 ? "" : "s"} saved to find again${nf ? `, in ${nc} categor${nc === 1 ? "y" : "ies"}` : ""}.</p>
         <p class="soft small">Everything is kept on this ${Store.kind === "native" ? "iPhone" : "device"} only. Nothing is sent anywhere.</p></div>
-      <div class="card"><h2>Backup</h2><p class="soft small">A backup is one file with every sighting and photo. Save one now and then, to Files, iCloud Drive or Dropbox, in case the phone is lost or replaced.</p>
+      <div class="card"><h2>Backup</h2><p class="soft small">A backup is one file with every sighting, every saved plant and all the photos. Save one now and then, to Files, iCloud Drive or Dropbox, in case the phone is lost or replaced.</p>
         <div class="row"><button class="btn" data-act="backup" type="button">Save a backup file</button><button class="btn" data-act="restore" type="button">Restore from a backup</button></div>
         <h3>Spreadsheet</h3><p class="soft small">The log as a CSV file (a plain table that opens in Excel): date, plant, stage, place, coordinates and notes.</p>
-        <button class="btn" data-act="csv" type="button">Save the log for Excel</button></div>
+        <div class="row"><button class="btn" data-act="csv" type="button">Save the log for Excel</button><button class="btn" data-act="finds-csv" type="button">Save the finds for Excel</button></div></div>
       <div class="card"><h2>Sample sightings</h2><p class="soft small">Made-up sightings over three years, to show what the calendar looks like once it fills in. They are marked "sample" and are never put in a backup or the spreadsheet.</p>
         <button class="btn" data-act="${hasSamples() ? "samples-off" : "samples-on"}" type="button">${hasSamples() ? "Remove the samples" : "Show sample sightings"}</button></div>
       <div class="card web-only"><h2>Put it on your Home Screen</h2><p class="soft small">In Safari, tap Share, then Add to Home Screen. It then opens like an app and works with no signal.</p></div>
@@ -130,9 +160,11 @@
     const s = sheets[sheets.length - 1];
     sheetEl.hidden = !s; document.body.style.overflow = s ? "hidden" : "";
     if (!s) { sheetEl.innerHTML = ""; return; }
-    sheetEl.innerHTML = '<div class="in">' + { form: sheetForm, picker: sheetPicker, plant: sheetPlant, sighting: sheetSighting, newplant: sheetNewPlant }[s.type](s) + "</div>";
+    sheetEl.innerHTML = '<div class="in">' + { form: sheetForm, picker: sheetPicker, plant: sheetPlant, sighting: sheetSighting, newplant: sheetNewPlant, find: sheetFind, findform: sheetFindForm, visitform: sheetVisitForm, photo: sheetPhoto }[s.type](s) + "</div>";
     fillPhotos(sheetEl);
     if (s.type === "form" && draft.previewURL) $("#preview").src = draft.previewURL;
+    if (s.type === "visitform" && vdraft.previewURL) $("#preview").src = vdraft.previewURL;
+    if (s.type === "findform") for (const img of sheetEl.querySelectorAll("img[data-new]")) img.src = fdraft.photos[+img.dataset.new].url;
   }
   const bar = (title, right) => `<div class="bar"><button class="btn" data-act="back" type="button">‹ Back</button><h2>${esc(title)}</h2>${right || ""}</div>`;
 
@@ -202,6 +234,135 @@
       <div class="row"><button class="btn" data-open-plant="${esc(p.id)}" type="button">See this plant's calendar</button>${x.sample ? "" : `<button class="btn" data-act="edit" data-id="${esc(x.id)}" type="button">Edit</button><button class="btn danger" data-act="delete" data-id="${esc(x.id)}" type="button">Delete</button>`}</div>`;
   }
 
+  // ---------- finds: the pages ----------
+  function mapLinks(lat, lon, title) {
+    const ll = lat.toFixed(6) + "," + lon.toFixed(6);
+    return `<div class="row"><a class="btn" href="https://maps.apple.com/?ll=${ll}&q=${encodeURIComponent(title)}" target="_blank" rel="noopener">Show in Maps</a><a class="btn" href="https://maps.apple.com/?daddr=${ll}" target="_blank" rel="noopener">Directions</a></div>`;
+  }
+  function sheetFind(s) {
+    const f = db.finds.find((y) => y.id === s.id); if (!f) return bar("Find");
+    const title = B.findTitle(f), visits = B.sortedVisits(f);
+    let h = bar(title) + (f.photoIds[0] ? `<img class="full-photo" alt="Photo of ${esc(title)}" data-photo="${esc(f.photoIds[0])}">` : "");
+    if (f.photoIds.length > 1) h += `<div class="photos" style="margin-top:8px">${f.photoIds.map((id, i) => `<button data-open-photo="${esc(id)}" type="button" aria-label="Photo ${i + 1} of ${f.photoIds.length}"><img alt="" data-photo="${esc(id)}_t"></button>`).join("")}</div>`;
+    h += `<div class="card"><p><span class="tag">${esc(f.category)}</span></p>${f.name ? `<p><b>${esc(f.name)}</b></p>` : ""}${f.date ? `<p>Found ${esc(B.longDate(f.date))}</p>` : ""}${f.place ? `<p>📍 ${esc(f.place)}</p>` : ""}
+      ${f.note ? `<p style="white-space:pre-wrap">${esc(f.note)}</p>` : ""}</div><div class="card"><h2>Find it again</h2>`;
+    if (f.lat == null) h += `<p>No spot is saved for this plant. Tap Edit while you are standing at it to save one.</p>`;
+    else {
+      h += s.locating ? "<p>Finding you…</p>" : here ? `<p class="away">${esc(B.awayText(here.lat, here.lon, f.lat, f.lon))}</p><p class="soft small">From where you were standing when you last tapped the button. Tap it again as you get closer.</p>` : "";
+      h += `<button class="big primary" data-act="away" type="button" ${s.locating ? "disabled" : ""}>📍 ${here ? "Check again from here" : "How far from here?"}</button>
+        <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${mapLinks(f.lat, f.lon, title)}`;
+    }
+    h += `</div><div class="card"><h2>Visits</h2>`;
+    h += visits.length ? `<ul class="list">${visits.map((v) => `<li class="visit">${v.photoId ? `<button class="vphoto" data-open-photo="${esc(v.photoId)}" type="button" aria-label="Photo from ${esc(B.longDate(v.date))}"><img class="thumb" alt="" data-photo="${esc(v.photoId)}_t"></button>` : ""}<div class="body"><b>${esc(B.longDate(v.date))}</b>${v.note ? `<p style="white-space:pre-wrap">${esc(v.note)}</p>` : ""}
+        <div class="row"><button class="btn small" data-act="edit-visit" data-id="${esc(v.id)}" type="button">Edit</button><button class="btn small danger" data-act="delete-visit" data-id="${esc(v.id)}" type="button">Delete</button></div></div></li>`).join("")}</ul>` : `<p class="soft small">When you come back, add a visit: a dated note and a new photo, to see how the plant changes over the years.</p>`;
+    h += `<button class="btn" data-act="new-visit" type="button" style="margin-top:8px">＋ Add a visit</button></div>
+      <div class="row"><button class="btn" data-act="edit-find" type="button">Edit</button><button class="btn danger" data-act="delete-find" type="button">Delete</button></div>`;
+    return h;
+  }
+  function sheetPhoto(s) { return bar("Photo") + `<img class="full-photo" alt="Photo" data-photo="${esc(s.id)}">`; }
+
+  function startFindDraft(f) {
+    fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
+    fdraft.photos = fdraft.photoIds.map((id) => ({ id })); fdraft.oldPhotoIds = fdraft.photoIds.slice(); fdraft.touchedDate = !!f; fdraft.locating = false;
+    openSheet({ type: "findform" });
+    if (!f) locateFind();   // a new find starts by marking where you are standing
+  }
+  function sheetFindForm() {
+    const cats = B.categories(db), places = B.placeNames(db).slice(0, 8);
+    return bar(fdraft.isEdit ? "Edit find" : "Save a plant to find again") + `
+      <label class="f" for="gCat">Category</label><input type="text" id="gCat" value="${esc(fdraft.category)}" placeholder="Such as Crested saguaros" autocomplete="off">
+      ${cats.length ? `<div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.category)}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Your own word for this kind of plant. Next time it will be here to tap.</p>'}
+      <label class="f" for="gName">Name for this plant <span class="soft small">(optional)</span></label><input type="text" id="gName" value="${esc(fdraft.name)}" placeholder="Such as Twin crest by the wash" autocomplete="off">
+      <label class="f">Where it is</label>
+      <div class="row"><button class="btn" data-act="f-locate" type="button" ${fdraft.locating ? "disabled" : ""}>📍 ${fdraft.locating ? "Finding you…" : fdraft.lat != null ? "Update to where I am now" : "Use my location"}</button>
+        ${fdraft.lat != null ? '<button class="btn" data-act="f-no-loc" type="button">Clear</button>' : ""}</div>
+      <p class="small soft">${fdraft.lat != null ? esc(B.coordText(fdraft.lat, fdraft.lon)) + (fdraft.acc ? " · good to about " + Math.round(fdraft.acc * 3.281) + " feet" : "") : fdraft.locating ? "" : "No spot saved yet. Stand at the plant and tap the button."}</p>
+      <label class="f" for="gPlace">Place <span class="soft small">(optional)</span></label><input type="text" id="gPlace" value="${esc(fdraft.place)}" placeholder="Trail, park, road or neighborhood" autocomplete="off">
+      ${places.length ? `<div class="chips">${places.map((n) => `<button class="chip" data-fplace="${esc(n)}" type="button">${esc(n)}</button>`).join("")}</div>` : ""}
+      <label class="f">Photos</label>
+      ${fdraft.photos.length ? `<div class="pgrid">${fdraft.photos.map((ph, i) => `<div class="cell">${ph.id ? `<img alt="Photo ${i + 1}" data-photo="${esc(ph.id)}_t">` : `<img alt="Photo ${i + 1}" data-new="${i}">`}<button class="x" data-drop-photo="${i}" type="button" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("")}</div>` : '<p class="soft small">No photos yet. The whole plant, a close-up, and the view walking up to it all help you find it again.</p>'}
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="f-camera" type="button">📷 Take a photo</button><button class="btn" data-act="f-library" type="button">🖼️ Choose a photo</button></div>
+      <label class="f" for="gDate">Date found</label><input type="date" id="gDate" value="${esc(fdraft.date)}" max="${today()}">
+      <label class="f" for="gNote">Notes</label><textarea id="gNote" placeholder="What makes it interesting, how to spot it, where to park, anything worth remembering">${esc(fdraft.note)}</textarea>
+      <button class="big primary" data-act="save-find" type="button">Save</button>`;
+  }
+  async function locateFind() {
+    const d = fdraft; d.locating = true; renderSheet();
+    try {
+      const pos = await Store.locate();
+      if (fdraft === d) { d.lat = pos.lat; d.lon = pos.lon; d.acc = pos.acc || null; if (!d.place) { const near = B.nearestPlace(db, pos.lat, pos.lon); if (near) d.place = near.name; } toast(pos.acc ? "Spot saved, good to about " + Math.round(pos.acc * 3.281) + " feet." : "Spot saved."); }
+    } catch (e) { toast(e.message); }
+    if (fdraft === d) { d.locating = false; if (sheets.length && sheets[sheets.length - 1].type === "findform") renderSheet(); }
+  }
+  async function addFindPhoto(capture) {
+    const d = fdraft;
+    try {
+      const ph = await readPhoto(capture); if (!ph || fdraft !== d) return;
+      d.photos.push({ id: null, blobs: ph, url: URL.createObjectURL(ph.thumb) });
+      const used = [];
+      if (!capture && ph.exif.date && ph.exif.date <= today() && !d.touchedDate && !d.isEdit && ph.exif.date !== d.date) { d.date = ph.exif.date; used.push("date"); }
+      if (ph.exif.lat != null && d.lat == null && !d.locating) { d.lat = ph.exif.lat; d.lon = ph.exif.lon; d.acc = null; used.push("spot"); }
+      if (used.length) toast("Took the " + used.join(" and ") + " from the photo.");
+    } catch (e) { alert(e.message); }
+    renderSheet();
+  }
+  function dropFindDraft() { if (fdraft) for (const ph of fdraft.photos) if (ph.url) URL.revokeObjectURL(ph.url); fdraft = null; }
+  async function saveFindDraft() {
+    const err = B.checkFind(fdraft); if (err) return toast(err);
+    if (fdraft.date > today()) return toast("That date is in the future.");
+    try {
+      const ids = [];
+      for (const ph of fdraft.photos) { if (!ph.id) ph.id = await storePhoto(ph.blobs); ids.push(ph.id); }
+      const rec = B.saveFind(db, Object.assign({}, fdraft, { photoIds: ids }));
+      await Store.saveDB(db);
+      for (const old of fdraft.oldPhotoIds) if (!ids.includes(old)) await dropPhoto(old);
+      const isNew = !fdraft.isEdit; dropFindDraft();
+      sheets = sheets.filter((s) => s.type !== "findform"); if (isNew) sheets.push({ type: "find", id: rec.id });
+      toast("Saved."); render();
+    } catch (e) { alert("Could not save: " + e.message); }
+  }
+
+  function startVisitDraft(findId, v) {
+    vdraft = v ? Object.assign({}, v, { isEdit: true }) : { id: null, date: today(), note: "", photoId: null };
+    vdraft.findId = findId; vdraft.newPhoto = null; vdraft.previewURL = null; vdraft.removePhoto = false;
+    openSheet({ type: "visitform" });
+  }
+  function sheetVisitForm() {
+    const hasPhoto = vdraft.newPhoto || (vdraft.photoId && !vdraft.removePhoto);
+    return bar(vdraft.isEdit ? "Edit visit" : "Add a visit") + `
+      <label class="f" for="vDate">Date</label><input type="date" id="vDate" value="${esc(vdraft.date)}" max="${today()}">
+      <label class="f">Photo</label>
+      <div class="photo-box">${vdraft.newPhoto ? '<img id="preview" alt="The photo for this visit">' : hasPhoto ? `<img alt="The photo for this visit" data-photo="${esc(vdraft.photoId)}">` : '<span class="soft">No photo yet</span>'}</div>
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="v-camera" type="button">📷 Take a photo</button><button class="btn" data-act="v-library" type="button">🖼️ Choose a photo</button>${hasPhoto ? '<button class="btn" data-act="v-no-photo" type="button">Remove</button>' : ""}</div>
+      <label class="f" for="vNote">Notes</label><textarea id="vNote" placeholder="How it looks now: new growth, flowers, damage, anything that changed">${esc(vdraft.note)}</textarea>
+      <button class="big primary" data-act="save-visit" type="button">Save</button>`;
+  }
+  async function addVisitPhoto(capture) {
+    const d = vdraft;
+    try {
+      const ph = await readPhoto(capture); if (!ph || vdraft !== d) return;
+      if (d.previewURL) URL.revokeObjectURL(d.previewURL);
+      d.newPhoto = ph; d.previewURL = URL.createObjectURL(ph.full); d.removePhoto = false;
+    } catch (e) { alert(e.message); }
+    renderSheet();
+  }
+  function dropVisitDraft() { if (vdraft && vdraft.previewURL) URL.revokeObjectURL(vdraft.previewURL); vdraft = null; }
+  async function saveVisitDraft() {
+    if (!B.validDate(vdraft.date)) return toast("Pick the date of the visit.");
+    if (vdraft.date > today()) return toast("That date is in the future.");
+    const keeps = vdraft.photoId && !vdraft.removePhoto && !vdraft.newPhoto;
+    if (!vdraft.note.trim() && !vdraft.newPhoto && !keeps) return toast("Add a note or a photo for this visit.");
+    try {
+      const old = vdraft.photoId;
+      if (vdraft.newPhoto) vdraft.photoId = await storePhoto(vdraft.newPhoto); else if (vdraft.removePhoto) vdraft.photoId = null;
+      B.saveVisit(db, vdraft.findId, vdraft);
+      await Store.saveDB(db);
+      if (old && old !== vdraft.photoId) await dropPhoto(old);
+      dropVisitDraft(); sheets = sheets.filter((s) => s.type !== "visitform");
+      toast("Visit saved."); render();
+    } catch (e) { alert("Could not save: " + e.message); }
+  }
+
   // ---------- photos ----------
   function pickFile(accept, capture) {
     return new Promise((resolve) => {
@@ -221,11 +382,23 @@
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not save the photo."))), "image/jpeg", quality));
   }
+  // Lets you take or choose a photo and shrinks it: 1600 pixels to keep, 320 for lists. Nothing if you cancel.
+  async function readPhoto(capture) {
+    const file = await pickFile("image/*", capture); if (!file) return null;
+    const exif = B.parseExif(await file.slice(0, 262144).arrayBuffer()), img = await loadImage(file);
+    return { full: await shrink(img, 1600, 0.82), thumb: await shrink(img, 320, 0.75), exif };
+  }
+  async function storePhoto(ph) {
+    const id = B.newId("p").replace(/[^A-Za-z0-9_-]/g, "");
+    await Store.putPhoto(id, ph.full); await Store.putPhoto(id + "_t", ph.thumb);
+    return id;
+  }
+  async function dropPhoto(id) { await Store.deletePhoto(id).catch(() => {}); await Store.deletePhoto(id + "_t").catch(() => {}); }
   async function takePhoto(capture) {
-    const file = await pickFile("image/*", capture); if (!file) return;
     try {
-      const exif = B.parseExif(await file.slice(0, 262144).arrayBuffer()), img = await loadImage(file);
-      draft.newPhoto = { full: await shrink(img, 1600, 0.82), thumb: await shrink(img, 320, 0.75) };
+      const ph = await readPhoto(capture); if (!ph) return;
+      const exif = ph.exif;
+      draft.newPhoto = { full: ph.full, thumb: ph.thumb };
       if (draft.previewURL) URL.revokeObjectURL(draft.previewURL);
       draft.previewURL = URL.createObjectURL(draft.newPhoto.full); draft.removePhoto = false;
       const used = [];
@@ -243,13 +416,13 @@
   // ---------- backup ----------
   const toB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(new Error("Could not read a photo")); r.readAsDataURL(blob); });
   function fromB64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: "image/jpeg" }); }
-  const photoIds = (list) => list.filter((s) => s.photoId).flatMap((s) => [s.photoId, s.photoId + "_t"]);
+  const photoIds = (d) => d.sightings.filter((s) => s.photoId).map((s) => s.photoId).concat(d.finds.flatMap(B.findPhotoIds)).flatMap((id) => [id, id + "_t"]);
   async function backup() {
     const out = B.cleanDB(db); out.sightings = out.sightings.filter((s) => !s.sample);
-    if (!out.sightings.length) return toast("Nothing to back up yet.");
+    if (!out.sightings.length && !out.finds.length) return toast("Nothing to back up yet.");
     toast("Making the backup…");
     const photos = {};
-    for (const id of photoIds(out.sightings)) { const b = await Store.photoBlob(id); if (b) photos[id] = await toB64(b); }
+    for (const id of photoIds(out)) { const b = await Store.photoBlob(id); if (b) photos[id] = await toB64(b); }
     const file = new Blob([JSON.stringify({ app: "desert-bloom", version: 1, exported: today(), db: out, photos })], { type: "application/json" });
     await Store.share("Desert Bloom backup " + today() + ".json", file);
   }
@@ -257,12 +430,12 @@
     const file = await pickFile(".json,application/json"); if (!file) return;
     let data; try { data = JSON.parse(await file.text()); } catch (e) { return alert("That file isn't a Desert Bloom backup."); }
     if (!data || data.app !== "desert-bloom" || !data.db) return alert("That file isn't a Desert Bloom backup.");
-    const next = B.cleanDB(data.db), n = next.sightings.length;
-    if (!confirm(`Replace everything in this app with the backup from ${B.longDate(data.exported) || "that file"} (${n} sighting${n === 1 ? "" : "s"})? What is in the app now will be removed.`)) return;
+    const next = B.cleanDB(data.db), n = next.sightings.length, nf = next.finds.length;
+    if (!confirm(`Replace everything in this app with the backup from ${B.longDate(data.exported) || "that file"} (${n} sighting${n === 1 ? "" : "s"}, ${nf} saved plant${nf === 1 ? "" : "s"})? What is in the app now will be removed.`)) return;
     try {
-      for (const id of photoIds(db.sightings)) await Store.deletePhoto(id).catch(() => {});
-      for (const id of photoIds(next.sightings)) if (data.photos && data.photos[id]) await Store.putPhoto(id, fromB64(data.photos[id]));
-      db = next; await Store.saveDB(db); toast("Backup restored."); render();
+      for (const id of photoIds(db)) await Store.deletePhoto(id).catch(() => {});
+      for (const id of photoIds(next)) if (data.photos && data.photos[id]) await Store.putPhoto(id, fromB64(data.photos[id]));
+      db = next; here = null; findCat = ""; await Store.saveDB(db); toast("Backup restored."); render();
     } catch (e) { alert("The restore stopped: " + e.message); }
   }
 
@@ -293,7 +466,47 @@
       case "new": return startDraft(null);
       case "log-plant": return startDraft(null, el.dataset.id);
       case "edit": return startDraft(db.sightings.find((s) => s.id === el.dataset.id));
-      case "back": if (top && top.type === "form") { if (draft && draft.previewURL) URL.revokeObjectURL(draft.previewURL); draft = null; } return closeSheet();
+      case "back":
+        if (top && top.type === "form") { if (draft && draft.previewURL) URL.revokeObjectURL(draft.previewURL); draft = null; }
+        if (top && top.type === "findform") dropFindDraft();
+        if (top && top.type === "visitform") dropVisitDraft();
+        return closeSheet();
+      case "new-find": return startFindDraft(null);
+      case "edit-find": return startFindDraft(db.finds.find((f) => f.id === top.id));
+      case "f-locate": return locateFind();
+      case "f-no-loc": fdraft.lat = fdraft.lon = fdraft.acc = null; return renderSheet();
+      case "f-camera": return addFindPhoto(true);
+      case "f-library": return addFindPhoto(false);
+      case "save-find": return saveFindDraft();
+      case "delete-find": {
+        const f = db.finds.find((x) => x.id === top.id); if (!f) return;
+        const n = B.findPhotoIds(f).length;
+        if (!confirm(`Delete ${B.findTitle(f)}${n ? ` and its ${n} photo${n === 1 ? "" : "s"}` : ""}${f.visits.length ? ", with its visits" : ""}? This can't be undone.`)) return;
+        B.removeFind(db, f.id);
+        for (const id of B.findPhotoIds(f)) await dropPhoto(id);
+        await save(); toast("Deleted."); return closeSheet();
+      }
+      case "near": case "away": {
+        if (top) { top.locating = true; renderSheet(); }
+        try { here = await Store.locate(); } catch (e) { toast(e.message); }
+        if (top) top.locating = false;
+        return render();
+      }
+      case "near-off": here = null; return render();
+      case "new-visit": return startVisitDraft(top.id, null);
+      case "edit-visit": return startVisitDraft(top.id, db.finds.find((f) => f.id === top.id).visits.find((v) => v.id === el.dataset.id));
+      case "delete-visit": {
+        const f = db.finds.find((x) => x.id === top.id), v = f && f.visits.find((x) => x.id === el.dataset.id); if (!v) return;
+        if (!confirm(`Delete the visit from ${B.longDate(v.date)}${v.photoId ? " and its photo" : ""}? This can't be undone.`)) return;
+        B.removeVisit(db, f.id, v.id);
+        if (v.photoId) await dropPhoto(v.photoId);
+        await save(); toast("Deleted."); return render();
+      }
+      case "v-camera": return addVisitPhoto(true);
+      case "v-library": return addVisitPhoto(false);
+      case "v-no-photo": vdraft.newPhoto = null; vdraft.removePhoto = true; return renderSheet();
+      case "save-visit": return saveVisitDraft();
+      case "finds-csv": if (!db.finds.length) return toast("No finds saved yet."); return Store.share("Desert Bloom finds " + today() + ".csv", new Blob([B.findsCsv(db)], { type: "text/csv" })).catch((e) => alert(e.message));
       case "camera": return takePhoto(true);
       case "library": return takePhoto(false);
       case "no-photo": draft.newPhoto = null; draft.removePhoto = true; return renderSheet();
@@ -333,7 +546,13 @@
 
   document.addEventListener("click", (ev) => {
     const el = ev.target.closest("button, a"); if (!el || el.tagName === "A") return;
-    if (el.dataset.tab) { tab = el.dataset.tab; sheets = []; draft = null; window.scrollTo(0, 0); return render(); }
+    if (el.dataset.tab) { tab = el.dataset.tab; sheets = []; draft = null; dropFindDraft(); dropVisitDraft(); window.scrollTo(0, 0); return render(); }
+    if (el.dataset.openFind) return openSheet({ type: "find", id: el.dataset.openFind });
+    if (el.dataset.openPhoto) return openSheet({ type: "photo", id: el.dataset.openPhoto });
+    if (el.dataset.filterCat != null) { findCat = el.dataset.filterCat; return render(); }
+    if (el.dataset.cat) { fdraft.category = el.dataset.cat; return renderSheet(); }
+    if (el.dataset.fplace) { fdraft.place = el.dataset.fplace; return renderSheet(); }
+    if (el.dataset.dropPhoto) { const gone = fdraft.photos.splice(+el.dataset.dropPhoto, 1)[0]; if (gone && gone.url) URL.revokeObjectURL(gone.url); return renderSheet(); }
     if (el.dataset.act) return void act(el.dataset.act, el);
     if (el.dataset.openPlant) return openSheet({ type: "plant", id: el.dataset.openPlant });
     if (el.dataset.openSighting) return openSheet({ type: "sighting", id: el.dataset.openSighting });
@@ -347,6 +566,13 @@
     if (t.id === "fDate") { draft.date = t.value; draft.touchedDate = true; }
     else if (t.id === "fPlace") draft.place = t.value;
     else if (t.id === "fNote") draft.note = t.value;
+    else if (t.id === "gCat") fdraft.category = t.value;
+    else if (t.id === "gName") fdraft.name = t.value;
+    else if (t.id === "gDate") { fdraft.date = t.value; fdraft.touchedDate = true; }
+    else if (t.id === "gPlace") fdraft.place = t.value;
+    else if (t.id === "gNote") fdraft.note = t.value;
+    else if (t.id === "vDate") vdraft.date = t.value;
+    else if (t.id === "vNote") vdraft.note = t.value;
     else if (t.id === "pickSearch") $("#pickList").innerHTML = pickerListHTML(t.value);
     else if (t.id === "plantSearch") { plantQuery = t.value; $("#plantList").innerHTML = plantListHTML(); }
   });

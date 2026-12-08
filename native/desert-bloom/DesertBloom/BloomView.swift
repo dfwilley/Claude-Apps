@@ -99,7 +99,7 @@ final class BloomController: UIViewController, WKScriptMessageHandler, WKUIDeleg
         }
     }
 
-    // MARK: Location — asked for only when "Use my location" is tapped
+    // MARK: Location — asked for only when a location button is tapped, or a new find is started (it marks where you stand)
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         guard !locationReplies.isEmpty else { return }
         switch manager.authorizationStatus {

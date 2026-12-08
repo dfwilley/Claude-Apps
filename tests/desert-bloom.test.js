@@ -113,6 +113,62 @@ assert.strictEqual(lines[1], "2025-05-03,Saguaro,Carnegiea gigantea,Buds,Sabino 
 assert.ok(B.csv(db).includes('"Tumamoc ""A"" Hill, west side","","","line one\nline two"') || B.csv(db).includes('"Tumamoc ""A"" Hill, west side",,,"line one\nline two"'));
 assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, s1.id), null);
 
+// ---------- finds: plants worth going back to ----------
+{
+  const d = B.emptyDB();
+  assert.throws(() => B.saveFind(d, { category: "  " }), /category/);
+  assert.throws(() => B.saveFind(d, { category: "Crested saguaros", date: "2027-02-30" }), /date/);
+  const f1 = B.saveFind(d, { category: " Crested   saguaros ", name: "Twin crest by the wash", date: "2026-11-02", place: "Sabino Canyon", lat: 32.3100, lon: -110.8200, acc: 6, note: " fan-shaped top ", photoIds: ["pabc", "../bad", "pdef"] });
+  assert.strictEqual(f1.category, "Crested saguaros"); assert.strictEqual(f1.note, "fan-shaped top");
+  assert.deepStrictEqual(f1.photoIds, ["pabc", "pdef"], "only safe photo names are kept");
+  assert.strictEqual(d.places[0].name, "Sabino Canyon", "a find's place is remembered like a sighting's");
+  const f2 = B.saveFind(d, { category: "crested SAGUAROS", name: "Roadside crest", lat: 32.3400, lon: -110.8200 });
+  assert.strictEqual(f2.category, "Crested saguaros", "the same category typed differently keeps its first spelling");
+  const f3 = B.saveFind(d, { category: "Big ironwoods", name: "", lat: 32.2500, lon: -111.1600 });
+  const f4 = B.saveFind(d, { category: "Big ironwoods", name: "The old one", place: "Ironwood Forest" });
+  assert.strictEqual(f4.lat, null); assert.strictEqual(B.findTitle(f3), "Big ironwoods"); assert.strictEqual(B.findTitle(f4), "The old one");
+  assert.deepStrictEqual(B.categories(d), [{ name: "Big ironwoods", count: 2 }, { name: "Crested saguaros", count: 2 }]);
+  B.saveFind(d, Object.assign({}, f1, { name: "Twin crest" }));
+  assert.strictEqual(d.finds.length, 4, "saving again changes the same find"); assert.strictEqual(d.finds[0].name, "Twin crest");
+
+  // which way and how far
+  assert.strictEqual(B.compass(B.bearing(32.31, -110.82, 32.34, -110.82)), "north");
+  assert.strictEqual(B.compass(B.bearing(32.31, -110.82, 32.31, -110.80)), "east");
+  assert.strictEqual(B.compass(B.bearing(32.31, -110.82, 32.29, -110.84)), "south-west");
+  assert.strictEqual(B.compass(359), "north"); assert.strictEqual(B.compass(-45), "north-west");
+  assert.strictEqual(B.distanceText(0.05), "260 feet"); assert.strictEqual(B.distanceText(0.44), "0.4 miles"); assert.strictEqual(B.distanceText(23.6), "24 miles");
+  assert.strictEqual(B.awayText(32.31, -110.82, 32.31001, -110.82), "right here, within about 30 feet");
+  assert.strictEqual(B.awayText(32.31, -110.82, 32.34, -110.82), "2.1 miles to the north");
+  const near = B.listFinds(d, "", { lat: 32.33, lon: -110.82 });
+  assert.deepStrictEqual(near.map((x) => B.findTitle(x.find)), ["Roadside crest", "Twin crest", "Big ironwoods", "The old one"], "nearest first, no saved spot last");
+  assert.strictEqual(near[3].miles, null);
+  assert.deepStrictEqual(B.listFinds(d, "crested saguaros").map((x) => x.find.name), ["Roadside crest", "Twin crest"]);
+  assert.deepStrictEqual(B.listFinds(d).map((x) => x.find.category), ["Big ironwoods", "Big ironwoods", "Crested saguaros", "Crested saguaros"]);
+
+  // the visit diary
+  assert.throws(() => B.saveVisit(d, f1.id, { date: "2027-03-01" }), /note or a photo/);
+  assert.throws(() => B.saveVisit(d, "nope", { date: "2027-03-01", note: "x" }), /gone/);
+  const v1 = B.saveVisit(d, f1.id, { date: "2027-03-01", note: "new arm starting", photoId: "pv1" });
+  B.saveVisit(d, f1.id, { date: "2028-05-20", note: "in flower" });
+  B.saveVisit(d, f1.id, Object.assign({}, v1, { note: "a new arm is starting" }));
+  const twin = d.finds.find((f) => f.id === f1.id);
+  assert.deepStrictEqual(B.sortedVisits(twin).map((v) => v.note), ["in flower", "a new arm is starting"], "newest visit first");
+  assert.deepStrictEqual(B.findPhotoIds(twin), ["pabc", "pdef", "pv1"]);
+  B.saveFind(d, Object.assign({}, twin, { note: "edited" }));
+  assert.strictEqual(d.finds.find((f) => f.id === f1.id).visits.length, 2, "editing a find keeps its visits");
+
+  assert.deepStrictEqual(B.cleanDB(JSON.parse(JSON.stringify(d))), d, "finds load back the same");
+  const rough = B.cleanDB({ finds: [null, { id: "a" }, { id: "b", category: "X", lat: "no", lon: 5, date: "bad", photoIds: "x", visits: [{ id: "v", date: "bad" }, { id: "w", date: "2027-01-02", photoId: "a/b" }] }] });
+  assert.strictEqual(rough.finds.length, 1);
+  assert.deepStrictEqual([rough.finds[0].lat, rough.finds[0].date, rough.finds[0].photoIds.length, rough.finds[0].visits.length, rough.finds[0].visits[0].photoId], [null, "", 0, 1, null]);
+  const fl = B.findsCsv(d).replace(/^\ufeff/, "").split("\r\n");
+  assert.strictEqual(fl[0], "Category,Name,Found,Place,Latitude,Longitude,Notes,Visits");
+  assert.ok(fl.some((l) => l.startsWith("Crested saguaros,Twin crest,2026-11-02,Sabino Canyon,32.310000,-110.820000,edited,")));
+  assert.ok(B.findsCsv(d).includes('"2027-03-01: a new arm is starting\n2028-05-20: in flower"'));
+  assert.ok(B.removeVisit(d, f1.id, v1.id)); assert.strictEqual(B.removeVisit(d, f1.id, v1.id), null);
+  assert.ok(B.removeFind(d, f1.id)); assert.strictEqual(B.removeFind(d, f1.id), null); assert.strictEqual(d.finds.length, 3);
+}
+
 // ---------- sample sightings ----------
 const sample = B.sampleSightings("2026-12-04");
 assert.ok(sample.length > 30 && sample.every((s) => s.sample && s.date <= "2026-12-04" && B.validDate(s.date) && B.plantById(B.emptyDB(), s.plantId) && B.STAGE_NAME[s.stage]));

@@ -54,7 +54,7 @@
         if (!navigator.geolocation) return reject(new Error("This browser can't give a location."));
         navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }),
           (e) => reject(new Error(e.code === 1 ? "Location is turned off for this page. You can still type the place." : "Couldn't get a location fix. You can still type the place.")),
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       });
     },
     persist() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* fine */ } },

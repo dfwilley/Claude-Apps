@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.0";
+  const VERSION = "1.1";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -122,7 +122,7 @@
   }
 
   // ---------- the database ----------
-  function emptyDB() { return { version: 1, sightings: [], plants: [], places: [], settings: { showGuide: true } }; }
+  function emptyDB() { return { version: 1, sightings: [], plants: [], places: [], finds: [], settings: { showGuide: true } }; }
   function cleanDB(x) {
     const db = emptyDB();
     if (!x || typeof x !== "object") return db;
@@ -133,6 +133,7 @@
       db.sightings.push({ id: String(s.id), plantId: s.plantId, date: s.date, stage: STAGE_NAME[s.stage] ? s.stage : "peak", place: String(s.place || "").trim(), lat: hasPos ? lat : null, lon: hasPos ? lon : null, note: String(s.note || ""), photoId: s.photoId ? String(s.photoId) : null, sample: !!s.sample, created: Number(s.created) || 0 });
     }
     if (Array.isArray(x.places)) for (const p of x.places) if (p && p.name) db.places.push({ name: String(p.name), lat: isFinite(Number(p.lat)) && p.lat != null ? Number(p.lat) : null, lon: isFinite(Number(p.lon)) && p.lon != null ? Number(p.lon) : null });
+    if (Array.isArray(x.finds)) for (const f of x.finds) { const c = cleanFind(f); if (c) db.finds.push(c); }
     if (x.settings && typeof x.settings === "object") db.settings.showGuide = x.settings.showGuide !== false;
     return db;
   }
@@ -266,6 +267,96 @@
     return { mine, guide };
   }
 
+  // ---------- finds: single plants worth going back to (a crested saguaro, a huge ironwood) ----------
+  // Each find has a category you type yourself, a name of its own, the spot, photos and notes, and a diary
+  // of later visits (a dated note and one photo each).
+  const tidy = (v) => String(v == null ? "" : v).trim().replace(/\s+/g, " ");
+  const safeId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,70}$/.test(v);
+  function position(o) {
+    const lat = Number(o.lat), lon = Number(o.lon), ok = o.lat != null && o.lon != null && o.lat !== "" && o.lon !== "" && isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    const acc = Number(o.acc);
+    return { lat: ok ? lat : null, lon: ok ? lon : null, acc: ok && o.acc != null && isFinite(acc) && acc > 0 ? acc : null };
+  }
+  function cleanFind(f) {
+    if (!f || !f.id || !tidy(f.category)) return null;
+    const pos = position(f), visits = [];
+    if (Array.isArray(f.visits)) for (const v of f.visits) if (v && v.id && validDate(v.date)) visits.push({ id: String(v.id), date: v.date, note: String(v.note || ""), photoId: safeId(v.photoId) ? v.photoId : null });
+    return { id: String(f.id), category: tidy(f.category), name: tidy(f.name), date: validDate(f.date) ? f.date : "", place: tidy(f.place), lat: pos.lat, lon: pos.lon, acc: pos.acc,
+      note: String(f.note || ""), photoIds: Array.isArray(f.photoIds) ? f.photoIds.filter(safeId) : [], visits, created: Number(f.created) || 0 };
+  }
+  // The categories in use, A to Z, with how many finds each holds. "crested saguaros" and "Crested Saguaros" are the same category.
+  function categories(db) {
+    const map = {};
+    for (const f of db.finds) { const k = f.category.toLowerCase(); (map[k] || (map[k] = { name: f.category, count: 0 })).count++; }
+    return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function checkFind(f) {
+    if (!tidy(f.category)) return "Give it a category, such as Crested saguaros.";
+    if (f.date && !validDate(f.date)) return "Pick the date you found it.";
+    return "";
+  }
+  function saveFind(db, f) {
+    const err = checkFind(f); if (err) throw new Error(err);
+    let category = tidy(f.category);
+    const same = db.finds.find((x) => x.id !== f.id && x.category.toLowerCase() === category.toLowerCase());
+    if (same) category = same.category;
+    const rec = cleanFind(Object.assign({}, f, { id: f.id || newId("f"), category, note: String(f.note || "").trim(), created: f.created || Date.now() }));
+    const i = db.finds.findIndex((x) => x.id === rec.id);
+    if (i >= 0) db.finds[i] = rec; else db.finds.push(rec);
+    rememberPlace(db, rec.place, rec.lat, rec.lon);
+    return rec;
+  }
+  function removeFind(db, id) { const i = db.finds.findIndex((x) => x.id === id); return i >= 0 ? db.finds.splice(i, 1)[0] : null; }
+  function findTitle(f) { return f.name || f.category; }
+  // Every photo that belongs to a find: its own, then one per visit.
+  function findPhotoIds(f) { return f.photoIds.concat(f.visits.filter((v) => v.photoId).map((v) => v.photoId)); }
+  function saveVisit(db, findId, v) {
+    const f = db.finds.find((x) => x.id === findId); if (!f) throw new Error("That find is gone.");
+    if (!validDate(v.date)) throw new Error("Pick the date of the visit.");
+    const note = String(v.note || "").trim(), photoId = safeId(v.photoId) ? v.photoId : null;
+    if (!note && !photoId) throw new Error("Add a note or a photo for this visit.");
+    const rec = { id: v.id || newId("v"), date: v.date, note, photoId };
+    const i = f.visits.findIndex((x) => x.id === rec.id);
+    if (i >= 0) f.visits[i] = rec; else f.visits.push(rec);
+    return rec;
+  }
+  function removeVisit(db, findId, visitId) {
+    const f = db.finds.find((x) => x.id === findId); if (!f) return null;
+    const i = f.visits.findIndex((x) => x.id === visitId); return i >= 0 ? f.visits.splice(i, 1)[0] : null;
+  }
+  function sortedVisits(f) { return f.visits.slice().sort((a, b) => b.date.localeCompare(a.date)); }
+
+  // Which way to walk: the compass direction from where you stand to the plant.
+  function bearing(lat1, lon1, lat2, lon2) {
+    const r = Math.PI / 180, dl = (lon2 - lon1) * r;
+    const y = Math.sin(dl) * Math.cos(lat2 * r), x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos(dl);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  }
+  const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  function compass(deg) { return COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8]; }
+  // Feet when it is close, miles when it is not.
+  function distanceText(mi) {
+    const feet = mi * 5280;
+    if (feet < 1000) return Math.max(10, Math.round(feet / 10) * 10) + " feet";
+    if (mi < 10) return mi.toFixed(1) + " miles";
+    return Math.round(mi) + " miles";
+  }
+  // "0.4 miles to the north-east", or "right here" within the phone's usual error.
+  function awayText(fromLat, fromLon, lat, lon) {
+    const mi = miles(fromLat, fromLon, lat, lon);
+    if (mi * 5280 < 30) return "right here, within about 30 feet";
+    return distanceText(mi) + " to the " + compass(bearing(fromLat, fromLon, lat, lon));
+  }
+  // The finds in one category (or all of them). With a position, nearest first and finds with no saved spot last;
+  // without one, by category, then name.
+  function listFinds(db, category, here) {
+    const key = tidy(category).toLowerCase();
+    const list = db.finds.filter((f) => !key || f.category.toLowerCase() === key).map((f) => ({ find: f, miles: here && f.lat != null ? miles(here.lat, here.lon, f.lat, f.lon) : null }));
+    if (here) list.sort((a, b) => (a.miles == null) - (b.miles == null) || a.miles - b.miles || findTitle(a.find).localeCompare(findTitle(b.find)));
+    else list.sort((a, b) => a.find.category.localeCompare(b.find.category) || findTitle(a.find).localeCompare(findTitle(b.find)) || a.find.created - b.find.created);
+    return list;
+  }
+
   // ---------- sharing ----------
   function csv(db) {
     const q = (v) => { v = v == null ? "" : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -274,6 +365,15 @@
       if (s.sample) continue;
       const p = plantById(db, s.plantId);
       rows.push([s.date, p.name, p.sci, STAGE_NAME[s.stage], s.place, s.lat == null ? "" : s.lat.toFixed(6), s.lon == null ? "" : s.lon.toFixed(6), s.note]);
+    }
+    return "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n") + "\r\n";
+  }
+  function findsCsv(db) {
+    const q = (v) => { v = v == null ? "" : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const rows = [["Category", "Name", "Found", "Place", "Latitude", "Longitude", "Notes", "Visits"]];
+    for (const x of listFinds(db)) {
+      const f = x.find;
+      rows.push([f.category, f.name, f.date, f.place, f.lat == null ? "" : f.lat.toFixed(6), f.lon == null ? "" : f.lon.toFixed(6), f.note, sortedVisits(f).reverse().map((v) => v.date + (v.note ? ": " + v.note : "")).join("\n")]);
     }
     return "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n") + "\r\n";
   }
@@ -338,6 +438,8 @@
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,
     seasons, seasonText, inSeason, guideFlags, guideText, plantCalendar, calendarRows, lookNow,
-    csv, parseExif, sampleSightings,
+    categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
+    bearing, compass, distanceText, awayText, listFinds,
+    csv, findsCsv, parseExif, sampleSightings,
   };
 });

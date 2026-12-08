@@ -49,9 +49,13 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(button(web, "Add a plant").waitForExistence(timeout: 5), "the plant list opens")
         sleep(1); snap(app, "6-plants")
 
+        button(web, "Finds").tap()
+        XCTAssertTrue(text(web, "Plants worth going back to").waitForExistence(timeout: 5), "the Finds tab opens")
+        sleep(1); snap(app, "7-finds")
+
         button(web, "More").tap()
         XCTAssertTrue(text(web, "kept on this iPhone only").waitForExistence(timeout: 5), "More opens and knows it is the iPhone app")
         XCTAssertFalse(text(web, "Add to Home Screen").exists, "the Safari tip is left out inside the app")
-        sleep(1); snap(app, "7-more")
+        sleep(1); snap(app, "8-more")
     }
 }

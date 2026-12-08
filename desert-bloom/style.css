@@ -98,3 +98,16 @@ textarea { min-height: 76px; resize: vertical; }
 :focus-visible { outline: 3px solid var(--bloom); outline-offset: 2px; }
 input[type=date] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; min-width: 0; text-align: left; }
 input[type=date]::-webkit-date-and-time-value { text-align: left; }
+
+/* finds: plants worth going back to */
+a.btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+.btn.small { min-height: 38px; padding: 6px 12px; }
+.away { font-size: 1.3rem; font-weight: 700; margin: 4px 0; }
+.visit { display: flex; gap: 12px; align-items: flex-start; border-top: 1px solid var(--line); padding: 10px 0; }
+.list li.visit:first-child { border-top: 0; }
+.visit .body { flex: 1; min-width: 0; }
+.vphoto { padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.pgrid .cell { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--cell); }
+.pgrid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pgrid .x { position: absolute; top: 4px; right: 4px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }

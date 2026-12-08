@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   DesertBloom:
     type: application
@@ -27,9 +27,9 @@ targets:
         UILaunchScreen:
           UIColorName: AccentColor
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSCameraUsageDescription: Desert Bloom uses the camera to photograph the plants you log. The photos stay on this iPhone.
+        NSCameraUsageDescription: Desert Bloom uses the camera to photograph the plants you log and the plants you save to find again. The photos stay on this iPhone.
         NSPhotoLibraryUsageDescription: Desert Bloom can use photos you've already taken of plants in flower. They stay on this iPhone.
-        NSLocationWhenInUseUsageDescription: Desert Bloom saves where you saw a plant in flower when you tap Use my location. The place stays on this iPhone.
+        NSLocationWhenInUseUsageDescription: Desert Bloom saves where a plant is when you log it or save it to find again, and shows how far you are from a saved plant when you ask. Your location stays on this iPhone.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false

@@ -2,7 +2,7 @@ import Foundation
 
 /// Where Desert Bloom keeps your log: the app's own Documents folder on this iPhone (included in your iPhone backup,
 /// and visible in the Files app under On My iPhone > Desert Bloom).
-/// Documents/DesertBloom/log.json — every sighting, the plants you added and your places
+/// Documents/DesertBloom/log.json — every sighting, the plants you added, your places, and the plants you saved to find again (with their visits)
 /// Documents/DesertBloom/log.previous.json — the version before the last save, just in case
 /// Documents/DesertBloom/photos/<id>.jpg — the photos (and a small copy of each, <id>_t.jpg, for lists)
 enum Library {
