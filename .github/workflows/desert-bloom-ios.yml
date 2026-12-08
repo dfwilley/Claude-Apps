@@ -32,10 +32,13 @@ jobs:
       - name: Run tests and take screenshots on an iPhone simulator
         working-directory: native/desert-bloom
         run: |
-          DEVICE=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | head -1 | sed -E 's/^[[:space:]]+//; s/ \(.*//')
-          echo "::notice::Simulator: $DEVICE"
+          # Prefer the biggest iPhone: its screenshots are the size the App Store asks for (6.9-inch)
+          LINE=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone [0-9]+ Pro Max' | head -1)
+          [ -z "$LINE" ] && LINE=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | head -1)
+          DEVICE=$(echo "$LINE" | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}')
+          echo "::notice::Simulator: $LINE"
           xcodebuild test -project DesertBloom.xcodeproj -scheme DesertBloom \
-            -destination "platform=iOS Simulator,name=$DEVICE" -resultBundlePath TestResults.xcresult \
+            -destination "platform=iOS Simulator,id=$DEVICE" -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST" || true
           grep -E "Executed [0-9]+ test" test.log | sort -u | while IFS= read -r l; do echo "::notice::$l"; done
           if ! grep -q "\*\* TEST SUCCEEDED \*\*" test.log; then

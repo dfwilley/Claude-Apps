@@ -223,6 +223,15 @@ assert.strictEqual(B.cleanDB(sdb).sightings.length, sample.length);
 assert.strictEqual(B.csv(sdb).trim().split("\r\n").length, 1, "samples are left out of the spreadsheet file");
 assert.ok(B.sampleSightings("2026-03-01").every((s) => s.date <= "2026-03-01"), "no sample is dated in the future");
 
+// ---------- made-up finds for the App Store screenshots ----------
+{
+  const sf = B.sampleFinds("2026-12-08"), sd = B.emptyDB(); sd.finds = sf;
+  assert.ok(sf.length >= 4 && sf.every((f) => f.lat != null && f.date <= "2026-12-08" && /^Sample /.test(f.place)), "made-up places, none in the future");
+  assert.deepStrictEqual(B.cleanDB(JSON.parse(JSON.stringify(sd))).finds, sf);
+  assert.ok(B.shareLink(sf).url && B.categories(sd).length === 3);
+  assert.ok(sf.every((f) => f.visits.every((v) => v.date <= "2026-12-08")));
+}
+
 // ---------- reading the date and place from a photo ----------
 function jpegWithExif(le, date, lat, lon) {
   const tiff = Buffer.alloc(200); const w16 = (o, v) => (le ? tiff.writeUInt16LE(v, o) : tiff.writeUInt16BE(v, o)), w32 = (o, v) => (le ? tiff.writeUInt32LE(v, o) : tiff.writeUInt32BE(v, o));

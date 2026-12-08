@@ -50,12 +50,22 @@ final class ScreenshotTests: XCTestCase {
         sleep(1); snap(app, "6-plants")
 
         button(web, "Finds").tap()
-        XCTAssertTrue(text(web, "Plants worth going back to").waitForExistence(timeout: 5), "the Finds tab opens")
+        XCTAssertTrue(button(web, "Twin crest by the wash").waitForExistence(timeout: 5), "the Finds tab opens with the made-up finds")
         sleep(1); snap(app, "7-finds")
+        button(web, "Twin crest by the wash").tap()
+        XCTAssertTrue(text(web, "Find it again").waitForExistence(timeout: 5), "a find's page opens")
+        sleep(1); snap(app, "8-find")
+        button(web, "Back").tap()
+        XCTAssertTrue(button(web, "Share by QR code").waitForExistence(timeout: 5))
+        button(web, "Share by QR code").tap()
+        XCTAssertTrue(text(web, "plants in this code").waitForExistence(timeout: 5), "the QR code is drawn")
+        sleep(1); snap(app, "9-share")
+        button(web, "Back").tap()
+        sleep(1)
 
         button(web, "More").tap()
         XCTAssertTrue(text(web, "kept on this iPhone only").waitForExistence(timeout: 5), "More opens and knows it is the iPhone app")
         XCTAssertFalse(text(web, "Add to Home Screen").exists, "the Safari tip is left out inside the app")
-        sleep(1); snap(app, "8-more")
+        sleep(1); snap(app, "10-more")
     }
 }

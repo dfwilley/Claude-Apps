@@ -1,0 +1,77 @@
+{
+  "bundleId": "com.dfwilley.desertbloom",
+  "locale": "en-US",
+  "subtitle": "Sonoran wildflower bloom log",
+  "privacyPolicyUrl": "https://dfwilley.github.io/Claude-Apps/desert-bloom/privacy.html",
+  "supportUrl": "https://dfwilley.github.io/Claude-Apps/desert-bloom/",
+  "marketingUrl": "https://dfwilley.github.io/Claude-Apps/desert-bloom/",
+  "primaryCategory": "REFERENCE",
+  "secondaryCategory": "TRAVEL",
+  "promotionalText": "Log what is blooming in the Sonoran Desert, watch your own bloom calendar fill in year by year, and save the spot of a plant worth finding again.",
+  "keywords": "wildflower,cactus,saguaro,bloom,desert,sonoran,tucson,arizona,hiking,nature,plants,flowers,journal",
+  "description": [
+    "Desert Bloom Tracker is a field log for desert plants in flower, made for the Sonoran Desert around Tucson, Arizona.",
+    "",
+    "When you find something blooming, log it: a photo, the plant, the date, how far along it is (buds, first flowers, peak or fading) and the place. Season after season the app builds a bloom calendar that is your own, showing when you have really seen each plant in flower.",
+    "",
+    "LOG A BLOOM",
+    "• A starter list of 36 Sonoran Desert plants, from Mexican gold poppy to saguaro, or add your own",
+    "• A photo from the camera or your library; a library photo fills in its own date and place",
+    "• The place typed, or from the phone's location",
+    "",
+    "YOUR BLOOM CALENDAR",
+    "• A bar for each plant across the year, darker where you have seen it in more years",
+    "• The usual season beside it, as a general guide",
+    "• A year-by-year table of first flowers, peak and last seen for each plant",
+    "• \"Look for now\" lists what you have seen in bloom around today's date",
+    "",
+    "FINDS: PLANTS WORTH GOING BACK TO",
+    "• Save the spot of a crested saguaro, a giant ironwood or anything else, under categories you name yourself",
+    "• Each find holds a name, several photos, notes and a diary of later visits",
+    "• To find it again: how far away it is and in which direction, a nearest-first list, and buttons that open Maps for a pin or directions",
+    "• Share finds by QR code with someone who does not have the app",
+    "",
+    "YOURS TO KEEP",
+    "• Backup to one file, and the log as a spreadsheet",
+    "• Works with no signal on the trail",
+    "",
+    "PRIVATE BY DESIGN",
+    "No accounts, no ads, no tracking. Your log, photos and locations stay on your iPhone.",
+    "",
+    "The usual bloom seasons are a general guide for the Tucson area, drawn from public pages of the Arizona-Sonora Desert Museum and Saguaro National Park. This app is not affiliated with or endorsed by either. Please leave plants and flowers where they are."
+  ],
+  "reviewNotes": [
+    "PURPOSE AND AUDIENCE: Desert Bloom Tracker is a personal field log for hikers and plant lovers in the Sonoran Desert (Tucson, Arizona area). The user logs desert plants in flower with a photo, date, bloom stage and place, and over the years the app builds a personal bloom calendar. A second section, Finds, saves the location of single notable plants (for example a crested saguaro) so the user can find them again.",
+    "HOW TO USE THE MAIN FEATURES (no account, no login, no sample files needed):\n1. Launch the app. On the Log tab tap \"See it with sample sightings first\" to fill the app with made-up sightings (they are marked \"sample\" and can be removed in More).\n2. Tap \"Log a bloom\": optionally take or choose a photo, tap \"Tap to pick the plant\" and choose one, then Save.\n3. Calendar tab: tap any plant to see its page and year-by-year table.\n4. Finds tab: tap \"Save a plant to find again\". The app asks for location to mark the spot (you can refuse and still save). Type a category such as \"Crested saguaros\", a name, and Save. On the find's page, \"How far from here?\" shows distance and compass direction; \"Show in Maps\" and \"Directions\" open Apple Maps.\n5. Finds tab > \"Share by QR code\" draws a QR code holding the ticked finds. Scanning it with another phone's camera opens the app's web version (dfwilley.github.io/Claude-Apps/desert-bloom/) showing those finds. The data is in the part of the link after #, so it is not sent to any server.\n6. More tab: backup to a file, restore, and export to CSV.",
+    "PERMISSIONS: Location (when in use) is requested only when the user taps a location button, starts a new find, or asks for the distance to a find. Camera and photo library are used only when the user adds a photo. All are optional; the app works without them.",
+    "EXTERNAL SERVICES: none. No server, no accounts or authentication, no analytics, no advertising, no payment processor, no AI service. All data is stored in the app's Documents folder on the device. The app's screens are bundled inside the app and load with no network connection. The only things that leave the app are user-initiated: links that open Apple Maps, links to the two source websites on the About screen, the share sheet for backup and CSV files, and the QR code shown on screen.",
+    "REGIONS: the app works in every region. It is in English. The starter plant list and usual bloom seasons are for the Sonoran Desert around Tucson, Arizona; users elsewhere can add their own plants.",
+    "THIRD-PARTY MATERIAL: the usual bloom months are general facts summarized from public pages of the Arizona-Sonora Desert Museum and Saguaro National Park (National Park Service), credited with links on the About screen; no text or images are copied from them and no affiliation is claimed. QR codes are drawn with the open-source QR Code Generator by Kazuhiko Arase (MIT license), credited on the About screen. The icon and all other content were made for the app.",
+    "ACCOUNTS, USER-GENERATED CONTENT, PAID CONTENT: none. There is no account creation, no content is shared with other users through any service, and there are no paid features or in-app purchases."
+  ],
+  "screenshots": {
+    "order": [
+      "4-calendar",
+      "1-log",
+      "5-plant",
+      "7-finds",
+      "8-find",
+      "9-share",
+      "2-form"
+    ],
+    "sets": [
+      {
+        "displayType": "APP_IPHONE_67",
+        "folder": ".",
+        "size": [
+          1320,
+          2868
+        ]
+      }
+    ]
+  },
+  "version": "1.2",
+  "whatsNew": [
+    "First App Store version."
+  ]
+}

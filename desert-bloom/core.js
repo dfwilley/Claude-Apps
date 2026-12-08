@@ -491,6 +491,21 @@
     return list;
   }
 
+  // Made-up finds, shown only when the screenshot test starts the app, so the App Store pictures have something in them.
+  function sampleFinds(today) {
+    const y = parts(today).y, db = emptyDB();
+    const twin = saveFind(db, { category: "Crested saguaros", name: "Twin crest by the wash", date: (y - 1) + "-03-14", place: "Sample Wash Trail", lat: 32.2104, lon: -110.7031, acc: 5, note: "Fan-shaped top with two lobes. About 40 steps east of the trail, just past the big boulder." });
+    saveVisit(db, twin.id, { date: (y - 1) + "-05-28", note: "Flowers along the whole crest this year." });
+    saveVisit(db, twin.id, { date: y + "-01-09", note: "A new arm is starting on the north side." });
+    saveFind(db, { category: "Crested saguaros", name: "Roadside crest", date: (y - 1) + "-11-02", place: "Sample Loop Road", lat: 32.2251, lon: -110.7188, acc: 8, note: "Easy to see from the pullout." });
+    saveFind(db, { category: "Big ironwoods", name: "The old one", date: (y - 2) + "-05-20", place: "Sample Wash Trail", lat: 32.2069, lon: -110.6957, acc: 6, note: "Widest trunk I have seen. Purple with flowers in late May." });
+    saveFind(db, { category: "Night-blooming cereus", name: "Under the creosote", date: (y - 1) + "-06-30", place: "Sample Ridge", lat: 32.1987, lon: -110.7102, acc: 4, note: "Looks like a dead stick most of the year. Check at dusk in late June." });
+    saveFind(db, { category: "Big ironwoods", name: "Three trunks", date: (y - 1) + "-04-11", place: "Sample Ridge", lat: 32.1952, lon: -110.7149, acc: 7, note: "" });
+    db.finds.forEach((f, i) => { f.created = i; });
+    return db.finds;
+  }
+  const SAMPLE_HERE = { lat: 32.2052, lon: -110.7093 };
+
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
     ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth,
@@ -501,6 +516,6 @@
     categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
     bearing, compass, distanceText, awayText, listFinds,
     SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
-    csv, findsCsv, parseExif, sampleSightings,
+    csv, findsCsv, parseExif, sampleSightings, sampleFinds, SAMPLE_HERE,
   };
 });

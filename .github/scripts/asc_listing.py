@@ -197,6 +197,16 @@ def main():
     version = editable[0]
     vid = version["id"]
     version_string = version["attributes"].get("versionString")
+    if want and want != version_string and len(versions) == 1:
+        # A brand-new app: Apple made its first version as 1.0, but the builds carry another number.
+        try:
+            call("PATCH", f"/appStoreVersions/{vid}", {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"versionString": want}}})
+            done.append(f"First version renamed from {version_string} to {want}")
+            print(f"OK: First version renamed from {version_string} to {want}")
+            version_string = want
+        except ApiError as e:
+            failed.append(f"Renaming the first version to {want}: {e}")
+            print(f"::warning::Could not rename the first version to {want}: {e}")
     first_version = len(versions) <= 1 and not done
 
     # ---- text on the version: description, keywords, promotional text, links

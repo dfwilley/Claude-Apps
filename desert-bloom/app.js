@@ -147,7 +147,7 @@
       <div class="card"><h2>Sample sightings</h2><p class="soft small">Made-up sightings over three years, to show what the calendar looks like once it fills in. They are marked "sample" and are never put in a backup or the spreadsheet.</p>
         <button class="btn" data-act="${hasSamples() ? "samples-off" : "samples-on"}" type="button">${hasSamples() ? "Remove the samples" : "Show sample sightings"}</button></div>
       <div class="card web-only"><h2>Put it on your Home Screen</h2><p class="soft small">In Safari, tap Share, then Add to Home Screen. It then opens like an app and works with no signal.</p></div>
-      <div class="card"><h2>About</h2><p>Desert Bloom Tracker ${esc(B.VERSION)}</p>
+      <div class="card"><h2>About</h2><p>Desert Bloom Tracker ${esc(B.VERSION)} · <a href="privacy.html">Privacy policy</a></p>
         <p class="soft small">The starter list of ${B.GUIDE.length} plants and their usual seasons is a general guide for the Tucson area, drawn from:</p>
         <ul class="small">${B.SOURCES.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("")}</ul>
         <p class="soft small">The QR codes are drawn with QR Code Generator by Kazuhiko Arase (MIT license). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.</p>
@@ -643,6 +643,7 @@
   (async function start() {
     try { db = B.cleanDB(await Store.loadDB()); } catch (e) { alert("Could not open your log: " + e.message); }
     if (window.__bloomDemo && !db.sightings.length) db.sightings = B.sampleSightings(today());
+    if (window.__bloomDemo && !db.finds.length) { db.finds = B.sampleFinds(today()); here = B.SAMPLE_HERE; }   // screenshot test only
     if (Store.persist) Store.persist();
     render();
     checkIncoming(); window.addEventListener("hashchange", checkIncoming);
