@@ -19,7 +19,7 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 20))
-        XCTAssertTrue(text(web, "Gather the parts").waitForExistence(timeout: 20), "the checklist loaded inside the app")
+        XCTAssertTrue(text(web, "FlightScnr Pi build").waitForExistence(timeout: 20), "the checklist loaded inside the app")
         sleep(1); snap(app, "1-setup")
 
         button(web, "Monitor").tap()
