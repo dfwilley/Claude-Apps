@@ -169,6 +169,51 @@ assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, 
   assert.ok(B.removeFind(d, f1.id)); assert.strictEqual(B.removeFind(d, f1.id), null); assert.strictEqual(d.finds.length, 3);
 }
 
+// ---------- sharing finds by QR code ----------
+{
+  const d = B.emptyDB();
+  B.saveFind(d, { category: "Crested saguaros", name: "Twin crest — by the “wash”", lat: 32.310004, lon: -110.820006, place: "Sabino Canyon", note: "Fan-shaped top,\neast side." });
+  B.saveFind(d, { category: "crested saguaros", name: "Roadside crest", lat: 32.34, lon: -110.82 });
+  B.saveFind(d, { category: "Big ironwoods", name: "No spot yet", note: "somewhere" });
+  const link = B.shareLink(d.finds);
+  assert.ok(link.url.startsWith(B.SHARE_URL + "#f=") && /^[A-Za-z0-9_-]+$/.test(link.url.split("#f=")[1]), "the list rides after the #, in plain letters and digits");
+  assert.deepStrictEqual([link.count, link.notes], [2, "full"], "a find with no saved spot is left out");
+  const got = B.readShare(link.url);
+  assert.deepStrictEqual(got, [
+    { category: "Crested saguaros", name: "Twin crest — by the “wash”", lat: 32.31, lon: -110.82001, note: "Fan-shaped top, east side.", place: "Sabino Canyon" },
+    { category: "Crested saguaros", name: "Roadside crest", lat: 32.34, lon: -110.82, note: "", place: "" }]);
+  assert.deepStrictEqual(B.readShare("#f=" + link.url.split("#f=")[1]), got, "the # part alone reads the same");
+  assert.deepStrictEqual(B.shareLink([]), { url: null, count: 0, notes: "full" });
+
+  // someone else's phone
+  const other = B.emptyDB();
+  assert.deepStrictEqual(B.importFinds(other, got), { added: 2, skipped: 0 });
+  assert.deepStrictEqual(other.finds.map((f) => [f.category, f.name, f.lat, f.note, f.date]), [["Crested saguaros", "Twin crest — by the “wash”", 32.31, "Fan-shaped top, east side. (Sabino Canyon)", ""], ["Crested saguaros", "Roadside crest", 32.34, "", ""]]);
+  assert.deepStrictEqual(B.importFinds(other, got), { added: 0, skipped: 2 }, "scanning the same code twice adds nothing");
+  assert.deepStrictEqual(B.importFinds(d, got), { added: 0, skipped: 2 }, "your own code adds nothing to your own list");
+
+  // fitting into one code: notes are shortened, then dropped, then it is too many
+  const many = B.emptyDB(), long = "Walk up the wash past the big boulder and look left. ".repeat(4);
+  for (let i = 0; i < 12; i++) B.saveFind(many, { category: i % 2 ? "Crested saguaros" : "Big ironwoods", name: "Plant number " + i, lat: 32.3 + i / 100, lon: -110.8, note: long });
+  const tight = B.shareLink(many.finds);
+  assert.ok(tight.url && tight.url.length <= B.SHARE_MAX); assert.strictEqual(tight.notes, "short");
+  assert.ok(B.readShare(tight.url).every((x) => x.note.endsWith("…") && x.note.length <= 90));
+  for (let i = 12; i < 22; i++) B.saveFind(many, { category: "Crested saguaros", name: "Plant number " + i, lat: 32.3 + i / 100, lon: -110.8, note: long });
+  const none = B.shareLink(many.finds);
+  assert.strictEqual(none.notes, "none"); assert.ok(none.url.length <= B.SHARE_MAX); assert.strictEqual(B.readShare(none.url).length, 22);
+  for (let i = 22; i < 40; i++) B.saveFind(many, { category: "Crested saguaros", name: "Plant number " + i, lat: 32.3 + i / 100, lon: -110.8 });
+  assert.strictEqual(B.shareLink(many.finds).url, null, "too many for one code");
+
+  // a code made by a stranger is checked like any other file
+  const enc = (o) => "#f=" + Buffer.from(JSON.stringify(o)).toString("base64url");
+  assert.strictEqual(B.readShare("#f=!!!"), null); assert.strictEqual(B.readShare("#f=abc"), null); assert.strictEqual(B.readShare(""), null); assert.strictEqual(B.readShare(enc({ c: "x", f: 3 })), null);
+  const odd = B.readShare(enc({ v: 1, c: ["<b>Cat</b>", ""], f: [[0, "ok", 32.1, -110.9], [0, "bad spot", 132, -110], [1, "no category", 32, -110], "junk", [5, "no such category", 32, -110], [0, "x".repeat(500), "32.2", "-110.5", "y".repeat(900)]] }));
+  assert.deepStrictEqual(odd.map((x) => [x.name.length, x.lat, x.note.length]), [[2, 32.1, 0], [80, 32.2, 300]]);
+  assert.strictEqual(odd[0].category, "<b>Cat</b>", "kept as plain text; the screens escape it");
+  assert.strictEqual(B.readShare(enc({ c: ["A"], f: Array.from({ length: 90 }, (_, i) => [0, "p" + i, 32, -110]) })).length, 40);
+  assert.strictEqual(B.mapsLink(32.31, -110.82, "Twin crest & co"), "https://maps.apple.com/?ll=32.310000,-110.820000&q=Twin%20crest%20%26%20co");
+}
+
 // ---------- sample sightings ----------
 const sample = B.sampleSightings("2026-12-04");
 assert.ok(sample.length > 30 && sample.every((s) => s.sample && s.date <= "2026-12-04" && B.validDate(s.date) && B.plantById(B.emptyDB(), s.plantId) && B.STAGE_NAME[s.stage]));

@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.1";
+  const VERSION = "1.2";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -357,6 +357,66 @@
     return list;
   }
 
+  // ---------- sharing finds by QR code ----------
+  // The plants ride inside a web link: everything after the # is the list itself, squeezed into letters and digits.
+  // A browser never sends that part to the web server, so the locations go only from one phone's screen to the
+  // other phone's camera. Photos and visits are left out; a code is kept to about 1,800 characters so it stays easy to scan.
+  const SHARE_URL = "https://dfwilley.github.io/Claude-Apps/desert-bloom/", SHARE_MAX = 1800, SHARE_MOST = 40;
+  function toB64u(str) { let bin = ""; for (const b of new TextEncoder().encode(str)) bin += String.fromCharCode(b); return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function fromB64u(s) { const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/")), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+  const clip = (s, n) => (s.length > n ? s.slice(0, Math.max(0, n - 1)).trimEnd() + (n > 0 ? "…" : "") : s);
+  function packFinds(list, noteMax) {
+    const cats = [], rows = [];
+    for (const f of list) {
+      let ci = cats.findIndex((c) => c.toLowerCase() === f.category.toLowerCase()); if (ci < 0) ci = cats.push(f.category) - 1;
+      const row = [ci, f.name, Number(f.lat.toFixed(5)), Number(f.lon.toFixed(5)), noteMax ? clip(tidy(f.note), noteMax) : "", f.place];
+      while (row.length > 4 && row[row.length - 1] === "") row.pop();
+      rows.push(row);
+    }
+    return toB64u(JSON.stringify({ v: 1, c: cats, f: rows }));
+  }
+  // The link for a code holding these finds. Finds with no saved spot are left out. Notes go in whole if they fit,
+  // then shortened, then not at all; if the list still does not fit, url is null.
+  function shareLink(list, max) {
+    const withSpot = list.filter((f) => f.lat != null).slice(0, SHARE_MOST);
+    if (!withSpot.length) return { url: null, count: 0, notes: "full" };
+    const hasNotes = withSpot.some((f) => tidy(f.note));
+    for (const [noteMax, notes] of [[300, "full"], [150, "short"], [90, "short"], [60, "short"], [40, "short"], [0, "none"]]) {
+      const url = SHARE_URL + "#f=" + packFinds(withSpot, noteMax);
+      const state = !hasNotes || (noteMax === 300 && withSpot.every((f) => tidy(f.note).length <= 300)) ? "full" : notes;
+      if (url.length <= (max || SHARE_MAX)) return { url, count: withSpot.length, notes: state };
+    }
+    return { url: null, count: withSpot.length, notes: "none" };
+  }
+  // Reads the list back out of a link (or just its # part). Anything odd is dropped: this text comes from a
+  // stranger's code, so it is checked the same way as a file being loaded.
+  function readShare(hash) {
+    const m = /(?:^|[#&])f=([A-Za-z0-9_-]+)/.exec(String(hash || "")); if (!m) return null;
+    let data; try { data = JSON.parse(fromB64u(m[1])); } catch (e) { return null; }
+    if (!data || !Array.isArray(data.c) || !Array.isArray(data.f)) return null;
+    const out = [];
+    for (const r of data.f.slice(0, SHARE_MOST)) {
+      if (!Array.isArray(r)) continue;
+      const pos = position({ lat: r[2], lon: r[3] }), category = tidy(data.c[r[0]]).slice(0, 60);
+      if (pos.lat == null || !category) continue;
+      out.push({ category, name: tidy(r[1]).slice(0, 80), lat: pos.lat, lon: pos.lon, note: tidy(r[4]).slice(0, 300), place: tidy(r[5]).slice(0, 80) });
+    }
+    return out.length ? out : null;
+  }
+  // Adds shared plants to the Finds. One already here (same category and name, within about 30 feet) is skipped.
+  function importFinds(db, list) {
+    let added = 0, skipped = 0;
+    for (const x of list) {
+      const dup = db.finds.some((f) => f.lat != null && f.category.toLowerCase() === x.category.toLowerCase() && f.name.toLowerCase() === x.name.toLowerCase() && miles(f.lat, f.lon, x.lat, x.lon) * 5280 < 30);
+      if (dup) { skipped++; continue; }
+      saveFind(db, { category: x.category, name: x.name, date: "", place: "", lat: x.lat, lon: x.lon, note: x.place && x.note ? x.note + " (" + x.place + ")" : x.note || x.place, photoIds: [], visits: [] });
+      added++;
+    }
+    return { added, skipped };
+  }
+  // A link that opens the Maps app with a pin at one spot.
+  function mapsLink(lat, lon, title) { return "https://maps.apple.com/?ll=" + lat.toFixed(6) + "," + lon.toFixed(6) + "&q=" + encodeURIComponent(title || "Plant"); }
+
   // ---------- sharing ----------
   function csv(db) {
     const q = (v) => { v = v == null ? "" : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -440,6 +500,7 @@
     seasons, seasonText, inSeason, guideFlags, guideText, plantCalendar, calendarRows, lookNow,
     categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
     bearing, compass, distanceText, awayText, listFinds,
+    SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
     csv, findsCsv, parseExif, sampleSightings,
   };
 });

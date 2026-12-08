@@ -127,7 +127,7 @@
     const list = B.listFinds(db, findCat, here);
     h += `<div class="card"><h2>Finds <span class="soft small">(${db.finds.length})</span></h2>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
-      <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}</div>
+      <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="share-open" type="button">▦ Share by QR code</button></div>
       ${here ? '<p class="soft small">Nearest first, with the distance and direction from where you were standing when you tapped the button.</p>' : ""}`;
     if (here || findCat) h += `<ul class="list">${list.map(findItem).join("")}</ul>`;
     else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(findItem).join("")}</ul>`;
@@ -150,6 +150,7 @@
       <div class="card"><h2>About</h2><p>Desert Bloom Tracker ${esc(B.VERSION)}</p>
         <p class="soft small">The starter list of ${B.GUIDE.length} plants and their usual seasons is a general guide for the Tucson area, drawn from:</p>
         <ul class="small">${B.SOURCES.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("")}</ul>
+        <p class="soft small">The QR codes are drawn with QR Code Generator by Kazuhiko Arase (MIT license). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.</p>
         <p class="soft small">Bloom times shift with rain and temperature, which is the reason to keep your own log. Please leave plants and flowers where they are; some, like the night-blooming cereus, are protected.</p></div>`;
   }
 
@@ -160,7 +161,7 @@
     const s = sheets[sheets.length - 1];
     sheetEl.hidden = !s; document.body.style.overflow = s ? "hidden" : "";
     if (!s) { sheetEl.innerHTML = ""; return; }
-    sheetEl.innerHTML = '<div class="in">' + { form: sheetForm, picker: sheetPicker, plant: sheetPlant, sighting: sheetSighting, newplant: sheetNewPlant, find: sheetFind, findform: sheetFindForm, visitform: sheetVisitForm, photo: sheetPhoto }[s.type](s) + "</div>";
+    sheetEl.innerHTML = '<div class="in">' + { form: sheetForm, picker: sheetPicker, plant: sheetPlant, sighting: sheetSighting, newplant: sheetNewPlant, share: sheetShare, shareone: sheetShareOne, incoming: sheetIncoming, find: sheetFind, findform: sheetFindForm, visitform: sheetVisitForm, photo: sheetPhoto }[s.type](s) + "</div>";
     fillPhotos(sheetEl);
     if (s.type === "form" && draft.previewURL) $("#preview").src = draft.previewURL;
     if (s.type === "visitform" && vdraft.previewURL) $("#preview").src = vdraft.previewURL;
@@ -237,7 +238,7 @@
   // ---------- finds: the pages ----------
   function mapLinks(lat, lon, title) {
     const ll = lat.toFixed(6) + "," + lon.toFixed(6);
-    return `<div class="row"><a class="btn" href="https://maps.apple.com/?ll=${ll}&q=${encodeURIComponent(title)}" target="_blank" rel="noopener">Show in Maps</a><a class="btn" href="https://maps.apple.com/?daddr=${ll}" target="_blank" rel="noopener">Directions</a></div>`;
+    return `<div class="row"><a class="btn" href="${esc(B.mapsLink(lat, lon, title))}" target="_blank" rel="noopener">Show in Maps</a><a class="btn" href="https://maps.apple.com/?daddr=${ll}" target="_blank" rel="noopener">Directions</a></div>`;
   }
   function sheetFind(s) {
     const f = db.finds.find((y) => y.id === s.id); if (!f) return bar("Find");
@@ -250,7 +251,8 @@
     else {
       h += s.locating ? "<p>Finding you…</p>" : here ? `<p class="away">${esc(B.awayText(here.lat, here.lon, f.lat, f.lon))}</p><p class="soft small">From where you were standing when you last tapped the button. Tap it again as you get closer.</p>` : "";
       h += `<button class="big primary" data-act="away" type="button" ${s.locating ? "disabled" : ""}>📍 ${here ? "Check again from here" : "How far from here?"}</button>
-        <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${mapLinks(f.lat, f.lon, title)}`;
+        <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${mapLinks(f.lat, f.lon, title)}
+        <button class="btn" data-act="share-one" type="button" style="margin-top:8px">▦ Share this spot by QR code</button>`;
     }
     h += `</div><div class="card"><h2>Visits</h2>`;
     h += visits.length ? `<ul class="list">${visits.map((v) => `<li class="visit">${v.photoId ? `<button class="vphoto" data-open-photo="${esc(v.photoId)}" type="button" aria-label="Photo from ${esc(B.longDate(v.date))}"><img class="thumb" alt="" data-photo="${esc(v.photoId)}_t"></button>` : ""}<div class="body"><b>${esc(B.longDate(v.date))}</b>${v.note ? `<p style="white-space:pre-wrap">${esc(v.note)}</p>` : ""}
@@ -259,6 +261,46 @@
       <div class="row"><button class="btn" data-act="edit-find" type="button">Edit</button><button class="btn danger" data-act="delete-find" type="button">Delete</button></div>`;
     return h;
   }
+  // ---------- sharing finds by QR code ----------
+  // The square code, always black on white so a camera can read it in dark mode too.
+  function qrSVG(text) {
+    const q = window.qrcode(0, "L"); q.addData(text, "Byte"); q.make();
+    const n = q.getModuleCount(), pad = 4; let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + pad} ${r + pad}h1v1h-1z`;
+    return `<svg class="qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + pad * 2} ${n + pad * 2}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  function sheetShare(s) {
+    const all = B.listFinds(db, "", null).map((x) => x.find), picked = all.filter((f) => s.ids.includes(f.id)), link = B.shareLink(picked);
+    let h = bar("Share by QR code") + `<p class="soft small">Tick the plants to share. The other person points their phone camera at the code and taps the link: a page opens listing these plants with a Maps button for each. They need no app, only a signal to open the page. Photos and visits are not included.</p>`;
+    if (!picked.length) h += `<div class="card"><p>Tick at least one plant below.</p></div>`;
+    else if (!link.url) h += `<div class="card"><p><b>Too many plants for one code.</b> Untick some, then share the rest with a second code.</p></div>`;
+    else h += `<div class="card qr-card">${qrSVG(link.url)}<p><b>${link.count} plant${link.count === 1 ? "" : "s"} in this code</b></p>
+      <p class="soft small">${link.notes === "short" ? "Your notes were shortened to fit. Untick some plants to send them whole." : link.notes === "none" ? "Your notes were left out to fit. Untick some plants to include them." : "With your notes."} Turn the screen brightness up if the camera has trouble.</p></div>`;
+    h += `<div class="row"><button class="btn" data-act="share-all" type="button">Tick all</button><button class="btn" data-act="share-none" type="button">Untick all</button></div><ul class="list">` +
+      all.map((f) => `<li><label class="item check"><input type="checkbox" data-share-id="${esc(f.id)}" ${s.ids.includes(f.id) ? "checked" : ""} ${f.lat == null ? "disabled" : ""}><span class="body"><span class="name">${esc(B.findTitle(f))}</span><span class="sub">${esc([f.name ? f.category : "", f.place, f.lat == null ? "no spot saved, can't be shared" : ""].filter(Boolean).join(" · "))}</span></span></label></li>`).join("") + "</ul>";
+    return h;
+  }
+  function sheetShareOne(s) {
+    const f = db.finds.find((y) => y.id === s.id); if (!f || f.lat == null) return bar("Share this spot");
+    return bar("Share this spot") + `<div class="card qr-card">${qrSVG(B.mapsLink(f.lat, f.lon, B.findTitle(f)))}<p><b>${esc(B.findTitle(f))}</b></p>
+      <p class="soft small">The other person points their phone camera at this code and taps the link. It opens their Maps app with a pin at this plant. It carries the spot and the name only, and works without opening a web page.</p></div>
+      <button class="btn" data-act="share-one-notes" type="button">Share it with your notes instead</button>`;
+  }
+  // What someone sees after scanning a code: the plants in it, each with Maps buttons, and a way to keep them.
+  function sheetIncoming(s) {
+    const n = s.list.length;
+    return bar("Plants shared with you") + `<p>${n === 1 ? "This plant location was" : "These " + n + " plant locations were"} shared with you by QR code. ${n === 1 ? "It is" : "They are"} on this phone only; nothing was sent anywhere.</p>
+      <button class="big primary" data-act="incoming-save" type="button">Save ${n === 1 ? "it" : "them"} on this phone</button>
+      <p class="soft small">Saving puts ${n === 1 ? "it" : "them"} under Finds on this page, where you can see how far away each plant is and in which direction.</p>` +
+      s.list.map((x) => `<div class="card"><p><span class="tag">${esc(x.category)}</span></p>${x.name ? `<p><b>${esc(x.name)}</b></p>` : ""}${x.place ? `<p>📍 ${esc(x.place)}</p>` : ""}${x.note ? `<p>${esc(x.note)}</p>` : ""}
+        <p class="small soft">${esc(B.coordText(x.lat, x.lon))}</p>${mapLinks(x.lat, x.lon, x.name || x.category)}</div>`).join("");
+  }
+  function checkIncoming() {
+    const list = B.readShare(location.hash); if (!list) return;
+    sheets = sheets.filter((s) => s.type !== "incoming"); openSheet({ type: "incoming", list });
+  }
+  function clearHash() { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* fine */ } }
+
   function sheetPhoto(s) { return bar("Photo") + `<img class="full-photo" alt="Photo" data-photo="${esc(s.id)}">`; }
 
   function startFindDraft(f) {
@@ -467,6 +509,7 @@
       case "log-plant": return startDraft(null, el.dataset.id);
       case "edit": return startDraft(db.sightings.find((s) => s.id === el.dataset.id));
       case "back":
+        if (top && top.type === "incoming") clearHash();
         if (top && top.type === "form") { if (draft && draft.previewURL) URL.revokeObjectURL(draft.previewURL); draft = null; }
         if (top && top.type === "findform") dropFindDraft();
         if (top && top.type === "visitform") dropVisitDraft();
@@ -493,6 +536,17 @@
         return render();
       }
       case "near-off": here = null; return render();
+      case "share-open": return openSheet({ type: "share", ids: B.listFinds(db, findCat, null).map((x) => x.find).filter((f) => f.lat != null).map((f) => f.id) });
+      case "share-all": top.ids = db.finds.filter((f) => f.lat != null).map((f) => f.id); return renderSheet();
+      case "share-none": top.ids = []; return renderSheet();
+      case "share-one": return openSheet({ type: "shareone", id: top.id });
+      case "share-one-notes": sheets.pop(); return openSheet({ type: "share", ids: [top.id] });
+      case "incoming-save": {
+        const r = B.importFinds(db, top.list); await save(); clearHash();
+        sheets = []; tab = "finds"; findCat = "";
+        toast(r.added ? `Saved ${r.added} plant${r.added === 1 ? "" : "s"}${r.skipped ? "; " + r.skipped + " you already had" : ""}.` : "You already had these.");
+        return render();
+      }
       case "new-visit": return startVisitDraft(top.id, null);
       case "edit-visit": return startVisitDraft(top.id, db.finds.find((f) => f.id === top.id).visits.find((v) => v.id === el.dataset.id));
       case "delete-visit": {
@@ -577,6 +631,11 @@
     else if (t.id === "plantSearch") { plantQuery = t.value; $("#plantList").innerHTML = plantListHTML(); }
   });
   document.addEventListener("change", (ev) => {
+    if (ev.target.dataset && ev.target.dataset.shareId) {
+      const s = sheets[sheets.length - 1], id = ev.target.dataset.shareId;
+      s.ids = ev.target.checked ? s.ids.concat(id) : s.ids.filter((x) => x !== id);
+      return renderSheet();
+    }
     if (ev.target.dataset && ev.target.dataset.act === "toggle-guide") { db.settings.showGuide = ev.target.checked; save(); render(); }
   });
 
@@ -586,6 +645,7 @@
     if (window.__bloomDemo && !db.sightings.length) db.sightings = B.sampleSightings(today());
     if (Store.persist) Store.persist();
     render();
+    checkIncoming(); window.addEventListener("hashchange", checkIncoming);
     if (Store.kind === "web" && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();
