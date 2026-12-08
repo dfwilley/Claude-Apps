@@ -1,0 +1,68 @@
+name: FlightScnrCompanion
+options:
+  bundleIdPrefix: com.dfwilley
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  FlightScnrCompanion:
+    type: application
+    platform: iOS
+    sources:
+      - path: FlightScnrCompanion
+      - path: ../../flightscnr-companion
+        type: folder
+        buildPhase: resources
+    info:
+      path: FlightScnrCompanion/Info.plist
+      properties:
+        CFBundleDisplayName: SCNR
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Flight SCNR Companion asks your FlightScnr Pi on the home Wi-Fi whether it is running.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dfwilley.flightscnrcompanion
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  FlightScnrCompanionTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [FlightScnrCompanionTests]
+    dependencies:
+      - target: FlightScnrCompanion
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  FlightScnrCompanionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [FlightScnrCompanionUITests]
+    dependencies:
+      - target: FlightScnrCompanion
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  FlightScnrCompanion:
+    build:
+      targets:
+        FlightScnrCompanion: all
+    test:
+      targets:
+        - FlightScnrCompanionTests
+        - FlightScnrCompanionUITests

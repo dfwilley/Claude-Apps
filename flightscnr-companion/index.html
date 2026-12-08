@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Flight SCNR Companion</title>
+  <meta name="description" content="Set up and look after a FlightScnr Pi round radar display from your phone: a step-by-step checklist with the commands to copy, quick links to the Pi's control page, and fixes for common problems.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SCNR">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#EEF3EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B110E" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>Flight SCNR Companion</h1>
+  </header>
+  <main id="app"></main>
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" data-tab="setup"><span aria-hidden="true">🧰</span>Setup</button>
+    <button type="button" data-tab="monitor"><span aria-hidden="true">📡</span>Monitor</button>
+    <button type="button" data-tab="fix"><span aria-hidden="true">🩹</span>Fix it</button>
+    <button type="button" data-tab="about"><span aria-hidden="true">ⓘ</span>About</button>
+  </nav>
+  <div id="toast" class="toast" hidden role="status"></div>
+  <noscript>Flight SCNR Companion needs JavaScript turned on.</noscript>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
