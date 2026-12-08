@@ -1,12 +1,13 @@
 import XCTest
 
+/// Headings are shown in capitals, so text is matched ignoring case.
 /// Opens the app, checks the cards load from inside it, and saves a screenshot of a few screens.
 final class ScreenshotTests: XCTestCase {
     func text(_ web: XCUIElement, _ part: String) -> XCUIElement {
-        web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+        web.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", part)).firstMatch
     }
     func button(_ web: XCUIElement, _ part: String) -> XCUIElement {
-        web.buttons.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+        web.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", part)).firstMatch
     }
     func snap(_ app: XCUIApplication, _ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
