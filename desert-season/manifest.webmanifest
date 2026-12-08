@@ -1,0 +1,16 @@
+{
+  "name": "Desert Season Cards",
+  "short_name": "Season Cards",
+  "description": "A card for each month showing what is happening in the Sonoran Desert around Tucson, with a safety tip for each.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F6EFE4",
+  "theme_color": "#B5532B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
