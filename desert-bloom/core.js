@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.2";
+  const VERSION = "1.3";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -361,7 +361,7 @@
   // The plants ride inside a web link: everything after the # is the list itself, squeezed into letters and digits.
   // A browser never sends that part to the web server, so the locations go only from one phone's screen to the
   // other phone's camera. Photos and visits are left out; a code is kept to about 1,800 characters so it stays easy to scan.
-  const SHARE_URL = "https://dfwilley.github.io/Claude-Apps/desert-bloom/", SHARE_MAX = 1800, SHARE_MOST = 40;
+  const SHARE_URL = "https://sonorablooms.pages.dev/", SHARE_MAX = 1800, SHARE_MOST = 40;
   function toB64u(str) { let bin = ""; for (const b of new TextEncoder().encode(str)) bin += String.fromCharCode(b); return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   function fromB64u(s) { const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/")), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
   const clip = (s, n) => (s.length > n ? s.slice(0, Math.max(0, n - 1)).trimEnd() + (n > 0 ? "…" : "") : s);

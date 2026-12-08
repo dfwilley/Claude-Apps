@@ -2,9 +2,9 @@
   "bundleId": "com.dfwilley.sonorablooms",
   "locale": "en-US",
   "subtitle": "Sonoran wildflower bloom log",
-  "privacyPolicyUrl": "https://dfwilley.github.io/Claude-Apps/desert-bloom/privacy.html",
-  "supportUrl": "https://dfwilley.github.io/Claude-Apps/desert-bloom/",
-  "marketingUrl": "https://dfwilley.github.io/Claude-Apps/desert-bloom/",
+  "privacyPolicyUrl": "https://sonorablooms.pages.dev/privacy.html",
+  "supportUrl": "https://sonorablooms.pages.dev/",
+  "marketingUrl": "https://sonorablooms.pages.dev/",
   "primaryCategory": "REFERENCE",
   "secondaryCategory": "TRAVEL",
   "promotionalText": "Log what is blooming in the Sonoran Desert, watch your own bloom calendar fill in year by year, and save the spot of a plant worth finding again.",
@@ -70,7 +70,7 @@
       }
     ]
   },
-  "version": "1.2",
+  "version": "1.3",
   "whatsNew": [
     "First App Store version."
   ]
