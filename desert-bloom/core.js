@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.3";
+  const VERSION = "1.4";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -122,7 +122,19 @@
   }
 
   // ---------- the database ----------
-  function emptyDB() { return { version: 1, sightings: [], plants: [], places: [], finds: [], settings: { showGuide: true } }; }
+  // "share" is this device's part in sharing: the id and secret key it made up for itself (so only it can change
+  // the plants it shared), the name shown with them, the day the rules were agreed to, people whose plants are
+  // hidden here, and shared plants deleted while there was no signal (still to be taken off the shared list).
+  function emptyShare() { return { id: "", key: "", name: "", agreed: "", hidden: [], gone: [] }; }
+  function emptyDB() { return { version: 1, sightings: [], plants: [], places: [], finds: [], settings: { showGuide: true }, share: emptyShare() }; }
+  function cleanShare(x) {
+    const s = emptyShare(); if (!x || typeof x !== "object") return s;
+    if (/^[A-Za-z0-9]{16,40}$/.test(x.id) && /^[A-Za-z0-9]{20,80}$/.test(x.key)) { s.id = x.id; s.key = x.key; }
+    s.name = tidy(x.name).slice(0, 30); s.agreed = validDate(x.agreed) ? x.agreed : "";
+    if (Array.isArray(x.hidden)) s.hidden = x.hidden.filter((o) => /^[A-Za-z0-9]{16,40}$/.test(o)).slice(0, 500);
+    if (Array.isArray(x.gone)) s.gone = x.gone.filter(remoteId).slice(0, 500);
+    return s;
+  }
   function cleanDB(x) {
     const db = emptyDB();
     if (!x || typeof x !== "object") return db;
@@ -135,6 +147,7 @@
     if (Array.isArray(x.places)) for (const p of x.places) if (p && p.name) db.places.push({ name: String(p.name), lat: isFinite(Number(p.lat)) && p.lat != null ? Number(p.lat) : null, lon: isFinite(Number(p.lon)) && p.lon != null ? Number(p.lon) : null });
     if (Array.isArray(x.finds)) for (const f of x.finds) { const c = cleanFind(f); if (c) db.finds.push(c); }
     if (x.settings && typeof x.settings === "object") db.settings.showGuide = x.settings.showGuide !== false;
+    db.share = cleanShare(x.share);
     return db;
   }
   function newId(prefix) { return prefix + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -272,6 +285,8 @@
   // of later visits (a dated note and one photo each).
   const tidy = (v) => String(v == null ? "" : v).trim().replace(/\s+/g, " ");
   const safeId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,70}$/.test(v);
+  // The name of something on the sharing service: two or three safe names joined by dots.
+  const remoteId = (v) => typeof v === "string" && v.length <= 220 && /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){1,2}$/.test(v);
   function position(o) {
     const lat = Number(o.lat), lon = Number(o.lon), ok = o.lat != null && o.lon != null && o.lat !== "" && o.lon !== "" && isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
     const acc = Number(o.acc);
@@ -282,7 +297,10 @@
     const pos = position(f), visits = [];
     if (Array.isArray(f.visits)) for (const v of f.visits) if (v && v.id && validDate(v.date)) visits.push({ id: String(v.id), date: v.date, note: String(v.note || ""), photoId: safeId(v.photoId) ? v.photoId : null });
     return { id: String(f.id), category: tidy(f.category), name: tidy(f.name), date: validDate(f.date) ? f.date : "", place: tidy(f.place), lat: pos.lat, lon: pos.lon, acc: pos.acc,
-      note: String(f.note || ""), photoIds: Array.isArray(f.photoIds) ? f.photoIds.filter(safeId) : [], visits, created: Number(f.created) || 0 };
+      note: String(f.note || ""), photoIds: Array.isArray(f.photoIds) ? f.photoIds.filter(safeId) : [], visits, created: Number(f.created) || 0,
+      // shared: on the list everyone sees since that day; "sent" is false while a change has not reached it yet.
+      // from: the shared plant this one was copied from, so it is not copied twice.
+      shared: f.shared && validDate(f.shared.at) ? { at: f.shared.at, sent: f.shared.sent === true } : null, from: remoteId(f.from) ? f.from : "" };
   }
   // The categories in use, A to Z, with how many finds each holds. "crested saguaros" and "Crested Saguaros" are the same category.
   function categories(db) {
@@ -301,6 +319,7 @@
     const same = db.finds.find((x) => x.id !== f.id && x.category.toLowerCase() === category.toLowerCase());
     if (same) category = same.category;
     const rec = cleanFind(Object.assign({}, f, { id: f.id || newId("f"), category, note: String(f.note || "").trim(), created: f.created || Date.now() }));
+    if (rec.shared && !f.keepSent) rec.shared.sent = false;   // an edit has to be sent again
     const i = db.finds.findIndex((x) => x.id === rec.id);
     if (i >= 0) db.finds[i] = rec; else db.finds.push(rec);
     rememberPlace(db, rec.place, rec.lat, rec.lon);
@@ -318,11 +337,14 @@
     const rec = { id: v.id || newId("v"), date: v.date, note, photoId };
     const i = f.visits.findIndex((x) => x.id === rec.id);
     if (i >= 0) f.visits[i] = rec; else f.visits.push(rec);
+    if (f.shared) f.shared.sent = false;
     return rec;
   }
   function removeVisit(db, findId, visitId) {
     const f = db.finds.find((x) => x.id === findId); if (!f) return null;
-    const i = f.visits.findIndex((x) => x.id === visitId); return i >= 0 ? f.visits.splice(i, 1)[0] : null;
+    const i = f.visits.findIndex((x) => x.id === visitId); if (i < 0) return null;
+    if (f.shared) f.shared.sent = false;
+    return f.visits.splice(i, 1)[0];
   }
   function sortedVisits(f) { return f.visits.slice().sort((a, b) => b.date.localeCompare(a.date)); }
 
@@ -414,6 +436,54 @@
     }
     return { added, skipped };
   }
+  // ---------- sharing through the sharing service (plants with photos) ----------
+  // The service is a small program beside the web pages (_worker.js). It holds only what someone chose to share:
+  // the list every app user can see, and links with photos that work for 30 days for people with no app.
+  const API = SHARE_URL + "api";
+  const photoLink = (id) => API + "/photos/" + id;
+  // What is sent for one plant: no ids of this device except the photo names.
+  function shareBody(f) {
+    return { category: f.category, name: f.name, date: f.date, place: f.place, lat: f.lat, lon: f.lon, acc: f.acc, note: f.note, photoIds: f.photoIds.slice(),
+      visits: sortedVisits(f).reverse().map((v) => ({ date: v.date, note: v.note, photoId: v.photoId })) };
+  }
+  // A plant that came from the service. It was typed by a stranger, so it is checked like a file being loaded.
+  function cleanRemote(x) {
+    if (!x || !remoteId(x.id) || !tidy(x.category)) return null;
+    const pos = position(x), visits = [];
+    if (Array.isArray(x.visits)) for (const v of x.visits.slice(0, 40)) if (v && validDate(v.date)) visits.push({ date: v.date, note: String(v.note || "").slice(0, 800), photoId: remoteId(v.photoId) ? v.photoId : null });
+    return { id: x.id, owner: /^[A-Za-z0-9]{16,40}$/.test(x.owner) ? x.owner : "", by: tidy(x.by).slice(0, 30), updated: Number(x.updated) || 0,
+      category: tidy(x.category).slice(0, 60), name: tidy(x.name).slice(0, 80), date: validDate(x.date) ? x.date : "", place: tidy(x.place).slice(0, 80),
+      lat: pos.lat, lon: pos.lon, acc: pos.acc, note: String(x.note || "").slice(0, 1500), photoIds: Array.isArray(x.photoIds) ? x.photoIds.filter(remoteId).slice(0, 12) : [], visits };
+  }
+  function cleanRemoteList(list) { return Array.isArray(list) ? list.map(cleanRemote).filter(Boolean) : []; }
+  // The shared list as shown: people you have hidden are left out; nearest first when you have said where you are.
+  function listRemote(list, category, here, hidden) {
+    const key = tidy(category).toLowerCase(), out = list.filter((f) => !(hidden || []).includes(f.owner) && (!key || f.category.toLowerCase() === key))
+      .map((f) => ({ find: f, miles: here && f.lat != null ? miles(here.lat, here.lon, f.lat, f.lon) : null }));
+    if (here) out.sort((a, b) => (a.miles == null) - (b.miles == null) || a.miles - b.miles || findTitle(a.find).localeCompare(findTitle(b.find)));
+    else out.sort((a, b) => a.find.category.localeCompare(b.find.category) || findTitle(a.find).localeCompare(findTitle(b.find)) || b.find.updated - a.find.updated);
+    return out;
+  }
+  function remoteCategories(list, hidden) { return categories({ finds: list.filter((f) => !(hidden || []).includes(f.owner)) }); }
+  // Copies a shared plant into your own Finds. photoMap gives the name each of its photos was saved under here.
+  // Returns null if you already have it (copied before, or the same category and name within about 30 feet).
+  function keepRemote(db, x, photoMap) {
+    photoMap = photoMap || {};
+    const dup = db.finds.some((f) => f.from === x.id || (x.lat != null && f.lat != null && f.category.toLowerCase() === x.category.toLowerCase() && f.name.toLowerCase() === x.name.toLowerCase() && miles(f.lat, f.lon, x.lat, x.lon) * 5280 < 30));
+    if (dup) return null;
+    const rec = saveFind(db, { category: x.category, name: x.name, date: x.date, place: x.place, lat: x.lat, lon: x.lon, acc: x.acc, note: x.note + (x.by ? (x.note ? "\n" : "") + "Shared by " + x.by + "." : ""),
+      photoIds: x.photoIds.map((p) => photoMap[p]).filter(Boolean), visits: [], from: x.id });
+    for (const v of x.visits) { const photoId = v.photoId && photoMap[v.photoId] ? photoMap[v.photoId] : null; if (v.note.trim() || photoId) saveVisit(db, rec.id, { date: v.date, note: v.note, photoId }); }
+    return rec;
+  }
+  const linkURL = (id) => SHARE_URL + "#s=" + id;
+  function readLink(hash) { const m = /(?:^|[#&])s=([A-Za-z0-9_-]{8,70})(?:$|&)/.exec(String(hash || "")); return m ? m[1] : null; }
+  // A made-up id and secret key for this device, from the browser's own random numbers.
+  function randomName(n) {
+    const u = new Uint8Array(n), abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"; crypto.getRandomValues(u);
+    let s = ""; for (const b of u) s += abc[b % 62]; return s;
+  }
+
   // A link that opens the Maps app with a pin at one spot.
   function mapsLink(lat, lon, title) { return "https://maps.apple.com/?ll=" + lat.toFixed(6) + "," + lon.toFixed(6) + "&q=" + encodeURIComponent(title || "Plant"); }
 
@@ -516,6 +586,7 @@
     categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
     bearing, compass, distanceText, awayText, listFinds,
     SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
+    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare,
     csv, findsCsv, parseExif, sampleSightings, sampleFinds, SAMPLE_HERE,
   };
 });

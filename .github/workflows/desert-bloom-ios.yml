@@ -19,7 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Test the bloom calendar rules
+      # The sharing service tests use the database built into Node 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the bloom calendar rules and the sharing service
         run: node tests/desert-bloom.test.js
 
       - name: Install XcodeGen

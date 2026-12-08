@@ -29,25 +29,30 @@
     "• Save the spot of a crested saguaro, a giant ironwood or anything else, under categories you name yourself",
     "• Each find holds a name, several photos, notes and a diary of later visits",
     "• To find it again: how far away it is and in which direction, a nearest-first list, and buttons that open Maps for a pin or directions",
-    "• Share finds by QR code with someone who does not have the app",
+    "",
+    "SHARE WHAT YOU FIND (OPTIONAL)",
+    "• Share a find with everyone who uses the app, and browse the plants other people have shared, nearest first",
+    "• Copy a shared plant, with its photos, into your own Finds",
+    "• Send finds to someone who has no app: a QR code with the locations, or a link that includes the photos and lasts 30 days",
+    "• Report a shared plant, or hide everything from one person",
     "",
     "YOURS TO KEEP",
     "• Backup to one file, and the log as a spreadsheet",
     "• Works with no signal on the trail",
     "",
     "PRIVATE BY DESIGN",
-    "No accounts, no ads, no tracking. Your log, photos and locations stay on your iPhone.",
+    "No accounts, no ads, no tracking. Your log, photos and locations stay on your iPhone. The only things that leave it are the finds you choose to share, when you tap a share button.",
     "",
     "The usual bloom seasons are a general guide for the Tucson area, drawn from public pages of the Arizona-Sonora Desert Museum and Saguaro National Park. This app is not affiliated with or endorsed by either. Please leave plants and flowers where they are."
   ],
   "reviewNotes": [
     "PURPOSE AND AUDIENCE: Sonora Blooms is a personal field log for hikers and plant lovers in the Sonoran Desert (Tucson, Arizona area). The user logs desert plants in flower with a photo, date, bloom stage and place, and over the years the app builds a personal bloom calendar. A second section, Finds, saves the location of single notable plants (for example a crested saguaro) so the user can find them again.",
-    "HOW TO USE THE MAIN FEATURES (no account, no login, no sample files needed):\n1. Launch the app. On the Log tab tap \"See it with sample sightings first\" to fill the app with made-up sightings (they are marked \"sample\" and can be removed in More).\n2. Tap \"Log a bloom\": optionally take or choose a photo, tap \"Tap to pick the plant\" and choose one, then Save.\n3. Calendar tab: tap any plant to see its page and year-by-year table.\n4. Finds tab: tap \"Save a plant to find again\". The app asks for location to mark the spot (you can refuse and still save). Type a category such as \"Crested saguaros\", a name, and Save. On the find's page, \"How far from here?\" shows distance and compass direction; \"Show in Maps\" and \"Directions\" open Apple Maps.\n5. Finds tab > \"Share by QR code\" draws a QR code holding the ticked finds. Scanning it with another phone's camera opens the app's web version (dfwilley.github.io/Claude-Apps/desert-bloom/) showing those finds. The data is in the part of the link after #, so it is not sent to any server.\n6. More tab: backup to a file, restore, and export to CSV.",
+    "HOW TO USE THE MAIN FEATURES (no account, no login, no sample files needed):\n1. Launch the app. On the Log tab tap \"See it with sample sightings first\" to fill the app with made-up sightings (they are marked \"sample\" and can be removed in More).\n2. Tap \"Log a bloom\": optionally take or choose a photo, tap \"Tap to pick the plant\" and choose one, then Save.\n3. Calendar tab: tap any plant to see its page and year-by-year table.\n4. Finds tab: tap \"Save a plant to find again\". The app asks for location to mark the spot (you can refuse and still save). Type a category such as \"Crested saguaros\", a name, and Save. On the find's page, \"How far from here?\" shows distance and compass direction; \"Show in Maps\" and \"Directions\" open Apple Maps.\n5. Finds tab > \"Share by QR code\" draws a QR code holding the ticked finds. Scanning it with another phone's camera opens the app's web version (sonorablooms.pages.dev) showing those finds. The data is in the part of the link after #, so it is not sent to any server.\n6. Sharing with everyone (user-generated content): on a find's page tap \"Share with everyone\". The first time, the sharing rules are shown and must be agreed to. The find then appears under Finds > \"Shared by everyone\", which any user can browse. Open a shared plant there to see \"Copy it into my Finds\", \"Report this plant\" and \"Hide everything from [person]\". \"Stop sharing\" on your own find removes it.\n7. Finds tab > \"Share by QR code or link\" > \"Make a link with photos\" uploads a copy of the ticked finds and shows a link that opens the web version with those plants and photos, for 30 days.\n8. More tab: backup to a file, restore, export to CSV, and the sharing settings.",
     "PERMISSIONS: Location (when in use) is requested only when the user taps a location button, starts a new find, or asks for the distance to a find. Camera and photo library are used only when the user adds a photo. All are optional; the app works without them.",
-    "EXTERNAL SERVICES: none. No server, no accounts or authentication, no analytics, no advertising, no payment processor, no AI service. All data is stored in the app's Documents folder on the device. The app's screens are bundled inside the app and load with no network connection. The only things that leave the app are user-initiated: links that open Apple Maps, links to the two source websites on the About screen, the share sheet for backup and CSV files, and the QR code shown on screen.",
+    "EXTERNAL SERVICES: one, the app's own sharing service at sonorablooms.pages.dev/api, run by the developer on Cloudflare (Pages with a D1 database). It is contacted only when the user shares a find, opens the \"Shared by everyone\" list, or makes a link with photos. There are no accounts or authentication: each install makes up a random id and secret key so that only that device can change or remove what it shared. No analytics, no advertising, no payment processor, no AI service. Everything else is stored in the app's Documents folder on the device, the app's screens are bundled inside the app, and every feature except sharing works with no network connection. Other things that leave the app are user-initiated: links that open Apple Maps, links to the two source websites on the About screen, the share sheet for backup and CSV files, and the QR code shown on screen.",
     "REGIONS: the app works in every region. It is in English. The starter plant list and usual bloom seasons are for the Sonoran Desert around Tucson, Arizona; users elsewhere can add their own plants.",
     "THIRD-PARTY MATERIAL: the usual bloom months are general facts summarized from public pages of the Arizona-Sonora Desert Museum and Saguaro National Park (National Park Service), credited with links on the About screen; no text or images are copied from them and no affiliation is claimed. QR codes are drawn with the open-source QR Code Generator by Kazuhiko Arase (MIT license), credited on the About screen. The icon and all other content were made for the app.",
-    "ACCOUNTS, USER-GENERATED CONTENT, PAID CONTENT: none. There is no account creation, no content is shared with other users through any service, and there are no paid features or in-app purchases."
+    "USER-GENERATED CONTENT (Guideline 1.2): users can share finds (text, location and photos of plants) on a list visible to all users. Safeguards: (1) the sharing rules must be agreed to before the first share or the first look at the list, and they state that objectionable content and abusive users are not tolerated; (2) the service refuses text containing web links or a list of offensive words; (3) every shared plant has a \"Report this plant\" button, and a plant reported by two users is hidden from everyone until reviewed; (4) every shared plant has \"Hide everything from [person]\", which blocks that user's content on the device; (5) the developer reviews reports within 24 hours, removes offending content and blocks the device that shared it from sharing again; (6) contact: the support URL and github.com/dfwilley/Claude-Apps/issues, also given in the privacy policy.\nACCOUNTS AND PAID CONTENT: none. There is no account creation or login, and there are no paid features or in-app purchases."
   ],
   "screenshots": {
     "order": [
@@ -70,7 +75,7 @@
       }
     ]
   },
-  "version": "1.3",
+  "version": "1.4",
   "whatsNew": [
     "First App Store version."
   ]

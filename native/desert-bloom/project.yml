@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.3"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "1.4"
+    CURRENT_PROJECT_VERSION: "5"
 targets:
   DesertBloom:
     type: application
@@ -27,9 +27,9 @@ targets:
         UILaunchScreen:
           UIColorName: AccentColor
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSCameraUsageDescription: Sonora Blooms uses the camera to photograph the plants you log and the plants you save to find again. The photos stay on this iPhone.
-        NSPhotoLibraryUsageDescription: Sonora Blooms can use photos you've already taken of plants in flower. They stay on this iPhone.
-        NSLocationWhenInUseUsageDescription: Sonora Blooms saves where a plant is when you log it or save it to find again, and shows how far you are from a saved plant when you ask. Your location stays on this iPhone.
+        NSCameraUsageDescription: Sonora Blooms uses the camera to photograph the plants you log and the plants you save to find again. The photos stay on this iPhone unless you choose to share a plant.
+        NSPhotoLibraryUsageDescription: Sonora Blooms can use photos you've already taken of plants in flower. They stay on this iPhone unless you choose to share a plant.
+        NSLocationWhenInUseUsageDescription: Sonora Blooms saves where a plant is when you log it or save it to find again, and shows how far you are from a saved plant when you ask. A saved spot leaves this iPhone only if you choose to share that plant.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false

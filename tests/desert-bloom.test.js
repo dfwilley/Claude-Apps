@@ -214,6 +214,46 @@ assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, 
   assert.strictEqual(B.mapsLink(32.31, -110.82, "Twin crest & co"), "https://maps.apple.com/?ll=32.310000,-110.820000&q=Twin%20crest%20%26%20co");
 }
 
+// ---------- sharing through the sharing service: the app's side ----------
+{
+  const d = B.emptyDB(), f = B.saveFind(d, { category: "Crested saguaros", name: "Twin crest", date: "2026-03-14", place: "Wash Trail", lat: 32.3, lon: -110.8, acc: 5, note: "Two lobes.", photoIds: ["pabc"] });
+  B.saveVisit(d, f.id, { date: "2026-05-01", note: "In flower.", photoId: "pvis" });
+  assert.strictEqual(f.shared, null); assert.strictEqual(f.from, "");
+  const body = B.shareBody(f);
+  assert.deepStrictEqual(Object.keys(body).sort(), ["acc", "category", "date", "lat", "lon", "name", "note", "photoIds", "place", "visits"], "only the plant itself is sent");
+  assert.deepStrictEqual(body.visits, [{ date: "2026-05-01", note: "In flower.", photoId: "pvis" }]);
+  // an edit to a shared plant has to be sent again
+  f.shared = { at: "2026-12-08", sent: true };
+  assert.strictEqual(B.saveFind(d, Object.assign({}, f, { note: "Changed." })).shared.sent, false);
+  d.finds[0].shared.sent = true; B.saveVisit(d, f.id, { date: "2026-06-01", note: "Fruit." }); assert.strictEqual(d.finds[0].shared.sent, false);
+  d.finds[0].shared.sent = true; B.removeVisit(d, f.id, d.finds[0].visits[0].id); assert.strictEqual(d.finds[0].shared.sent, false);
+  // the device's sharing details survive a backup; junk does not
+  d.share = { id: "A".repeat(20), key: "b".repeat(40), name: "  Dana   W ", agreed: "2026-12-08", hidden: ["C".repeat(20), "../x"], gone: ["own.f-1", "bad id"] };
+  const back = B.cleanDB(JSON.parse(JSON.stringify(d)));
+  assert.deepStrictEqual(back.share, { id: "A".repeat(20), key: "b".repeat(40), name: "Dana W", agreed: "2026-12-08", hidden: ["C".repeat(20)], gone: ["own.f-1"] });
+  assert.deepStrictEqual(back.finds[0].shared, { at: "2026-12-08", sent: false });
+  assert.deepStrictEqual(B.cleanDB({ share: { id: "short", key: "x" } }).share, B.emptyShare());
+  // what comes back from the service is checked like a stranger's file
+  const got = B.cleanRemoteList([{ id: "own.f-1", owner: "O".repeat(20), by: "Dana", updated: 5, category: "<b>Cat</b>", name: "n".repeat(200), lat: 32.3, lon: -110.8, note: "x", photoIds: ["own.f-1.pabc", "../../etc", "nodots"], visits: [{ date: "2026-05-01", note: "v", photoId: "own.f-1.pvis" }, { date: "junk" }] },
+    { id: "bad id", category: "A" }, { id: "own.f-2", category: "" }, null, { id: "own.f-3", owner: "<script>", category: "Big ironwoods", lat: 500, lon: 2 }]);
+  assert.strictEqual(got.length, 2);
+  assert.deepStrictEqual(got[0].photoIds, ["own.f-1.pabc"]); assert.strictEqual(got[0].name.length, 80); assert.strictEqual(got[0].visits.length, 1);
+  assert.strictEqual(got[1].owner, ""); assert.strictEqual(got[1].lat, null);
+  assert.strictEqual(B.photoLink("own.f-1.pabc_t"), "https://sonorablooms.pages.dev/api/photos/own.f-1.pabc_t");
+  assert.strictEqual(B.listRemote(got, "", null, ["O".repeat(20)]).length, 1, "a hidden person's plants are left out");
+  assert.strictEqual(B.listRemote(got, "crested", null, []).length, 0); assert.strictEqual(B.remoteCategories(got, []).length, 2);
+  assert.strictEqual(B.listRemote(got, "", { lat: 32.3, lon: -110.8 }, [])[0].find.id, "own.f-1", "nearest first, no spot last");
+  // copying a shared plant into your own Finds
+  const mine = B.emptyDB(), kept = B.keepRemote(mine, got[0], { "own.f-1.pabc": "p1", "own.f-1.pvis": "p2" });
+  assert.deepStrictEqual(kept.photoIds, ["p1"]); assert.strictEqual(kept.from, "own.f-1"); assert.ok(kept.note.endsWith("Shared by Dana.")); assert.strictEqual(kept.shared, null);
+  assert.deepStrictEqual(mine.finds[0].visits.map((v) => [v.date, v.photoId]), [["2026-05-01", "p2"]]);
+  assert.strictEqual(B.keepRemote(mine, got[0], {}), null, "not copied twice");
+  // links
+  assert.strictEqual(B.readLink(B.linkURL("AbC123xyz_-9")), "AbC123xyz_-9"); assert.strictEqual(B.readLink("#f=abc"), null); assert.strictEqual(B.readLink("#s=<script>"), null);
+  assert.strictEqual(B.readShare(B.linkURL("AbC123xyz")), null);
+  assert.ok(/^[A-Za-z0-9]{20}$/.test(B.randomName(20)) && B.randomName(20) !== B.randomName(20));
+}
+
 // ---------- sample sightings ----------
 const sample = B.sampleSightings("2026-12-04");
 assert.ok(sample.length > 30 && sample.every((s) => s.sample && s.date <= "2026-12-04" && B.validDate(s.date) && B.plantById(B.emptyDB(), s.plantId) && B.STAGE_NAME[s.stage]));
@@ -264,4 +304,120 @@ if (fs.existsSync(path.join(dir, "sw.js"))) {
   for (const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) assert.ok(list.includes(m[1]), "index.html uses " + m[1] + " but sw.js does not keep it");
   assert.ok(fs.readFileSync(path.join(dir, "app.js"), "utf8").length > 1000);
 }
-console.log("desert-bloom: all tests passed (" + B.GUIDE.length + " starter plants)");
+// ---------- the sharing service (_worker.js), run against a stand-in for Cloudflare's database ----------
+// Needs Node 22 (its built-in SQLite). On an older Node this part is skipped with a note.
+async function serviceTests() {
+  let sqlite, worker;
+  try { sqlite = require("node:sqlite"); worker = (await import(require("url").pathToFileURL(path.join(dir, "_worker.js")).href)).default; }
+  catch (e) { console.log("desert-bloom: sharing service tests SKIPPED (needs Node 22): " + e.message); return false; }
+  function fakeD1() {
+    const s = new sqlite.DatabaseSync(":memory:");
+    const stmt = (sql, args) => ({
+      bind: (...a) => { for (const x of a) if (x === undefined) throw new Error("D1 refuses undefined"); return stmt(sql, a.map((x) => (x instanceof ArrayBuffer ? new Uint8Array(x) : x))); },
+      async first() { return s.prepare(sql).get(...args) || null; },
+      async all() { return { results: s.prepare(sql).all(...args) }; },
+      async run() { const r = s.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+    });
+    return { prepare: (sql) => stmt(sql, []), async batch(list) { const out = []; for (const x of list) out.push(await x.run()); return out; } };
+  }
+  const env = { DB: fakeD1(), ADMIN_KEY: "owner-secret-key-123", ASSETS: { fetch: async () => new Response("the web page") } };
+  const ask = async (method, p, who, body, raw) => {
+    const headers = {}; if (who) headers.Authorization = "Bearer " + who;
+    const r = await worker.fetch(new Request("https://sonorablooms.pages.dev" + p, { method, headers, body: raw || (body ? JSON.stringify(body) : undefined) }), env);
+    const type = r.headers.get("Content-Type") || "";
+    return { status: r.status, data: type.includes("json") ? await r.json() : null, bytes: type.includes("jpeg") ? new Uint8Array(await r.arrayBuffer()) : null, headers: r.headers, text: type.includes("json") || type.includes("jpeg") ? null : await r.text() };
+  };
+  const ann = "A".repeat(20) + "." + "a".repeat(40), bob = "B".repeat(20) + "." + "b".repeat(40), cat = "C".repeat(20) + "." + "c".repeat(40), A = "A".repeat(20);
+  const jpeg = (n) => { const u = new Uint8Array(n); u[0] = 0xFF; u[1] = 0xD8; u[n - 1] = 7; return u; };
+  const plant = { category: " Crested  saguaros ", name: "Twin crest", date: "2026-03-14", place: "Wash Trail", lat: 32.3000004, lon: -110.8, acc: 5.4, note: "Two lobes.", photoIds: ["p1"], visits: [{ date: "2026-05-01", note: "In flower.", photoId: "p2" }, { date: "junk", note: "x" }], secret: "not kept" };
+
+  // ordinary pages are untouched, and nothing works until the database is connected
+  assert.strictEqual((await ask("GET", "/index.html")).text, "the web page");
+  assert.strictEqual((await worker.fetch(new Request("https://x/api/finds"), { ASSETS: env.ASSETS })).status, 503);
+  assert.deepStrictEqual((await ask("GET", "/api/status")).data, { ok: true, ready: true });
+  assert.strictEqual((await ask("OPTIONS", "/api/finds")).headers.get("Access-Control-Allow-Origin"), "*");
+  assert.deepStrictEqual((await ask("GET", "/api/finds")).data, { finds: [] });
+
+  // sharing a plant needs the app's key, a category and a spot
+  assert.strictEqual((await ask("PUT", "/api/finds/f-1", null, { find: plant })).status, 401);
+  assert.strictEqual((await ask("PUT", "/api/finds/f-1", "nonsense", { find: plant })).status, 401);
+  assert.strictEqual((await ask("PUT", "/api/finds/f-1", ann, { find: Object.assign({}, plant, { lat: null }) })).status, 400);
+  assert.strictEqual((await ask("PUT", "/api/finds/f-1", ann, { find: Object.assign({}, plant, { note: "see www.example.com" }) })).status, 400);
+  assert.strictEqual((await ask("PUT", "/api/finds/f-1", ann, null, "{not json")).status, 400);
+  const put = await ask("PUT", "/api/finds/f-1", ann, { find: plant, name: "  Ann  " });
+  assert.strictEqual(put.status, 200); assert.strictEqual(put.data.id, A + ".f-1");
+  assert.deepStrictEqual(put.data.need, ["p1", "p1_t", "p2", "p2_t"].map((p) => A + ".f-1." + p), "asks for the photos it does not have");
+  const shown = (await ask("GET", "/api/finds")).data.finds;
+  assert.strictEqual(shown.length, 1);
+  assert.deepStrictEqual(shown[0], Object.assign({ id: A + ".f-1", owner: A, by: "Ann", updated: shown[0].updated },
+    { category: "Crested saguaros", name: "Twin crest", date: "2026-03-14", place: "Wash Trail", lat: 32.3, lon: -110.8, acc: 5, note: "Two lobes.", photoIds: [A + ".f-1.p1"], visits: [{ date: "2026-05-01", note: "In flower.", photoId: A + ".f-1.p2" }] }));
+  assert.strictEqual(B.cleanRemoteList(shown).length, 1, "the app accepts what the service sends");
+
+  // photos: only the sharer can send them, only ones the plant uses, only JPEGs of a sane size
+  assert.strictEqual((await ask("PUT", "/api/photos/" + A + ".f-1.p1", bob, null, jpeg(100))).status, 403);
+  assert.strictEqual((await ask("PUT", "/api/photos/" + A + ".f-1.p9", ann, null, jpeg(100))).status, 400);
+  assert.strictEqual((await ask("PUT", "/api/photos/" + A + ".f-1.p1", ann, null, new Uint8Array(50))).status, 400);
+  assert.strictEqual((await ask("PUT", "/api/photos/" + A + ".f-1.p1", ann, null, jpeg(1500001))).status, 413);
+  assert.strictEqual((await ask("PUT", "/api/photos/..%2Fx", ann, null, jpeg(10))).status, 400);
+  for (const p of ["p1", "p1_t", "p2", "p2_t"]) assert.strictEqual((await ask("PUT", "/api/photos/" + A + ".f-1." + p, ann, null, jpeg(300))).status, 200);
+  const pic = await ask("GET", "/api/photos/" + A + ".f-1.p1");
+  assert.strictEqual(pic.status, 200); assert.deepStrictEqual([pic.bytes.length, pic.bytes[0], pic.bytes[1], pic.bytes[299]], [300, 0xFF, 0xD8, 7]);
+  assert.strictEqual((await ask("GET", "/api/photos/" + A + ".f-1.nope")).status, 404);
+  // an edit keeps the photos still used and drops the rest
+  const edit = await ask("PUT", "/api/finds/f-1", ann, { find: Object.assign({}, plant, { photoIds: ["p1", "p3"], visits: [] }), name: "Ann" });
+  assert.deepStrictEqual(edit.data.need, [A + ".f-1.p3", A + ".f-1.p3_t"]);
+  assert.strictEqual((await ask("GET", "/api/photos/" + A + ".f-1.p2")).status, 404);
+  assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1, "an edit does not add a second copy");
+
+  // nobody else can change or remove it, and a stolen id without the key is refused
+  assert.strictEqual((await ask("DELETE", "/api/finds/" + A + ".f-1", bob)).status, 403);
+  assert.strictEqual((await ask("PUT", "/api/finds/f-1", A + "." + "z".repeat(40), { find: plant })).status, 403);
+  assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1);
+
+  // reports: one is noted, a second from someone else hides the plant; the same person twice counts once
+  await ask("POST", "/api/finds/" + A + ".f-1/report", bob, { reason: "not a plant" }); await ask("POST", "/api/finds/" + A + ".f-1/report", bob, { reason: "again" });
+  assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1);
+  await ask("POST", "/api/finds/" + A + ".f-1/report", cat, {});
+  assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 0, "hidden after two people report it");
+
+  // the owner's clean-up page
+  assert.strictEqual((await ask("GET", "/api/admin/finds", "wrong")).status, 403); assert.strictEqual((await ask("GET", "/api/admin/finds")).status, 403);
+  const seen = (await ask("GET", "/api/admin/finds", env.ADMIN_KEY)).data.finds;
+  assert.deepStrictEqual([seen[0].reports, seen[0].hidden, seen[0].list], [2, true, "everyone"]); assert.ok(seen[0].reasons.includes("again"));
+  await ask("POST", "/api/admin/act", env.ADMIN_KEY, { action: "keep", id: A + ".f-1" });
+  assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1, "kept: back on the list");
+
+  // a link with photos for someone with no app: unlisted, readable only with the link
+  await ask("PUT", "/api/finds/f-7", bob, { find: Object.assign({}, plant, { photoIds: [], visits: [] }), name: "Bob" });
+  const link = await ask("POST", "/api/links", bob, { finds: [Object.assign({}, plant, { name: "First" }), { category: "Big ironwoods", name: "No spot" }] });
+  assert.strictEqual(link.status, 200); assert.ok(/^[A-Za-z0-9]{22}$/.test(link.data.id)); assert.strictEqual(link.data.need.length, 4);
+  assert.ok(link.data.expires > Date.now() + 29 * 86400000 && link.data.expires < Date.now() + 31 * 86400000);
+  assert.strictEqual(B.readLink(B.linkURL(link.data.id)), link.data.id);
+  for (const rid of link.data.need) assert.strictEqual((await ask("PUT", "/api/photos/" + rid, bob, null, jpeg(200))).status, 200);
+  const opened = await ask("GET", "/api/links/" + link.data.id);
+  assert.deepStrictEqual(opened.data.finds.map((f) => [f.name, f.by, f.photoIds.length]), [["First", "Bob", 1], ["No spot", "Bob", 0]]);
+  assert.strictEqual((await ask("GET", "/api/photos/" + opened.data.finds[0].photoIds[0])).status, 200);
+  assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 2, "a link's plants are not on the list everyone sees");
+  assert.strictEqual((await ask("GET", "/api/links/pub")).status, 404); assert.strictEqual((await ask("GET", "/api/links/" + "x".repeat(22))).status, 404);
+  assert.strictEqual((await ask("POST", "/api/links", bob, { finds: [] })).status, 400);
+  assert.strictEqual((await ask("POST", "/api/links", bob, { finds: Array.from({ length: 41 }, () => plant) })).status, 400);
+  // a link past its date is gone, and is cleared away the next time anyone makes one
+  const realNow = Date.now; Date.now = () => realNow() + 31 * 86400000;
+  try {
+    assert.strictEqual((await ask("GET", "/api/links/" + link.data.id)).status, 404);
+    await ask("POST", "/api/links", cat, { finds: [plant] });
+    assert.strictEqual((await ask("GET", "/api/photos/" + link.data.need[0])).status, 404, "its photos are deleted too");
+  } finally { Date.now = realNow; }
+
+  // stop sharing; then blocking a person removes everything of theirs and refuses more
+  assert.strictEqual((await ask("DELETE", "/api/finds/" + A + ".f-1", ann)).status, 200);
+  assert.strictEqual((await ask("GET", "/api/photos/" + A + ".f-1.p1")).status, 404);
+  assert.deepStrictEqual((await ask("GET", "/api/finds")).data.finds.map((f) => f.by), ["Bob"]);
+  await ask("POST", "/api/admin/act", env.ADMIN_KEY, { action: "ban", owner: "B".repeat(20) });
+  assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 0);
+  assert.strictEqual((await ask("PUT", "/api/finds/f-8", bob, { find: plant })).status, 403);
+  assert.strictEqual((await ask("GET", "/api/nothing")).status, 404);
+  return true;
+}
+
+serviceTests().then((ran) => console.log("desert-bloom: all tests passed (" + B.GUIDE.length + " starter plants" + (ran ? ", sharing service included" : "") + ")")).catch((e) => { console.error(e); process.exit(1); });

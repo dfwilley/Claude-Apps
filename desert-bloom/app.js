@@ -10,6 +10,8 @@
   let db = B.emptyDB(), tab = "log", sheets = [], draft = null, showAll = false, plantQuery = "";
   // Finds: the category being shown, where you were standing when you last asked, and the forms being filled in.
   let findCat = "", here = null, fdraft = null, vdraft = null;
+  // Sharing: which list the Finds tab shows ("mine" or "all"), and the shared list as last fetched.
+  let findView = "mine", remote = null, remoteBusy = false, remoteErr = "", syncing = false;
 
   // ---------- small helpers ----------
   let toastTimer = null;
@@ -27,6 +29,9 @@
       Store.photoURL(id).then((u) => { if (u) img.src = u; }).catch(() => {});
     }
   }
+  // A photo of a plant: one of yours (kept on this device) or one on the sharing service (a name with dots in it).
+  const isRemote = (id) => String(id).includes(".");
+  const photoAttr = (id, small) => (isRemote(id) ? `src="${esc(B.photoLink(id + (small ? "_t" : "")))}" loading="lazy"` : `data-photo="${esc(id + (small ? "_t" : ""))}"`);
   function thumb(s, p) {
     return s.photoId ? `<img class="thumb" alt="" data-photo="${esc(s.photoId)}_t">` : `<span class="thumb sw" style="background:${B.COLORS[p.color]}55">🌸</span>`;
   }
@@ -114,12 +119,38 @@
     const f = x.find, ph = f.photoIds[0];
     const sub = [x.miles != null ? B.awayText(here.lat, here.lon, f.lat, f.lon) : "", f.name ? f.category : "", f.place, f.lat == null ? "no spot saved" : ""].filter(Boolean).join(" · ");
     return `<li><button class="item" data-open-find="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" data-photo="${esc(ph)}_t">` : '<span class="thumb sw">🌵</span>'}<span class="body">
-      <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
+      <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}${f.shared ? ' <span class="tag">shared</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
+  }
+  const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button">My finds</button><button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button">Shared by everyone</button></div>`;
+  function remoteItem(x) {
+    const f = x.find, ph = f.photoIds[0], mine = f.owner && f.owner === db.share.id;
+    const sub = [x.miles != null ? B.awayText(here.lat, here.lon, f.lat, f.lon) : "", f.name ? f.category : "", f.place, mine ? "" : f.by ? "from " + f.by : ""].filter(Boolean).join(" · ");
+    return `<li><button class="item" data-open-remote="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" ${photoAttr(ph, true)}>` : '<span class="thumb sw">🌵</span>'}<span class="body">
+      <span class="name">${esc(B.findTitle(f))}${mine ? ' <span class="tag">yours</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
+  }
+  // The list every app user can see. It is fetched when you open it and when you tap Refresh; it needs a signal.
+  function viewShared() {
+    let h = viewSwitch();
+    if (!db.share.agreed) return h + `<div class="card"><h2>Plants shared by everyone</h2><p>People who use Sonora Blooms can share plants worth seeing: the spot, photos and notes. You can look through them, see how far away each one is, and copy any of them into your own Finds.</p>
+      <p class="soft small">Looking at the list sends nothing about you. It needs a signal.</p><button class="big primary" data-act="rules-browse" type="button">See the shared plants</button></div>`;
+    if (!remote) return h + `<div class="card"><h2>Plants shared by everyone</h2><p>${remoteBusy ? "Fetching the list…" : esc(remoteErr || "Not fetched yet.")}</p>${remoteBusy ? "" : '<button class="btn" data-act="remote-load" type="button">Try again</button>'}</div>`;
+    const cats = B.remoteCategories(remote, db.share.hidden);
+    if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
+    const list = B.listRemote(remote, findCat, here, db.share.hidden);
+    h += `<div class="card"><h2>Shared by everyone <span class="soft small">(${B.listRemote(remote, "", null, db.share.hidden).length})</span></h2>
+      <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
+      <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="remote-load" type="button" ${remoteBusy ? "disabled" : ""}>${remoteBusy ? "Fetching…" : "↻ Refresh"}</button></div>
+      ${remoteErr ? `<p class="soft small">${esc(remoteErr)} Showing the list from earlier.</p>` : ""}`;
+    if (!list.length) h += `<p>${remote.length ? "Nothing to show here." : "Nobody has shared a plant yet. To share one of yours, open it under My finds and tap Share with everyone."}</p>`;
+    else if (here || findCat) h += `<ul class="list">${list.map(remoteItem).join("")}</ul>`;
+    else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(remoteItem).join("")}</ul>`;
+    return h + `<p class="soft small">To share one of yours, open it under My finds and tap Share with everyone.</p></div>`;
   }
   function viewFinds() {
+    if (findView === "all") return viewShared();
     const cats = B.categories(db);
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
-    let h = `<button class="big primary" data-act="new-find" type="button">＋ Save a plant to find again</button>`;
+    let h = `<button class="big primary" data-act="new-find" type="button">＋ Save a plant to find again</button>` + viewSwitch();
     if (!db.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
         <p>Stand at the plant and tap the button above. The ${Store.kind === "native" ? "iPhone" : "phone"} marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
@@ -127,7 +158,7 @@
     const list = B.listFinds(db, findCat, here);
     h += `<div class="card"><h2>Finds <span class="soft small">(${db.finds.length})</span></h2>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
-      <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="share-open" type="button">▦ Share by QR code</button></div>
+      <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="share-open" type="button">▦ Share by QR code or link</button></div>
       ${here ? '<p class="soft small">Nearest first, with the distance and direction from where you were standing when you tapped the button.</p>' : ""}`;
     if (here || findCat) h += `<ul class="list">${list.map(findItem).join("")}</ul>`;
     else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(findItem).join("")}</ul>`;
@@ -139,7 +170,8 @@
     const nf = db.finds.length, nc = B.categories(db).length;
     return `<div class="card"><h2>Your log</h2><p>${n} sighting${n === 1 ? "" : "s"} of ${plants} plant${plants === 1 ? "" : "s"}, ${photos} with a photo.</p>
         <p>${nf} plant${nf === 1 ? "" : "s"} saved to find again${nf ? `, in ${nc} categor${nc === 1 ? "y" : "ies"}` : ""}.</p>
-        <p class="soft small">Everything is kept on this ${Store.kind === "native" ? "iPhone" : "device"} only. Nothing is sent anywhere.</p></div>
+        <p class="soft small">Everything is kept on this ${Store.kind === "native" ? "iPhone" : "device"} only, except the plants you choose to share.</p></div>
+      <div class="card"><h2>Sharing</h2>${sharingSummary()}</div>
       <div class="card"><h2>Backup</h2><p class="soft small">A backup is one file with every sighting, every saved plant and all the photos. Save one now and then, to Files, iCloud Drive or Dropbox, in case the phone is lost or replaced.</p>
         <div class="row"><button class="btn" data-act="backup" type="button">Save a backup file</button><button class="btn" data-act="restore" type="button">Restore from a backup</button></div>
         <h3>Spreadsheet</h3><p class="soft small">The log as a CSV file (a plain table that opens in Excel): date, plant, stage, place, coordinates and notes.</p>
@@ -154,6 +186,15 @@
         <p class="soft small">Bloom times shift with rain and temperature, which is the reason to keep your own log. Please leave plants and flowers where they are; some, like the night-blooming cereus, are protected.</p></div>`;
   }
 
+  function sharingSummary() {
+    const n = db.finds.filter((f) => f.shared).length, waiting = db.finds.filter((f) => f.shared && !f.shared.sent).length + db.share.gone.length, hid = db.share.hidden.length;
+    if (!db.share.agreed) return `<p class="soft small">Nothing is shared. A plant under Finds can be shared with everyone who uses the app, or sent to one person by QR code or link; it leaves this ${Store.kind === "native" ? "iPhone" : "device"} only when you tap a share button.</p>`;
+    return `<p>${n} of your plants ${n === 1 ? "is" : "are"} on the list everyone can see${waiting ? `; ${waiting} change${waiting === 1 ? " is" : "s are"} waiting for a signal` : ""}.</p>
+      <label class="f" for="shName2">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName2" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="name-save" type="button">Save the name</button>${waiting ? '<button class="btn" data-act="sync-now" type="button">Send the waiting changes</button>' : ""}${hid ? `<button class="btn" data-act="unhide" type="button">Show the ${hid} ${hid === 1 ? "person" : "people"} I hid again</button>` : ""}</div>
+      <p class="soft small">To take a plant off the shared list, open it under Finds and tap Stop sharing. <a href="privacy.html">What sharing sends, and how to have it removed</a>.</p>`;
+  }
+
   // ---------- sheets (full-screen pages that slide over the tabs) ----------
   function openSheet(s) { sheets.push(s); renderSheet(); sheetEl.scrollTop = 0; }
   function closeSheet() { sheets.pop(); render(); }
@@ -161,7 +202,7 @@
     const s = sheets[sheets.length - 1];
     sheetEl.hidden = !s; document.body.style.overflow = s ? "hidden" : "";
     if (!s) { sheetEl.innerHTML = ""; return; }
-    sheetEl.innerHTML = '<div class="in">' + { form: sheetForm, picker: sheetPicker, plant: sheetPlant, sighting: sheetSighting, newplant: sheetNewPlant, share: sheetShare, shareone: sheetShareOne, incoming: sheetIncoming, find: sheetFind, findform: sheetFindForm, visitform: sheetVisitForm, photo: sheetPhoto }[s.type](s) + "</div>";
+    sheetEl.innerHTML = '<div class="in">' + { form: sheetForm, picker: sheetPicker, plant: sheetPlant, sighting: sheetSighting, newplant: sheetNewPlant, share: sheetShare, shareone: sheetShareOne, incoming: sheetIncoming, rules: sheetRules, remote: sheetRemote, find: sheetFind, findform: sheetFindForm, visitform: sheetVisitForm, photo: sheetPhoto }[s.type](s) + "</div>";
     fillPhotos(sheetEl);
     if (s.type === "form" && draft.previewURL) $("#preview").src = draft.previewURL;
     if (s.type === "visitform" && vdraft.previewURL) $("#preview").src = vdraft.previewURL;
@@ -254,6 +295,12 @@
         <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${mapLinks(f.lat, f.lon, title)}
         <button class="btn" data-act="share-one" type="button" style="margin-top:8px">▦ Share this spot by QR code</button>`;
     }
+    h += `</div><div class="card"><h2>Share with everyone</h2>`;
+    if (f.shared) h += `<p><b>On the shared list since ${esc(B.longDate(f.shared.at))}.</b> Everyone who uses Sonora Blooms can see this plant: its spot, photos, notes and visits.${f.shared.sent ? "" : " Your latest changes have not been sent yet."}</p>
+      <div class="row">${f.shared.sent ? "" : `<button class="btn" data-act="pub-send" type="button" ${s.busy ? "disabled" : ""}>${s.busy ? "Sending…" : "Send the changes now"}</button>`}<button class="btn danger" data-act="pub-stop" type="button" ${s.busy ? "disabled" : ""}>Stop sharing</button></div>`;
+    else if (f.lat == null) h += `<p class="soft small">A plant needs a saved spot before it can be shared.</p>`;
+    else h += `<p class="soft small">Puts this plant on a list that everyone who uses Sonora Blooms can see: its exact spot, photos, notes and visits. Please don't share plants on private land, or ones that could be dug up or damaged if many people knew where they are.</p>
+      <button class="btn" data-act="pub-share" type="button" ${s.busy ? "disabled" : ""}>${s.busy ? "Sending…" : "🌐 Share with everyone"}</button>`;
     h += `</div><div class="card"><h2>Visits</h2>`;
     h += visits.length ? `<ul class="list">${visits.map((v) => `<li class="visit">${v.photoId ? `<button class="vphoto" data-open-photo="${esc(v.photoId)}" type="button" aria-label="Photo from ${esc(B.longDate(v.date))}"><img class="thumb" alt="" data-photo="${esc(v.photoId)}_t"></button>` : ""}<div class="body"><b>${esc(B.longDate(v.date))}</b>${v.note ? `<p style="white-space:pre-wrap">${esc(v.note)}</p>` : ""}
         <div class="row"><button class="btn small" data-act="edit-visit" data-id="${esc(v.id)}" type="button">Edit</button><button class="btn small danger" data-act="delete-visit" data-id="${esc(v.id)}" type="button">Delete</button></div></div></li>`).join("")}</ul>` : `<p class="soft small">When you come back, add a visit: a dated note and a new photo, to see how the plant changes over the years.</p>`;
@@ -276,8 +323,13 @@
     else if (!link.url) h += `<div class="card"><p><b>Too many plants for one code.</b> Untick some, then share the rest with a second code.</p></div>`;
     else h += `<div class="card qr-card">${qrSVG(link.url)}<p><b>${link.count} plant${link.count === 1 ? "" : "s"} in this code</b></p>
       <p class="soft small">${link.notes === "short" ? "Your notes were shortened to fit. Untick some plants to send them whole." : link.notes === "none" ? "Your notes were left out to fit. Untick some plants to include them." : "With your notes."} Turn the screen brightness up if the camera has trouble.</p></div>`;
+    if (picked.length) h += s.link ? `<div class="card qr-card"><h2>Link with photos</h2>${qrSVG(s.link.url)}<p><b>${s.link.count} plant${s.link.count === 1 ? "" : "s"}, with photos, notes and visits</b></p>
+        <input type="text" readonly value="${esc(s.link.url)}" aria-label="The link"><div class="row" style="margin-top:8px;justify-content:center"><button class="btn" data-act="link-copy" type="button">Copy the link</button></div>
+        <p class="soft small">Scan the code or send the link by text or email. It opens a page with these plants and their photos; the person needs no app and cannot change anything. It works until ${esc(B.longDate(s.link.until))}, then the copy is deleted. Anyone who has the link can open it.</p></div>`
+      : `<div class="card"><h2>Or a link with photos</h2><p class="soft small">For someone with no app who should see the photos too. A copy of the ticked plants, with photos, notes and visits, is kept on the Sonora Blooms web page for 30 days, on no list; only someone with the link can open it.</p>
+        <button class="btn" data-act="link-make" type="button" ${s.busy ? "disabled" : ""}>${s.busy ? esc(s.busy) : "Make a link with photos"}</button></div>`;
     h += `<div class="row"><button class="btn" data-act="share-all" type="button">Tick all</button><button class="btn" data-act="share-none" type="button">Untick all</button></div><ul class="list">` +
-      all.map((f) => `<li><label class="item check"><input type="checkbox" data-share-id="${esc(f.id)}" ${s.ids.includes(f.id) ? "checked" : ""} ${f.lat == null ? "disabled" : ""}><span class="body"><span class="name">${esc(B.findTitle(f))}</span><span class="sub">${esc([f.name ? f.category : "", f.place, f.lat == null ? "no spot saved, can't be shared" : ""].filter(Boolean).join(" · "))}</span></span></label></li>`).join("") + "</ul>";
+      all.map((f) => `<li><label class="item check"><input type="checkbox" data-share-id="${esc(f.id)}" ${s.ids.includes(f.id) ? "checked" : ""} ${f.lat == null || s.busy ? "disabled" : ""}><span class="body"><span class="name">${esc(B.findTitle(f))}</span><span class="sub">${esc([f.name ? f.category : "", f.place, f.lat == null ? "no spot saved, can't be shared" : ""].filter(Boolean).join(" · "))}</span></span></label></li>`).join("") + "</ul>";
     return h;
   }
   function sheetShareOne(s) {
@@ -289,19 +341,126 @@
   // What someone sees after scanning a code: the plants in it, each with Maps buttons, and a way to keep them.
   function sheetIncoming(s) {
     const n = s.list.length;
-    return bar("Plants shared with you") + `<p>${n === 1 ? "This plant location was" : "These " + n + " plant locations were"} shared with you by QR code. ${n === 1 ? "It is" : "They are"} on this phone only; nothing was sent anywhere.</p>
+    return bar("Plants shared with you") + `<p>${n === 1 ? "This plant location was" : "These " + n + " plant locations were"} shared with you by ${s.remote ? "a link" : "QR code"}. ${s.remote ? "Opening the link sent nothing about you." : (n === 1 ? "It is" : "They are") + " on this phone only; nothing was sent anywhere."}</p>
       <button class="big primary" data-act="incoming-save" type="button">Save ${n === 1 ? "it" : "them"} on this phone</button>
       <p class="soft small">Saving puts ${n === 1 ? "it" : "them"} under Finds on this page, where you can see how far away each plant is and in which direction.</p>` +
-      s.list.map((x) => `<div class="card"><p><span class="tag">${esc(x.category)}</span></p>${x.name ? `<p><b>${esc(x.name)}</b></p>` : ""}${x.place ? `<p>📍 ${esc(x.place)}</p>` : ""}${x.note ? `<p>${esc(x.note)}</p>` : ""}
-        <p class="small soft">${esc(B.coordText(x.lat, x.lon))}</p>${mapLinks(x.lat, x.lon, x.name || x.category)}</div>`).join("");
+      s.list.map((x) => `<div class="card">${remoteBody(x)}${x.lat != null ? `<p class="small soft">${esc(B.coordText(x.lat, x.lon))}</p>${mapLinks(x.lat, x.lon, x.name || x.category)}` : ""}</div>`).join("");
+  }
+  // The photos and words of a plant someone else shared (from the list, a link or a QR code).
+  function remoteBody(x) {
+    const photos = x.photoIds || [], visits = x.visits || [];
+    return (photos[0] ? `<img class="full-photo" alt="Photo of ${esc(x.name || x.category)}" ${photoAttr(photos[0], false)}>` : "") +
+      (photos.length > 1 ? `<div class="photos" style="margin:8px 0">${photos.map((id, i) => `<button data-open-photo="${esc(id)}" type="button" aria-label="Photo ${i + 1} of ${photos.length}"><img alt="" ${photoAttr(id, true)}></button>`).join("")}</div>` : "") +
+      `<p><span class="tag">${esc(x.category)}</span></p>${x.name ? `<p><b>${esc(x.name)}</b></p>` : ""}${x.date ? `<p>Found ${esc(B.longDate(x.date))}</p>` : ""}${x.place ? `<p>📍 ${esc(x.place)}</p>` : ""}${x.note ? `<p style="white-space:pre-wrap">${esc(x.note)}</p>` : ""}${x.by ? `<p class="soft small">Shared by ${esc(x.by)}</p>` : ""}` +
+      (visits.length ? `<h3>Visits</h3><ul class="list">${visits.slice().reverse().map((v) => `<li class="visit">${v.photoId ? `<button class="vphoto" data-open-photo="${esc(v.photoId)}" type="button" aria-label="Photo from ${esc(B.longDate(v.date))}"><img class="thumb" alt="" ${photoAttr(v.photoId, true)}></button>` : ""}<div class="body"><b>${esc(B.longDate(v.date))}</b>${v.note ? `<p style="white-space:pre-wrap">${esc(v.note)}</p>` : ""}</div></li>`).join("")}</ul>` : "");
+  }
+  // One plant from the list everyone shares.
+  function sheetRemote(s) {
+    const x = (remote || []).find((y) => y.id === s.id); if (!x) return bar("Shared plant") + "<p>This plant is no longer on the shared list.</p>";
+    const mine = x.owner && x.owner === db.share.id, have = db.finds.some((f) => f.from === x.id);
+    let h = bar(B.findTitle(x)) + `<div class="card">${remoteBody(x)}</div><div class="card"><h2>Find it</h2>`;
+    if (x.lat != null) h += (s.locating ? "<p>Finding you…</p>" : here ? `<p class="away">${esc(B.awayText(here.lat, here.lon, x.lat, x.lon))}</p>` : "") +
+      `<button class="big primary" data-act="away" type="button" ${s.locating ? "disabled" : ""}>📍 ${here ? "Check again from here" : "How far from here?"}</button><p class="small soft">${esc(B.coordText(x.lat, x.lon))}</p>${mapLinks(x.lat, x.lon, B.findTitle(x))}`;
+    h += "</div>";
+    if (mine) return h + `<p class="soft small">This is one of yours. To change it or stop sharing it, open it under My finds.</p>`;
+    return h + `<button class="big primary" data-act="remote-keep" type="button" ${have || s.busy ? "disabled" : ""}>${have ? "Already in your Finds" : s.busy ? "Copying…" : "Copy it into my Finds"}</button>
+      <p class="soft small">Copying saves the plant and its photos on this ${Store.kind === "native" ? "iPhone" : "device"}, so it is there with no signal.</p>
+      <div class="card"><h2>Something wrong with it?</h2><p class="soft small">Report a plant that is offensive, not a plant, or that should not be public. Two reports hide it from everyone until it has been looked at.</p>
+      <div class="row"><button class="btn danger" data-act="remote-report" type="button">Report this plant</button>${x.owner ? `<button class="btn" data-act="remote-hide" type="button">Hide everything from ${esc(x.by || "this person")}</button>` : ""}</div></div>`;
+  }
+  // Shown once, before the first time you share or open the shared list.
+  function sheetRules(s) {
+    return bar("Before you share") + `<div class="card"><h2>The sharing rules</h2>
+      <ul><li>Share only plants: where they are, what they look like, how to find them.</li><li>Nothing offensive, no advertising, no web links, and nothing about other people.</li>
+      <li>Don't share plants on private land, or ones that could be dug up or damaged if many people knew where they are.</li>
+      <li>A shared plant is public. Its exact spot, photos, notes and visits can be seen by everyone who uses the app.</li></ul>
+      <p class="soft small">Anyone can report a shared plant. Reported plants are looked at, usually within a day; ones that break these rules are removed, and people who keep breaking them lose the ability to share. You can hide a person's plants on your own ${Store.kind === "native" ? "iPhone" : "device"} at any time.</p>
+      <p class="soft small">Nothing is shared just by agreeing. A plant is shared only when you tap a share button on it, and you can take it back with Stop sharing.</p></div>
+      <label class="f" for="shName">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
+      <button class="big primary" data-act="rules-agree" type="button">I agree to these rules</button>`;
+  }
+
+  // ---------- talking to the sharing service ----------
+  function identity() {
+    if (!db.share.id) { db.share.id = B.randomName(20); db.share.key = B.randomName(40); }
+    return db.share.id + "." + db.share.key;
+  }
+  async function call(method, path, opts) {
+    opts = opts || {};
+    const headers = {}; let body;
+    if (opts.auth) { const first = !db.share.id; headers.Authorization = "Bearer " + identity(); if (first) await Store.saveDB(db); }
+    if (opts.json) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.json); } else if (opts.blob) { headers["Content-Type"] = "image/jpeg"; body = opts.blob; }
+    let r; try { r = await fetch(B.API + path, { method, headers, body, cache: "no-store" }); } catch (e) { throw new Error("No connection. Sharing needs a signal."); }
+    let data = null; try { data = await r.json(); } catch (e) { /* not JSON */ }
+    if (!r.ok) throw new Error((data && data.error) || "The sharing service did not answer (" + r.status + ").");
+    return data || {};
+  }
+  // Runs "then" now if the rules were agreed to, or after they are.
+  function withRules(then) { if (db.share.agreed) return then(); openSheet({ type: "rules", then }); }
+  async function sendPhotos(need) {
+    for (const rid of need) { const blob = await Store.photoBlob(rid.split(".")[2]); if (blob) await call("PUT", "/photos/" + rid, { auth: true, blob }); }
+  }
+  async function sendFind(f) {
+    const r = await call("PUT", "/finds/" + encodeURIComponent(f.id), { auth: true, json: { find: B.shareBody(f), name: db.share.name } });
+    await sendPhotos(r.need || []);
+    f.shared = { at: f.shared ? f.shared.at : today(), sent: true }; await Store.saveDB(db);
+  }
+  // Sends whatever is waiting: plants taken off the list while there was no signal, and edits to shared plants.
+  async function sync(quiet) {
+    if (syncing || !db.share.id) return; syncing = true;
+    try {
+      for (const id of db.share.gone.slice()) { await call("DELETE", "/finds/" + id, { auth: true }); db.share.gone = db.share.gone.filter((x) => x !== id); await Store.saveDB(db); }
+      for (const f of db.finds) if (f.shared && !f.shared.sent) await sendFind(f);
+      if (!quiet) toast("Sent.");
+    } catch (e) { if (!quiet) toast(e.message); }
+    syncing = false;
+    if (!quiet || tab === "more") render();
+  }
+  const hasWaiting = () => db.share.gone.length > 0 || db.finds.some((f) => f.shared && !f.shared.sent);
+  async function unshare(f) {
+    const id = db.share.id + "." + f.id;
+    try { await call("DELETE", "/finds/" + id, { auth: true }); } catch (e) { if (!db.share.gone.includes(id)) db.share.gone.push(id); }
+  }
+  async function loadRemote() {
+    if (remoteBusy) return; remoteBusy = true; remoteErr = ""; render();
+    try { remote = B.cleanRemoteList((await call("GET", "/finds")).finds); } catch (e) { remoteErr = e.message; }
+    remoteBusy = false; render();
+  }
+  // Saves a shared plant's photos on this device and gives back the name each was saved under.
+  async function fetchPhotos(x) {
+    const map = {}, ids = x.photoIds.concat(x.visits.filter((v) => v.photoId).map((v) => v.photoId));
+    for (const rid of ids) {
+      try {
+        const full = await fetch(B.photoLink(rid)), small = await fetch(B.photoLink(rid + "_t")); if (!full.ok) continue;
+        const id = B.newId("p").replace(/[^A-Za-z0-9_-]/g, ""), fb = await full.blob();
+        await Store.putPhoto(id, fb); await Store.putPhoto(id + "_t", small.ok ? await small.blob() : fb); map[rid] = id;
+      } catch (e) { /* a photo that will not come is left out */ }
+    }
+    return map;
+  }
+  async function keepShared(list) {
+    let added = 0, skipped = 0;
+    for (const x of list) {
+      if (db.finds.some((f) => f.from === x.id)) { skipped++; continue; }
+      const map = await fetchPhotos(x), rec = B.keepRemote(db, x, map);
+      if (rec) added++; else { skipped++; for (const id of Object.values(map)) await dropPhoto(id); }
+    }
+    await Store.saveDB(db);
+    return { added, skipped };
   }
   function checkIncoming() {
+    const link = B.readLink(location.hash);
+    if (link) {
+      call("GET", "/links/" + link).then((r) => { const list = B.cleanRemoteList(r.finds); if (!list.length) throw new Error("This link has expired or was removed."); sheets = sheets.filter((s) => s.type !== "incoming"); openSheet({ type: "incoming", list, remote: true }); })
+        .catch((e) => { clearHash(); alert(e.message); });
+      return;
+    }
     const list = B.readShare(location.hash); if (!list) return;
     sheets = sheets.filter((s) => s.type !== "incoming"); openSheet({ type: "incoming", list });
   }
   function clearHash() { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* fine */ } }
 
-  function sheetPhoto(s) { return bar("Photo") + `<img class="full-photo" alt="Photo" data-photo="${esc(s.id)}">`; }
+  function sheetPhoto(s) { return bar("Photo") + `<img class="full-photo" alt="Photo" ${photoAttr(s.id, false)}>`; }
 
   function startFindDraft(f) {
     fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
@@ -361,6 +520,7 @@
       const isNew = !fdraft.isEdit; dropFindDraft();
       sheets = sheets.filter((s) => s.type !== "findform"); if (isNew) sheets.push({ type: "find", id: rec.id });
       toast("Saved."); render();
+      if (rec.shared) sync(true);
     } catch (e) { alert("Could not save: " + e.message); }
   }
 
@@ -402,6 +562,7 @@
       if (old && old !== vdraft.photoId) await dropPhoto(old);
       dropVisitDraft(); sheets = sheets.filter((s) => s.type !== "visitform");
       toast("Visit saved."); render();
+      if (hasWaiting()) sync(true);
     } catch (e) { alert("Could not save: " + e.message); }
   }
 
@@ -524,8 +685,9 @@
       case "delete-find": {
         const f = db.finds.find((x) => x.id === top.id); if (!f) return;
         const n = B.findPhotoIds(f).length;
-        if (!confirm(`Delete ${B.findTitle(f)}${n ? ` and its ${n} photo${n === 1 ? "" : "s"}` : ""}${f.visits.length ? ", with its visits" : ""}? This can't be undone.`)) return;
+        if (!confirm(`Delete ${B.findTitle(f)}${n ? ` and its ${n} photo${n === 1 ? "" : "s"}` : ""}${f.visits.length ? ", with its visits" : ""}?${f.shared ? " It will also come off the list everyone can see." : ""} This can't be undone.`)) return;
         B.removeFind(db, f.id);
+        if (f.shared) await unshare(f);
         for (const id of B.findPhotoIds(f)) await dropPhoto(id);
         await save(); toast("Deleted."); return closeSheet();
       }
@@ -537,15 +699,75 @@
       }
       case "near-off": here = null; return render();
       case "share-open": return openSheet({ type: "share", ids: B.listFinds(db, findCat, null).map((x) => x.find).filter((f) => f.lat != null).map((f) => f.id) });
-      case "share-all": top.ids = db.finds.filter((f) => f.lat != null).map((f) => f.id); return renderSheet();
-      case "share-none": top.ids = []; return renderSheet();
+      case "share-all": top.ids = db.finds.filter((f) => f.lat != null).map((f) => f.id); top.link = null; return renderSheet();
+      case "share-none": top.ids = []; top.link = null; return renderSheet();
       case "share-one": return openSheet({ type: "shareone", id: top.id });
       case "share-one-notes": sheets.pop(); return openSheet({ type: "share", ids: [top.id] });
       case "incoming-save": {
-        const r = B.importFinds(db, top.list); await save(); clearHash();
+        if (top.remote) toast("Copying the plants and photos…");
+        const r = top.remote ? await keepShared(top.list) : B.importFinds(db, top.list); await save(); clearHash();
         sheets = []; tab = "finds"; findCat = "";
         toast(r.added ? `Saved ${r.added} plant${r.added === 1 ? "" : "s"}${r.skipped ? "; " + r.skipped + " you already had" : ""}.` : "You already had these.");
         return render();
+      }
+      case "rules-browse": return withRules(() => { findView = "all"; loadRemote(); });
+      case "rules-agree": {
+        db.share.name = $("#shName").value.trim().replace(/\s+/g, " ").slice(0, 30); db.share.agreed = today(); await save();
+        const then = top.then; sheets.pop(); render(); return then && then();
+      }
+      case "remote-load": return loadRemote();
+      case "name-save": db.share.name = $("#shName2").value.trim().replace(/\s+/g, " ").slice(0, 30); for (const f of db.finds) if (f.shared) f.shared.sent = false; await save(); toast("Saved."); return sync(true);
+      case "sync-now": return sync(false);
+      case "unhide": db.share.hidden = []; await save(); return render();
+      case "pub-share": case "pub-send": {
+        const f = db.finds.find((x) => x.id === top.id); if (!f) return;
+        return withRules(async () => {
+          const page = sheets.find((s) => s.type === "find" && s.id === f.id) || {};
+          page.busy = true; renderSheet();
+          try { await sendFind(f); toast(name === "pub-share" ? "Shared. Everyone with the app can now see it." : "Sent."); } catch (e) { alert(e.message); }
+          page.busy = false; render();
+        });
+      }
+      case "pub-stop": {
+        const f = db.finds.find((x) => x.id === top.id); if (!f || !f.shared) return;
+        if (!confirm(`Take ${B.findTitle(f)} off the list everyone can see? It stays in your own Finds. Copies other people already saved stay with them.`)) return;
+        top.busy = true; renderSheet();
+        await unshare(f); f.shared = null; await save(); top.busy = false;
+        if (remote) remote = remote.filter((x) => x.id !== db.share.id + "." + f.id);
+        toast(db.share.gone.length ? "It will come off the list when there is a signal." : "No longer shared."); return render();
+      }
+      case "remote-keep": {
+        const x = (remote || []).find((y) => y.id === top.id); if (!x) return;
+        top.busy = true; renderSheet();
+        try { const r = await keepShared([x]); toast(r.added ? "Copied into your Finds." : "You already have this one."); } catch (e) { alert("Could not copy it: " + e.message); }
+        top.busy = false; return render();
+      }
+      case "remote-report": {
+        if (!confirm("Report this plant as offensive, not a plant, or something that should not be public?")) return;
+        try { await call("POST", "/finds/" + top.id + "/report", { auth: true, json: { reason: "" } }); toast("Reported. Thank you."); } catch (e) { alert(e.message); }
+        return;
+      }
+      case "remote-hide": {
+        const x = (remote || []).find((y) => y.id === top.id); if (!x || !x.owner) return;
+        if (!confirm(`Hide every plant shared by ${x.by || "this person"} on this ${Store.kind === "native" ? "iPhone" : "device"}? You can undo this under More.`)) return;
+        db.share.hidden.push(x.owner); await save(); toast("Hidden."); return closeSheet();
+      }
+      case "link-make": {
+        const picked = db.finds.filter((f) => top.ids.includes(f.id)); if (!picked.length) return;
+        return withRules(async () => {
+          const page = sheets.find((s) => s.type === "share") || {};
+          page.busy = "Sending the plants…"; renderSheet();
+          try {
+            const r = await call("POST", "/links", { auth: true, json: { finds: picked.map(B.shareBody) } }), need = r.need || [];
+            for (let i = 0; i < need.length; i++) { page.busy = `Sending photo ${Math.floor(i / 2) + 1} of ${Math.ceil(need.length / 2)}…`; renderSheet(); await sendPhotos([need[i]]); }
+            page.link = { url: B.linkURL(r.id), count: picked.length, until: B.ymd(new Date(r.expires)) };
+          } catch (e) { alert(e.message); }
+          page.busy = ""; renderSheet();
+        });
+      }
+      case "link-copy": {
+        try { await navigator.clipboard.writeText(top.link.url); toast("Link copied."); } catch (e) { toast("Press and hold the link above to copy it."); }
+        return;
       }
       case "new-visit": return startVisitDraft(top.id, null);
       case "edit-visit": return startVisitDraft(top.id, db.finds.find((f) => f.id === top.id).visits.find((v) => v.id === el.dataset.id));
@@ -554,7 +776,9 @@
         if (!confirm(`Delete the visit from ${B.longDate(v.date)}${v.photoId ? " and its photo" : ""}? This can't be undone.`)) return;
         B.removeVisit(db, f.id, v.id);
         if (v.photoId) await dropPhoto(v.photoId);
-        await save(); toast("Deleted."); return render();
+        await save(); toast("Deleted."); render();
+        if (hasWaiting()) sync(true);
+        return;
       }
       case "v-camera": return addVisitPhoto(true);
       case "v-library": return addVisitPhoto(false);
@@ -602,6 +826,8 @@
     const el = ev.target.closest("button, a"); if (!el || el.tagName === "A") return;
     if (el.dataset.tab) { tab = el.dataset.tab; sheets = []; draft = null; dropFindDraft(); dropVisitDraft(); window.scrollTo(0, 0); return render(); }
     if (el.dataset.openFind) return openSheet({ type: "find", id: el.dataset.openFind });
+    if (el.dataset.openRemote) return openSheet({ type: "remote", id: el.dataset.openRemote });
+    if (el.dataset.findView) { findView = el.dataset.findView; findCat = ""; if (findView === "all" && db.share.agreed && !remote) loadRemote(); return render(); }
     if (el.dataset.openPhoto) return openSheet({ type: "photo", id: el.dataset.openPhoto });
     if (el.dataset.filterCat != null) { findCat = el.dataset.filterCat; return render(); }
     if (el.dataset.cat) { fdraft.category = el.dataset.cat; return renderSheet(); }
@@ -633,7 +859,7 @@
   document.addEventListener("change", (ev) => {
     if (ev.target.dataset && ev.target.dataset.shareId) {
       const s = sheets[sheets.length - 1], id = ev.target.dataset.shareId;
-      s.ids = ev.target.checked ? s.ids.concat(id) : s.ids.filter((x) => x !== id);
+      s.ids = ev.target.checked ? s.ids.concat(id) : s.ids.filter((x) => x !== id); s.link = null;
       return renderSheet();
     }
     if (ev.target.dataset && ev.target.dataset.act === "toggle-guide") { db.settings.showGuide = ev.target.checked; save(); render(); }
@@ -647,6 +873,7 @@
     if (Store.persist) Store.persist();
     render();
     checkIncoming(); window.addEventListener("hashchange", checkIncoming);
+    if (hasWaiting() && !window.__bloomDemo) sync(true);
     if (Store.kind === "web" && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();

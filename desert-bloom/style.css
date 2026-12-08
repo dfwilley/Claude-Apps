@@ -117,3 +117,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .qr { display: block; width: 100%; max-width: 420px; margin: 0 auto 8px; border-radius: 8px; }
 .item.check { cursor: pointer; }
 .item.check input { width: 26px; height: 26px; flex: none; accent-color: var(--accent); }
+.switch { margin: 10px 0 2px; }
+.switch .chip { flex: 1; justify-content: center; }
+input[readonly] { font-size: 13px; }

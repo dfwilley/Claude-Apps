@@ -5,11 +5,12 @@ https://appstoreconnect.apple.com (sign in with your Apple Developer account). N
 
 ## What is already done
 
-- Bundle ID `com.dfwilley.sonorablooms` (the app's unique name with Apple), version 1.3, iPhone only.
+- Bundle ID `com.dfwilley.sonorablooms` (the app's unique name with Apple), version 1.4, iPhone only.
 - App icon in the size Apple requires (1024 x 1024, no transparency).
 - The "does this app use encryption" question is answered in the app (no), so Apple won't ask on each upload.
 - The messages Apple shows when the app first asks for location, the camera or your photos.
-- A privacy file inside the app saying it does no tracking and collects no data.
+- A privacy file inside the app saying it does no tracking, and that location, photos and notes are collected
+  only for plants the user chooses to share.
 - A privacy policy page: https://sonorablooms.pages.dev/privacy.html
 - A cloud job ("Sonora Blooms - upload to TestFlight") that signs and uploads the app by itself once
   the app record exists (step 1). It runs on every change to the app.
@@ -60,15 +61,26 @@ Things to know:
 
 ## Step 3. Privacy answers
 
-- **App Privacy** section: choose **"No, we do not collect data from this app."** That is true: the app has
-  no accounts and no analytics, and your log, photos and locations stay on the phone. (Apple counts data as
-  "collected" only when it is sent off the device to you or someone else.)
+Version 1.4 added sharing, so the answer is no longer "we do not collect data". Apple counts data as
+"collected" when it is sent off the device to you, and shared plants are kept on your Cloudflare page.
+If you already answered "No" for version 1.3, change it before you submit.
+
+- **App Privacy** section: choose **"Yes, we collect data from this app"**, then tick these three:
+  - **Location > Precise Location**
+  - **User Content > Photos or Videos**
+  - **User Content > Other User Content** (the plant names and notes)
+- For each of the three, answer the follow-up questions the same way:
+  - Used for: **App Functionality** only.
+  - Linked to the user's identity: **No** (there are no accounts; a device only has a made-up random id).
+  - Used for tracking: **No**.
 - **Privacy Policy URL:** already filled in by the cloud job.
 
 ## Step 4. Price, age rating, copyright
 
 - **Price:** Free (under Pricing and Availability).
-- **Age rating questions:** answer **None** / **No** to every content question. The result should be 4+.
+- **Age rating questions:** answer **None** / **No** to the content questions. Where it asks about
+  **user-generated content** (content that users can post and other users can see), answer **Yes**: shared
+  plants are exactly that. Apple may then give a rating higher than 4+; accept what it gives.
 - **Copyright:** `2026` followed by your name as you want it shown.
 
 ## Step 5. Send it to Apple
@@ -81,6 +93,15 @@ Things to know:
 4. Press **Add for Review**, then **Submit**. Apple usually answers within a day or two.
 
 ## Before submitting: things not yet proven
+
+- Sharing (version 1.4) needs the Cloudflare database switched on first: see
+  `Claude - Sharing setup on Cloudflare.md` in this folder. Apple's reviewer will try the share buttons, so
+  do that and share one real plant before you submit. Sharing has only been tested against a stand-in
+  database, never against Cloudflare itself.
+- Because other people can see what users share, Apple applies its rules for user content: the app must
+  have rules to agree to, a way to report a plant, a way to block a person, and you must deal with reports
+  within 24 hours. The first three are built in. The fourth is yours: check the clean-up page
+  (https://sonorablooms.pages.dev/admin.html) regularly once the app is public.
 
 - Saving a find with the phone's real location and camera, and one phone scanning a QR code off another's
   screen, have only been tried in test browsers and the cloud simulator. Try both from TestFlight first.

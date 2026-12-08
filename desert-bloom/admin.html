@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sonora Blooms: shared plants clean-up</title>
+  <style>
+    body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 16px; background: #F6F0E4; color: #2B2118; }
+    main { max-width: 760px; margin: 0 auto; }
+    .card { background: #fff; border: 1px solid #ddd2bd; border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+    .card.flag { border-color: #C8322B; border-width: 2px; }
+    input, button { font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid #b9ab90; }
+    input { width: 100%; box-sizing: border-box; }
+    button { background: #fff; cursor: pointer; margin: 4px 6px 0 0; }
+    button.bad { color: #a11; border-color: #a11; }
+    img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; margin: 4px 4px 0 0; }
+    .soft { color: #6b5d4c; font-size: 14px; }
+    .tag { display: inline-block; background: #eee3cc; border-radius: 99px; padding: 1px 9px; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Shared plants clean-up</h1>
+  <p class="soft">For the owner of Sonora Blooms. Shows every plant people have shared, reported ones first. Paste the admin key you set in Cloudflare; it is kept only until this tab is closed.</p>
+  <p><input id="key" type="password" placeholder="Admin key" autocomplete="off"></p>
+  <p><button id="load" type="button">Show the shared plants</button> <span id="status" class="soft"></span></p>
+  <div id="list"></div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var API = "https://sonorablooms.pages.dev/api";
+  var key = document.getElementById("key"), list = document.getElementById("list"), status = document.getElementById("status");
+  try { key.value = sessionStorage.getItem("bloom-admin") || ""; } catch (e) {}
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+  function ask(method, path, body) {
+    return fetch(API + path, { method: method, headers: { Authorization: "Bearer " + key.value.trim(), "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Error " + r.status); return d; }); });
+  }
+  function act(body, question) {
+    if (question && !confirm(question)) return;
+    ask("POST", "/admin/act", body).then(load, function (e) { alert(e.message); });
+  }
+  function load() {
+    status.textContent = "Fetching…";
+    try { sessionStorage.setItem("bloom-admin", key.value.trim()); } catch (e) {}
+    ask("GET", "/admin/finds").then(function (d) {
+      list.textContent = "";
+      var pub = d.finds.filter(function (f) { return f.list === "everyone"; }).length;
+      status.textContent = d.finds.length + " in all: " + pub + " on the list everyone sees, " + (d.finds.length - pub) + " in links. " + d.finds.filter(function (f) { return f.reports; }).length + " reported.";
+      d.finds.forEach(function (f) {
+        var c = el("div", null, "card" + (f.reports ? " flag" : ""));
+        c.appendChild(el("b", (f.name || f.category)));
+        c.appendChild(el("span", " " + f.category + " ", "soft"));
+        c.appendChild(el("span", f.list === "everyone" ? "everyone" : "link", "tag"));
+        if (f.hidden) c.appendChild(el("span", "hidden", "tag"));
+        if (f.reports) c.appendChild(el("p", "Reported by " + f.reports + (f.reports === 1 ? " person" : " people") + (f.reasons.replace(/[| ]/g, "") ? ": " + f.reasons : "")));
+        c.appendChild(el("p", [f.place, f.lat != null ? f.lat + ", " + f.lon : "no spot", f.date].filter(Boolean).join(" · "), "soft"));
+        if (f.note) c.appendChild(el("p", f.note));
+        f.visits.forEach(function (v) { if (v.note) c.appendChild(el("p", v.date + ": " + v.note, "soft")); });
+        f.photoIds.concat(f.visits.map(function (v) { return v.photoId; }).filter(Boolean)).forEach(function (p) { var i = el("img"); i.loading = "lazy"; i.alt = ""; i.src = API + "/photos/" + p + "_t"; c.appendChild(i); });
+        c.appendChild(el("p", "Shared by " + (f.by || "(no name)") + " · " + new Date(f.updated).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }), "soft"));
+        var b1 = el("button", "Remove this plant", "bad"); b1.onclick = function () { act({ action: "remove", id: f.id }, "Remove this plant from sharing?"); }; c.appendChild(b1);
+        if (f.reports || f.hidden) { var b2 = el("button", "It is fine: clear the reports"); b2.onclick = function () { act({ action: "keep", id: f.id }); }; c.appendChild(b2); }
+        var b3 = el("button", "Remove everything from this person and block them", "bad"); b3.onclick = function () { act({ action: "ban", owner: f.owner }, "Remove every plant this person shared and stop them sharing again?"); }; c.appendChild(b3);
+        list.appendChild(c);
+      });
+    }, function (e) { status.textContent = e.message; });
+  }
+  document.getElementById("load").onclick = load;
+})();
+</script>
+</body>
+</html>
