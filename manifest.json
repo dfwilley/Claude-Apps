@@ -1,0 +1,44 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "1076852D-0E37-4809-800D-818403189A01.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "4-about_0_E8C29E7B-6EAA-44CB-9A9E-020D1C3F095F.png",
+        "timestamp" : 1796710222.125
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "F6B1A2F7-D0BB-4850-93FA-3207D4342320.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "3-fix_0_FE570EB7-6212-4826-BA28-89102D12FF96.png",
+        "timestamp" : 1796710218.902
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "8B1A1872-2186-435E-8165-3C10E559FD35.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "2-monitor_0_D35DE5FA-E6CD-43F1-B4CB-685D3E77725B.png",
+        "timestamp" : 1796710215.558
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C63527D5-E40A-4625-BBF1-1DD8637CF522",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "6ABF92D6-D42F-44B6-BD3D-9C23DD026C73.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "1-setup_0_ACEA3B30-A2EF-48FD-8F42-E4104E0D1B9F.png",
+        "timestamp" : 1796710211.161
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/FlightScnrCompanion/FlightScnrCompanionUITests/ScreenshotTests/testScreens"
+  }
+]
