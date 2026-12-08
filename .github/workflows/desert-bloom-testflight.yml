@@ -1,4 +1,4 @@
-name: Desert Bloom Tracker - upload to TestFlight
+name: Sonora Blooms - upload to TestFlight
 
 # Builds a signed copy of the app and uploads it to App Store Connect, where it
 # shows up in TestFlight for you and anyone in your internal testing group.
@@ -23,8 +23,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      BUNDLE_ID: com.dfwilley.desertbloom
-      APP_NAME: Desert Bloom Tracker
+      BUNDLE_ID: com.dfwilley.sonorablooms
+      APP_NAME: Sonora Blooms
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

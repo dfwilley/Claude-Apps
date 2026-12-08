@@ -1,6 +1,6 @@
-name: Desert Bloom Tracker - fill in the App Store page
+name: Sonora Blooms - fill in the App Store page
 
-# Writes the App Store page for Desert Bloom Tracker into App Store Connect: the text in
+# Writes the App Store page for Sonora Blooms into App Store Connect: the text in
 # .github/app-store/desert-bloom.json, the screenshots from the latest cloud build
 # (ci-screenshots-desertbloom branch), and the newest uploaded build.
 #

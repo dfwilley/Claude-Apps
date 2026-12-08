@@ -1,4 +1,4 @@
-// Desert Bloom Tracker: the screens. The rules are in core.js; where things are kept is in store.js.
+// Sonora Blooms: the screens. The rules are in core.js; where things are kept is in store.js.
 (function () {
   "use strict";
   const B = window.Bloom, Store = window.BloomStore;
@@ -147,7 +147,7 @@
       <div class="card"><h2>Sample sightings</h2><p class="soft small">Made-up sightings over three years, to show what the calendar looks like once it fills in. They are marked "sample" and are never put in a backup or the spreadsheet.</p>
         <button class="btn" data-act="${hasSamples() ? "samples-off" : "samples-on"}" type="button">${hasSamples() ? "Remove the samples" : "Show sample sightings"}</button></div>
       <div class="card web-only"><h2>Put it on your Home Screen</h2><p class="soft small">In Safari, tap Share, then Add to Home Screen. It then opens like an app and works with no signal.</p></div>
-      <div class="card"><h2>About</h2><p>Desert Bloom Tracker ${esc(B.VERSION)} · <a href="privacy.html">Privacy policy</a></p>
+      <div class="card"><h2>About</h2><p>Sonora Blooms ${esc(B.VERSION)} · <a href="privacy.html">Privacy policy</a></p>
         <p class="soft small">The starter list of ${B.GUIDE.length} plants and their usual seasons is a general guide for the Tucson area, drawn from:</p>
         <ul class="small">${B.SOURCES.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("")}</ul>
         <p class="soft small">The QR codes are drawn with QR Code Generator by Kazuhiko Arase (MIT license). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.</p>
@@ -466,12 +466,12 @@
     const photos = {};
     for (const id of photoIds(out)) { const b = await Store.photoBlob(id); if (b) photos[id] = await toB64(b); }
     const file = new Blob([JSON.stringify({ app: "desert-bloom", version: 1, exported: today(), db: out, photos })], { type: "application/json" });
-    await Store.share("Desert Bloom backup " + today() + ".json", file);
+    await Store.share("Sonora Blooms backup " + today() + ".json", file);
   }
   async function restore() {
     const file = await pickFile(".json,application/json"); if (!file) return;
-    let data; try { data = JSON.parse(await file.text()); } catch (e) { return alert("That file isn't a Desert Bloom backup."); }
-    if (!data || data.app !== "desert-bloom" || !data.db) return alert("That file isn't a Desert Bloom backup.");
+    let data; try { data = JSON.parse(await file.text()); } catch (e) { return alert("That file isn't a Sonora Blooms backup."); }
+    if (!data || data.app !== "desert-bloom" || !data.db) return alert("That file isn't a Sonora Blooms backup.");
     const next = B.cleanDB(data.db), n = next.sightings.length, nf = next.finds.length;
     if (!confirm(`Replace everything in this app with the backup from ${B.longDate(data.exported) || "that file"} (${n} sighting${n === 1 ? "" : "s"}, ${nf} saved plant${nf === 1 ? "" : "s"})? What is in the app now will be removed.`)) return;
     try {
@@ -560,7 +560,7 @@
       case "v-library": return addVisitPhoto(false);
       case "v-no-photo": vdraft.newPhoto = null; vdraft.removePhoto = true; return renderSheet();
       case "save-visit": return saveVisitDraft();
-      case "finds-csv": if (!db.finds.length) return toast("No finds saved yet."); return Store.share("Desert Bloom finds " + today() + ".csv", new Blob([B.findsCsv(db)], { type: "text/csv" })).catch((e) => alert(e.message));
+      case "finds-csv": if (!db.finds.length) return toast("No finds saved yet."); return Store.share("Sonora Blooms finds " + today() + ".csv", new Blob([B.findsCsv(db)], { type: "text/csv" })).catch((e) => alert(e.message));
       case "camera": return takePhoto(true);
       case "library": return takePhoto(false);
       case "no-photo": draft.newPhoto = null; draft.removePhoto = true; return renderSheet();
@@ -594,7 +594,7 @@
       case "samples-off": db.sightings = db.sightings.filter((s) => !s.sample); await save(); sheets = []; toast("Samples removed."); return render();
       case "backup": try { await backup(); } catch (e) { alert("The backup stopped: " + e.message); } return;
       case "restore": return restore();
-      case "csv": if (!realCount()) return toast("Nothing in the log yet."); return Store.share("Desert Bloom log " + today() + ".csv", new Blob([B.csv(db)], { type: "text/csv" })).catch((e) => alert(e.message));
+      case "csv": if (!realCount()) return toast("Nothing in the log yet."); return Store.share("Sonora Blooms log " + today() + ".csv", new Blob([B.csv(db)], { type: "text/csv" })).catch((e) => alert(e.message));
     }
   }
 

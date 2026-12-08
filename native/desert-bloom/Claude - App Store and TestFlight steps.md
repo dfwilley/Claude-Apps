@@ -1,23 +1,27 @@
-# Desert Bloom Tracker: getting it onto TestFlight and the App Store
+# Sonora Blooms: getting it onto TestFlight and the App Store
 
-Written December 8, 2026. Everything here is done in a web browser on your PC at
+Written December 8, 2026. The app was first called Desert Bloom Tracker; that name was taken on the App Store, so it is now Sonora Blooms. Everything here is done in a web browser on your PC at
 https://appstoreconnect.apple.com (sign in with your Apple Developer account). No Mac is needed.
 
 ## What is already done
 
-- Bundle ID `com.dfwilley.desertbloom` (the app's unique name with Apple), version 1.2, iPhone only.
+- Bundle ID `com.dfwilley.sonorablooms` (the app's unique name with Apple), version 1.2, iPhone only.
 - App icon in the size Apple requires (1024 x 1024, no transparency).
 - The "does this app use encryption" question is answered in the app (no), so Apple won't ask on each upload.
 - The messages Apple shows when the app first asks for location, the camera or your photos.
 - A privacy file inside the app saying it does no tracking and collects no data.
 - A privacy policy page: https://dfwilley.github.io/Claude-Apps/desert-bloom/privacy.html
-- A cloud job ("Desert Bloom Tracker - upload to TestFlight") that signs and uploads the app by itself once
+- A cloud job ("Sonora Blooms - upload to TestFlight") that signs and uploads the app by itself once
   the app record exists (step 1). It runs on every change to the app.
 - Cloud screenshots taken on the largest iPhone, the size the App Store asks for, using made-up plants.
 
+An earlier ID, `com.dfwilley.desertbloom`, was registered with Apple before the rename and is not used.
+It does no harm. You can remove it at https://developer.apple.com/account/resources/identifiers/list if
+you want a tidy list.
+
 ## What Claude fills in for you
 
-The "Desert Bloom Tracker - fill in the App Store page" cloud job writes these into App Store Connect:
+The "Sonora Blooms - fill in the App Store page" cloud job writes these into App Store Connect:
 subtitle, description, keywords, promotional text, support link, privacy policy link, categories, notes for
 Apple's reviewer, the screenshots, and the newest build. Its text lives in
 `.github/app-store/desert-bloom.json`. Ask Claude to change that file and run the job again.
@@ -30,10 +34,10 @@ copyright, your contact details for Apple's reviewer, and pressing Submit (step 
 1. Go to **Apps**, press the blue **+**, choose **New App**.
 2. Fill in:
    - **Platforms:** iOS
-   - **Name:** `Desert Bloom Tracker` (if Apple says the name is taken, try `Desert Bloom Tracker: Tucson`)
+   - **Name:** `Sonora Blooms` (if Apple says the name is taken, try `Sonora Blooms: Desert Log`)
    - **Primary Language:** English (U.S.)
-   - **Bundle ID:** choose `com.dfwilley.desertbloom` from the list
-   - **SKU:** `desertbloom`
+   - **Bundle ID:** choose `com.dfwilley.sonorablooms` from the list
+   - **SKU:** `sonorablooms`
    - **User Access:** Full Access
 3. Press **Create**.
 
@@ -45,13 +49,13 @@ page. About 5 to 30 minutes after an upload finishes, the build appears under th
 1. In App Store Connect open the app, then the **TestFlight** tab.
 2. Under **Internal Testing** press **+**, name the group, and add yourself.
 3. On the iPhone, install the free **TestFlight** app from the App Store, sign in with the same Apple ID,
-   and install Desert Bloom Tracker from there.
+   and install Sonora Blooms from there.
 
 Things to know:
 
-- **Your Sideloadly copy and its log.** The TestFlight copy may install as a separate app or replace the
-  Sideloadly one, depending on how Sideloadly named it. Before installing, open the Sideloadly copy and use
-  More > Save a backup file. After installing, use More > Restore from a backup if the log is not there.
+- **Your Sideloadly copy and its log.** The TestFlight copy installs as a separate app beside the old
+  "Desert Bloom" one, and starts empty. Before installing, open the old copy and use More > Save a backup
+  file. In the new app use More > Restore from a backup, check the log is there, then delete the old app.
 - A TestFlight build stops opening 90 days after it was uploaded. A new upload resets that.
 
 ## Step 3. Privacy answers

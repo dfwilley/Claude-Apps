@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 import CoreLocation
 
-/// The Desert Bloom screens, bundled inside the app. They are the same files as the web version (the desert-bloom
+/// The Sonora Blooms screens, bundled inside the app. They are the same files as the web version (the desert-bloom
 /// folder), so a change there changes the iPhone app too. The iPhone side adds what a web page can't do well:
 /// keeping the log and photos as files in the app's own folder, the phone's location, and the share sheet.
 struct BloomView: UIViewControllerRepresentable {
@@ -91,7 +91,7 @@ final class BloomController: UIViewController, WKScriptMessageHandler, WKUIDeleg
             locationReplies.append(id)
             switch locator.authorizationStatus {
             case .notDetermined: locator.requestWhenInUseAuthorization()   // the answer arrives in locationManagerDidChangeAuthorization
-            case .denied, .restricted: failLocation("Location is turned off for Desert Bloom. Turn it on in Settings, or just type the place.")
+            case .denied, .restricted: failLocation("Location is turned off for Sonora Blooms. Turn it on in Settings, or just type the place.")
             default: locator.requestLocation()
             }
         default:
@@ -104,7 +104,7 @@ final class BloomController: UIViewController, WKScriptMessageHandler, WKUIDeleg
         guard !locationReplies.isEmpty else { return }
         switch manager.authorizationStatus {
         case .notDetermined: break
-        case .denied, .restricted: failLocation("Location is turned off for Desert Bloom. You can still type the place.")
+        case .denied, .restricted: failLocation("Location is turned off for Sonora Blooms. You can still type the place.")
         default: manager.requestLocation()
         }
     }

@@ -1,6 +1,6 @@
 {
-  "name": "Desert Bloom Tracker",
-  "short_name": "Desert Bloom",
+  "name": "Sonora Blooms",
+  "short_name": "Sonora Blooms",
   "description": "Log which desert plants are blooming around Tucson, and build a calendar of when each one tends to flower.",
   "start_url": "./",
   "scope": "./",

@@ -1,4 +1,4 @@
-// Tests the rules of Desert Bloom Tracker. Run: node tests/desert-bloom.test.js
+// Tests the rules of Sonora Blooms. Run: node tests/desert-bloom.test.js
 const path = require("path"), fs = require("fs"), assert = require("assert");
 const B = require(path.join(__dirname, "../desert-bloom/core.js"));
 

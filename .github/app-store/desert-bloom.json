@@ -1,5 +1,5 @@
 {
-  "bundleId": "com.dfwilley.desertbloom",
+  "bundleId": "com.dfwilley.sonorablooms",
   "locale": "en-US",
   "subtitle": "Sonoran wildflower bloom log",
   "privacyPolicyUrl": "https://dfwilley.github.io/Claude-Apps/desert-bloom/privacy.html",
@@ -10,7 +10,7 @@
   "promotionalText": "Log what is blooming in the Sonoran Desert, watch your own bloom calendar fill in year by year, and save the spot of a plant worth finding again.",
   "keywords": "wildflower,cactus,saguaro,bloom,desert,sonoran,tucson,arizona,hiking,nature,plants,flowers,journal",
   "description": [
-    "Desert Bloom Tracker is a field log for desert plants in flower, made for the Sonoran Desert around Tucson, Arizona.",
+    "Sonora Blooms is a field log for desert plants in flower, made for the Sonoran Desert around Tucson, Arizona.",
     "",
     "When you find something blooming, log it: a photo, the plant, the date, how far along it is (buds, first flowers, peak or fading) and the place. Season after season the app builds a bloom calendar that is your own, showing when you have really seen each plant in flower.",
     "",
@@ -41,7 +41,7 @@
     "The usual bloom seasons are a general guide for the Tucson area, drawn from public pages of the Arizona-Sonora Desert Museum and Saguaro National Park. This app is not affiliated with or endorsed by either. Please leave plants and flowers where they are."
   ],
   "reviewNotes": [
-    "PURPOSE AND AUDIENCE: Desert Bloom Tracker is a personal field log for hikers and plant lovers in the Sonoran Desert (Tucson, Arizona area). The user logs desert plants in flower with a photo, date, bloom stage and place, and over the years the app builds a personal bloom calendar. A second section, Finds, saves the location of single notable plants (for example a crested saguaro) so the user can find them again.",
+    "PURPOSE AND AUDIENCE: Sonora Blooms is a personal field log for hikers and plant lovers in the Sonoran Desert (Tucson, Arizona area). The user logs desert plants in flower with a photo, date, bloom stage and place, and over the years the app builds a personal bloom calendar. A second section, Finds, saves the location of single notable plants (for example a crested saguaro) so the user can find them again.",
     "HOW TO USE THE MAIN FEATURES (no account, no login, no sample files needed):\n1. Launch the app. On the Log tab tap \"See it with sample sightings first\" to fill the app with made-up sightings (they are marked \"sample\" and can be removed in More).\n2. Tap \"Log a bloom\": optionally take or choose a photo, tap \"Tap to pick the plant\" and choose one, then Save.\n3. Calendar tab: tap any plant to see its page and year-by-year table.\n4. Finds tab: tap \"Save a plant to find again\". The app asks for location to mark the spot (you can refuse and still save). Type a category such as \"Crested saguaros\", a name, and Save. On the find's page, \"How far from here?\" shows distance and compass direction; \"Show in Maps\" and \"Directions\" open Apple Maps.\n5. Finds tab > \"Share by QR code\" draws a QR code holding the ticked finds. Scanning it with another phone's camera opens the app's web version (dfwilley.github.io/Claude-Apps/desert-bloom/) showing those finds. The data is in the part of the link after #, so it is not sent to any server.\n6. More tab: backup to a file, restore, and export to CSV.",
     "PERMISSIONS: Location (when in use) is requested only when the user taps a location button, starts a new find, or asks for the distance to a find. Camera and photo library are used only when the user adds a photo. All are optional; the app works without them.",
     "EXTERNAL SERVICES: none. No server, no accounts or authentication, no analytics, no advertising, no payment processor, no AI service. All data is stored in the app's Documents folder on the device. The app's screens are bundled inside the app and load with no network connection. The only things that leave the app are user-initiated: links that open Apple Maps, links to the two source websites on the About screen, the share sheet for backup and CSV files, and the QR code shown on screen.",

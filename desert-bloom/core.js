@@ -1,4 +1,4 @@
-// Desert Bloom Tracker: the rules. No screen code here, so the tests can run it with Node.
+// Sonora Blooms: the rules. No screen code here, so the tests can run it with Node.
 // Run the tests: node tests/desert-bloom.test.js
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();

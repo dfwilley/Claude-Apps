@@ -1,4 +1,4 @@
-// Desert Bloom Tracker: where the log lives. On this device only.
+// Sonora Blooms: where the log lives. On this device only.
 // Web page: the browser's own storage (IndexedDB). iPhone app: files in the app's Documents folder.
 (function (root) {
   "use strict";

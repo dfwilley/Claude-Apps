@@ -20,22 +20,22 @@ targets:
     info:
       path: DesertBloom/Info.plist
       properties:
-        CFBundleDisplayName: Desert Bloom
+        CFBundleDisplayName: Sonora Blooms
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UILaunchScreen:
           UIColorName: AccentColor
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSCameraUsageDescription: Desert Bloom uses the camera to photograph the plants you log and the plants you save to find again. The photos stay on this iPhone.
-        NSPhotoLibraryUsageDescription: Desert Bloom can use photos you've already taken of plants in flower. They stay on this iPhone.
-        NSLocationWhenInUseUsageDescription: Desert Bloom saves where a plant is when you log it or save it to find again, and shows how far you are from a saved plant when you ask. Your location stays on this iPhone.
+        NSCameraUsageDescription: Sonora Blooms uses the camera to photograph the plants you log and the plants you save to find again. The photos stay on this iPhone.
+        NSPhotoLibraryUsageDescription: Sonora Blooms can use photos you've already taken of plants in flower. They stay on this iPhone.
+        NSLocationWhenInUseUsageDescription: Sonora Blooms saves where a plant is when you log it or save it to find again, and shows how far you are from a saved plant when you ask. Your location stays on this iPhone.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.dfwilley.desertbloom
+        PRODUCT_BUNDLE_IDENTIFIER: com.dfwilley.sonorablooms
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

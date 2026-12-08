@@ -1,4 +1,4 @@
-name: Desert Bloom Tracker iPhone app
+name: Sonora Blooms iPhone app
 
 on:
   push:
@@ -85,5 +85,5 @@ jobs:
         run: |
           gh release delete desert-bloom-latest --repo "${{ github.repository }}" --cleanup-tag -y || true
           gh release create desert-bloom-latest Desert-Bloom.ipa --repo "${{ github.repository }}" \
-            --title "Desert Bloom Tracker (build ${{ github.run_number }})" --latest=false \
+            --title "Sonora Blooms (build ${{ github.run_number }})" --latest=false \
             --notes "Download Desert-Bloom.ipa below and install it with Sideloadly. Built from commit ${GITHUB_SHA:0:7}."
