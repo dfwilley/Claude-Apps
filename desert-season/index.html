@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Desert Season Cards</title>
+  <meta name="description" content="A card for each month showing what is happening in the Sonoran Desert around Tucson, with a safety tip for each. Works with no signal.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Season Cards">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#F6EFE4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1C1612" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>Desert Season Cards</h1>
+    <button id="sizeBtn" class="iconbtn" type="button" aria-label="Change text size">A<span class="big">A</span></button>
+    <button id="aboutBtn" class="iconbtn" type="button" aria-label="About and sources">ⓘ</button>
+  </header>
+  <nav id="strip" class="strip" aria-label="Months"></nav>
+  <main id="app" aria-live="polite"></main>
+  <footer class="pager">
+    <button id="prevBtn" type="button" class="nav"></button>
+    <button id="nowBtn" type="button" class="now">This month</button>
+    <button id="nextBtn" type="button" class="nav"></button>
+  </footer>
+  <div id="toast" class="toast" hidden role="status"></div>
+  <noscript>Desert Season Cards needs JavaScript turned on.</noscript>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

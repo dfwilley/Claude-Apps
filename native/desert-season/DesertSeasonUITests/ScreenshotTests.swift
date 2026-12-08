@@ -1,0 +1,35 @@
+import XCTest
+
+/// Opens the app, checks the cards load from inside it, and saves a screenshot of a few screens.
+final class ScreenshotTests: XCTestCase {
+    func text(_ web: XCUIElement, _ part: String) -> XCUIElement {
+        web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+    func button(_ web: XCUIElement, _ part: String) -> XCUIElement {
+        web.buttons.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+    func snap(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    func testScreens() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetForUITest"]
+        app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 20))
+        XCTAssertTrue(text(web, "Tell visitors").waitForExistence(timeout: 20), "the cards loaded inside the app")
+        sleep(1); snap(app, "1-this-month")
+
+        button(web, "Next month").tap()
+        XCTAssertTrue(text(web, "Tell visitors").waitForExistence(timeout: 5), "the next card opens")
+        sleep(1); snap(app, "2-next-month")
+
+        button(web, "This month").tap()
+        XCTAssertTrue(text(web, "Safety tip").waitForExistence(timeout: 5), "back to this month")
+
+        button(web, "About").tap()
+        XCTAssertTrue(text(web, "A general guide").waitForExistence(timeout: 5), "About opens")
+        sleep(1); snap(app, "3-about")
+    }
+}
