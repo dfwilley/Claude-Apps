@@ -1,0 +1,98 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "62DE4C6C-4DD4-4A4A-AAB3-B74179CA02E9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "10-more_0_F3B8E018-3337-4D69-A6FE-AFF5D0B3645E.png",
+        "timestamp" : 1796866619.103
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "D344DFF6-525F-431F-B2CD-DB2E49C4EC27.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "9-share_0_DA03EE9C-F726-4E83-AD2D-84D13F9553AB.png",
+        "timestamp" : 1796866612.564
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "C2832D9C-F5E3-4EF2-A5F1-06B859F83FD2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "8-find_0_81F9D3BF-2662-4E9A-9CDB-BC6AA56AF23E.png",
+        "timestamp" : 1796866600.675
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "4E1D27FE-D319-4FF8-895C-66A045C6C9FA.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "7-finds_0_6BF589A4-24B6-4D01-851F-4F4442154AEC.png",
+        "timestamp" : 1796866595.422
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "CB821FC5-7429-478F-A3E5-A3F856A02BC4.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "6-plants_0_7210613E-676C-4516-B7AD-F6FF762074EC.png",
+        "timestamp" : 1796866589.452
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "631E2189-6E42-4ADF-A1B1-B67428F09D5D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "5-plant_0_A8DB8B89-F356-43E9-82DD-D12C6A77DCC7.png",
+        "timestamp" : 1796866576.749
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "D27A789F-1BDC-42AB-9D28-39C480831B00.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "4-calendar_0_B2505F4D-CBC4-4D40-A5E6-6125C6B3A8F9.png",
+        "timestamp" : 1796866570.634
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "DEC78D04-4626-4D5E-8932-CE553D789F4D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "3-picker_0_37B7B248-DAC8-4BF6-A348-964212EA29FB.png",
+        "timestamp" : 1796866558.682
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "AECFBF33-67CB-4C4B-9883-6E35105C3792.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "2-form_0_CE01E89C-E190-4955-8CFF-EF0D69E69C7D.png",
+        "timestamp" : 1796866553.78
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D422A976-CF58-4921-8A62-A1215DEF4057",
+        "deviceName" : "iPhone 16 Pro Max",
+        "exportedFileName" : "12E7B5C0-1E8D-4D34-B114-AAA2B2650197.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "1-log_0_9D7A03CC-57CC-4444-8D8A-D4839FB33CF0.png",
+        "timestamp" : 1796866549.125
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/DesertBloom/DesertBloomUITests/ScreenshotTests/testScreens"
+  }
+]
