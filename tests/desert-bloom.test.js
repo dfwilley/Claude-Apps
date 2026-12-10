@@ -329,7 +329,10 @@ async function serviceTests() {
     });
     return { prepare: (sql) => stmt(sql, []), async batch(list) { const out = []; for (const x of list) out.push(await x.run()); return out; } };
   }
-  const env = { DB: fakeD1(), ADMIN_KEY: "owner-secret-key-123", ASSETS: { fetch: async () => new Response("the web page") } };
+  // Email to the owner goes through an outside service; here a stand-in catches what would have been sent.
+  const mail = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { if (String(url) !== "https://api.resend.com/emails") throw new Error("unexpected request to " + url); const b = JSON.parse(o.body); mail.push({ key: o.headers.Authorization, to: b.to, subject: b.subject, text: b.text, from: b.from }); if (b.to[0] === "refused@example.com") throw new Error("refused"); return new Response("{}"); };
+  const env = { DB: fakeD1(), ADMIN_KEY: "owner-secret-key-123", RESEND_API_KEY: "re_test", NOTIFY_TO: "one@example.com, refused@example.com,not-an-address, two@example.com", ASSETS: { fetch: async () => new Response("the web page") } };
   const ask = async (method, p, who, body, raw) => {
     const headers = {}; if (who) headers.Authorization = "Bearer " + who;
     const r = await worker.fetch(new Request("https://sonorablooms.pages.dev" + p, { method, headers, body: raw || (body ? JSON.stringify(body) : undefined) }), env);
@@ -361,6 +364,12 @@ async function serviceTests() {
   assert.deepStrictEqual(shown[0], Object.assign({ id: A + ".f-1", owner: A, by: "Ann", updated: shown[0].updated },
     { category: "Crested saguaros", name: "Twin crest", date: "2026-03-14", place: "Wash Trail", lat: 32.3, lon: -110.8, acc: 5, note: "Two lobes.", photoIds: [A + ".f-1.p1"], visits: [{ date: "2026-05-01", note: "In flower.", photoId: A + ".f-1.p2" }] }));
   assert.strictEqual(B.cleanRemoteList(shown).length, 1, "the app accepts what the service sends");
+  // the owner is emailed about a new plant: one message per address, and a refused address does not stop the others or the share
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepStrictEqual(mail.map((m) => m.to[0]), ["one@example.com", "refused@example.com", "two@example.com"]);
+  assert.ok(mail[0].subject.includes("new shared plant") && mail[0].subject.includes("Twin crest") && mail[0].key === "Bearer re_test" && mail[0].from.includes("onboarding@resend.dev"));
+  assert.ok(mail[0].text.includes("Shared by: Ann") && mail[0].text.includes("32.3, -110.8") && mail[0].text.includes("admin.html"));
+  mail.length = 0;
 
   // photos: only the sharer can send them, only ones the plant uses, only JPEGs of a sane size
   assert.strictEqual((await ask("PUT", "/api/photos/" + A + ".f-1.p1", bob, null, jpeg(100))).status, 403);
@@ -377,6 +386,7 @@ async function serviceTests() {
   assert.deepStrictEqual(edit.data.need, [A + ".f-1.p3", A + ".f-1.p3_t"]);
   assert.strictEqual((await ask("GET", "/api/photos/" + A + ".f-1.p2")).status, 404);
   assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1, "an edit does not add a second copy");
+  await new Promise((r) => setTimeout(r, 20)); assert.strictEqual(mail.length, 0, "no email for an edit, or for refused requests");
 
   // nobody else can change or remove it, and a stolen id without the key is refused
   assert.strictEqual((await ask("DELETE", "/api/finds/" + A + ".f-1", bob)).status, 403);
@@ -388,6 +398,15 @@ async function serviceTests() {
   assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1);
   await ask("POST", "/api/finds/" + A + ".f-1/report", cat, {});
   assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 0, "hidden after two people report it");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(mail.length, 9, "an email to each address for each of the three reports");
+  assert.ok(mail[0].subject.includes("REPORTED") && !mail[0].text.includes("now hidden") && mail[8].text.includes("Reports so far: 2.") && mail[8].text.includes("now hidden"));
+  mail.length = 0;
+  // with no key or no address set, nothing is sent and sharing still works
+  const quiet = Object.assign({}, env, { RESEND_API_KEY: undefined });
+  assert.strictEqual((await worker.fetch(new Request("https://x/api/finds/f-quiet", { method: "PUT", headers: { Authorization: "Bearer " + cat }, body: JSON.stringify({ find: plant }) }), quiet)).status, 200);
+  await ask("DELETE", "/api/finds/" + "C".repeat(20) + ".f-quiet", cat);
+  await new Promise((r) => setTimeout(r, 20)); assert.strictEqual(mail.length, 0);
 
   // the owner's clean-up page
   assert.strictEqual((await ask("GET", "/api/admin/finds", "wrong")).status, 403); assert.strictEqual((await ask("GET", "/api/admin/finds")).status, 403);
@@ -426,6 +445,7 @@ async function serviceTests() {
   assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 0);
   assert.strictEqual((await ask("PUT", "/api/finds/f-8", bob, { find: plant })).status, 403);
   assert.strictEqual((await ask("GET", "/api/nothing")).status, 404);
+  globalThis.fetch = realFetch;
   return true;
 }
 

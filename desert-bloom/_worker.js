@@ -5,6 +5,9 @@
 // It needs one thing set up in the Cloudflare dashboard: a D1 database bound to this Pages project under the
 // name DB. Until that exists the pages work as before and every /api/ request answers "not set up".
 // An optional secret named ADMIN_KEY unlocks the owner's clean-up page (admin.html).
+// Optional email to the owner when a plant is added to the shared list or reported: a secret named RESEND_API_KEY
+// (from resend.com) and a variable named NOTIFY_TO (one or more addresses, separated by commas; they are kept in
+// Cloudflare, never in this file). NOTIFY_FROM can name the sender once a domain is verified with Resend.
 // The tables are made on first use. The tests (tests/desert-bloom.test.js) run this file against a stand-in database.
 
 const LIMITS = {
@@ -137,8 +140,26 @@ async function sweep(db) {   // links past their date go, with their photos
   for (const r of old) await removeFind(db, r.id);
 }
 
+// ---------- email to the owner ----------
+// One message to each address, so an address the email service turns away does not stop the others.
+// A failure here is never allowed to stop a plant being shared or reported.
+async function notify(env, subject, lines) {
+  try {
+    const to = String(env.NOTIFY_TO || "").split(",").map((s) => s.trim()).filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)).slice(0, 5);
+    if (!env.RESEND_API_KEY || !to.length) return;
+    const from = String(env.NOTIFY_FROM || "Sonora Blooms <onboarding@resend.dev>"), text = lines.filter((l) => l != null).join("\n");
+    await Promise.all(to.map((one) => fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [one], subject, text }) }).catch(() => null)));
+  } catch (e) { /* no email this time */ }
+}
+function describe(find, by, id) {
+  return ["Category: " + find.category, find.name ? "Name: " + find.name : null, "Shared by: " + (by || "(no name given)"), find.place ? "Place: " + find.place : null,
+    find.lat != null ? "Spot: " + find.lat + ", " + find.lon + "  https://maps.apple.com/?ll=" + find.lat + "," + find.lon : null, find.date ? "Found: " + find.date : null,
+    find.note ? "Notes: " + find.note : null, "Photos: " + find.photoIds.length, "", "To look at it, remove it or block the person: https://sonorablooms.pages.dev/admin.html", "(" + id + ")"];
+}
+
 // ---------- the requests ----------
-async function api(request, env, path) {
+async function api(request, env, path, later) {
   const db = env.DB, method = request.method;
   if (path === "status") return json({ ok: true, ready: !!db });
   if (!db) return fail(503, "Sharing is not set up yet.");
@@ -165,6 +186,7 @@ async function api(request, env, path) {
       q(db, "UPDATE owners SET name = ? WHERE id = ?", name, owner),
       q(db, "INSERT INTO finds (id, owner, list, data, created, updated) VALUES (?, ?, 'pub', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated = excluded.updated", id, owner, JSON.stringify(find), now, now),
     ]);
+    if (!old) later(notify(env, "Sonora Blooms: new shared plant, " + (find.name || find.category), describe(find, name, id)));
     return json({ id, need: await settlePhotos(db, id, find) });
   }
   // Stop sharing a plant.
@@ -177,10 +199,14 @@ async function api(request, env, path) {
   // Report a plant on the shared list.
   if (parts[0] === "finds" && parts.length === 3 && parts[2] === "report" && method === "POST") {
     const owner = await whoIs(request, db), b = await body(request), id = parts[1];
-    const row = await q(db, "SELECT id FROM finds WHERE id = ? AND list = 'pub'", id).first(); if (!row) return json({ ok: true });
+    const row = await q(db, "SELECT f.id, f.data, o.name FROM finds f JOIN owners o ON o.id = f.owner WHERE f.id = ? AND f.list = 'pub'", id).first(); if (!row) return json({ ok: true });
     await q(db, "INSERT OR REPLACE INTO reports (find_id, owner, reason, at) VALUES (?, ?, ?, ?)", id, owner, tidy(b.reason, 300), now).run();
     const n = await q(db, "SELECT COUNT(*) AS n FROM reports WHERE find_id = ?", id).first();
-    if (n && n.n >= LIMITS.reportsToHide) await q(db, "UPDATE finds SET hidden = 1 WHERE id = ?", id).run();
+    const hide = n && n.n >= LIMITS.reportsToHide;
+    if (hide) await q(db, "UPDATE finds SET hidden = 1 WHERE id = ?", id).run();
+    const found = JSON.parse(row.data);
+    later(notify(env, "Sonora Blooms: a shared plant was REPORTED, " + (found.name || found.category),
+      ["Someone reported this plant. Reports so far: " + (n ? n.n : 1) + "." + (hide ? " It is now hidden from everyone until you clear or remove it." : ""), "Apple expects reports to be dealt with within 24 hours.", ""].concat(describe(found, row.name, id))));
     return json({ ok: true });
   }
   // A photo: sent by the phone that shared the plant, fetched by anyone who can see the plant.
@@ -246,11 +272,13 @@ async function api(request, env, path) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    try { return await api(request, env, url.pathname.slice(5).replace(/\/+$/, "")); }
+    // Email is sent after the answer has gone back, so sharing is never slowed by it.
+    const later = (p) => { if (ctx && ctx.waitUntil) ctx.waitUntil(p); else p.catch(() => {}); };
+    try { return await api(request, env, url.pathname.slice(5).replace(/\/+$/, ""), later); }
     catch (e) { return e instanceof Refuse ? fail(e.status, e.message) : fail(500, "The sharing service had a problem. Try again in a minute."); }
   },
 };
