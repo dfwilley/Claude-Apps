@@ -32,7 +32,8 @@
     "",
     "SHARE WHAT YOU FIND (OPTIONAL)",
     "• Share a find with everyone who uses the app, and browse the plants other people have shared, nearest first",
-    "• Copy a shared plant, with its photos, into your own Finds",
+    "• Copy a shared plant, with its photos, into your own Finds, or copy them all at once",
+    "• The shared list is kept on your iPhone, so you can read it on the trail with no signal",
     "• Send finds to someone who has no app: a QR code with the locations, or a link that includes the photos and lasts 30 days",
     "• Report a shared plant, or hide everything from one person",
     "",
@@ -75,8 +76,9 @@
       }
     ]
   },
-  "version": "1.4",
+  "version": "1.5",
   "whatsNew": [
-    "First App Store version."
+    "Copy all the shared plants into your own Finds with one button.",
+    "The list of shared plants is now kept on your iPhone, so you can read it with no signal."
   ]
 }

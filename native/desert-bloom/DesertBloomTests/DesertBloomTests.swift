@@ -32,6 +32,14 @@ final class DesertBloomTests: XCTestCase {
         XCTAssertNil(Library.photoURL("../../x"))
     }
 
+    func testKeepsTheSharedListForUseWithNoSignal() throws {
+        XCTAssertNil(Library.readCache())
+        try Library.writeCache("{\"at\":1,\"finds\":[]}")
+        XCTAssertEqual(Library.readCache(), "{\"at\":1,\"finds\":[]}")
+        XCTAssertNil(Library.readDB(), "the shared list is kept apart from your own log")
+        XCTAssertTrue(Library.isSafeId("rc_" + String(repeating: "A", count: 20) + "_f-abc123_pabc123_t"))
+    }
+
     func testSavesAndReadsTheLog() throws {
         XCTAssertNil(Library.readDB())
         try Library.writeDB("{\"version\":1,\"sightings\":[]}")

@@ -252,6 +252,15 @@ assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, 
   assert.strictEqual(B.readLink(B.linkURL("AbC123xyz_-9")), "AbC123xyz_-9"); assert.strictEqual(B.readLink("#f=abc"), null); assert.strictEqual(B.readLink("#s=<script>"), null);
   assert.strictEqual(B.readShare(B.linkURL("AbC123xyz")), null);
   assert.ok(/^[A-Za-z0-9]{20}$/.test(B.randomName(20)) && B.randomName(20) !== B.randomName(20));
+  // the shared list kept for reading with no signal
+  assert.strictEqual(B.cacheName("own.f-1.pabc"), "rc_own_f-1_pabc_t"); assert.strictEqual(B.cacheName("../x"), null); assert.strictEqual(B.cacheName("a." + "b".repeat(90) + ".c"), null);
+  const kept2 = B.cleanCache(JSON.parse(JSON.stringify({ at: 77, finds: got.concat([{ id: "bad id" }]), thumbs: ["rc_own_f-1_pabc_t", "../x", 5] })));
+  assert.deepStrictEqual([kept2.at, kept2.finds.length, kept2.thumbs], [77, 2, ["rc_own_f-1_pabc_t"]]);
+  assert.strictEqual(B.cleanCache(null), null); assert.strictEqual(B.cleanCache({ finds: "x" }), null);
+  // "copy all" leaves out your own plants and ones already copied
+  const me = B.emptyDB(); me.share.id = "O".repeat(20);
+  assert.deepStrictEqual(B.copyable(me, got).map((f) => f.id), ["own.f-3"]);
+  assert.deepStrictEqual(B.copyable(mine, got).map((f) => f.id), ["own.f-3"], "own.f-1 was copied above");
 }
 
 // ---------- sample sightings ----------

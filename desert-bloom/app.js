@@ -12,6 +12,8 @@
   let findCat = "", here = null, fdraft = null, vdraft = null;
   // Sharing: which list the Finds tab shows ("mine" or "all"), and the shared list as last fetched.
   let findView = "mine", remote = null, remoteBusy = false, remoteErr = "", syncing = false;
+  // When the shared list was fetched, the small pictures kept for reading it with no signal, and a note while copying many.
+  let remoteAt = 0, thumbs = new Set(), caching = false, copyNote = "";
 
   // ---------- small helpers ----------
   let toastTimer = null;
@@ -31,7 +33,13 @@
   }
   // A photo of a plant: one of yours (kept on this device) or one on the sharing service (a name with dots in it).
   const isRemote = (id) => String(id).includes(".");
-  const photoAttr = (id, small) => (isRemote(id) ? `src="${esc(B.photoLink(id + (small ? "_t" : "")))}" loading="lazy"` : `data-photo="${esc(id + (small ? "_t" : ""))}"`);
+  // A shared photo comes over the internet; if that fails and its small copy was kept, the small copy is shown.
+  const photoAttr = (id, small) => (isRemote(id) ? `src="${esc(B.photoLink(id + (small ? "_t" : "")))}" loading="lazy"${thumbs.has(B.cacheName(id)) ? ` data-fallback="${esc(B.cacheName(id))}"` : ""}` : `data-photo="${esc(id + (small ? "_t" : ""))}"`);
+  document.addEventListener("error", (ev) => {
+    const img = ev.target; if (!img || img.tagName !== "IMG" || !img.dataset.fallback) return;
+    const name = img.dataset.fallback; img.removeAttribute("data-fallback");
+    Store.photoURL(name).then((u) => { if (u) img.src = u; }).catch(() => {});
+  }, true);
   function thumb(s, p) {
     return s.photoId ? `<img class="thumb" alt="" data-photo="${esc(s.photoId)}_t">` : `<span class="thumb sw" style="background:${B.COLORS[p.color]}55">🌸</span>`;
   }
@@ -140,11 +148,15 @@
     h += `<div class="card"><h2>Shared by everyone <span class="soft small">(${B.listRemote(remote, "", null, db.share.hidden).length})</span></h2>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
       <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="remote-load" type="button" ${remoteBusy ? "disabled" : ""}>${remoteBusy ? "Fetching…" : "↻ Refresh"}</button></div>
-      ${remoteErr ? `<p class="soft small">${esc(remoteErr)} Showing the list from earlier.</p>` : ""}`;
+      ${remoteErr ? `<p class="soft small">${esc(remoteErr)} Showing the list saved on this ${Store.kind === "native" ? "iPhone" : "device"}${remoteAt ? " on " + esc(B.longDate(B.ymd(new Date(remoteAt)))) : ""}.</p>` : ""}`;
+    const can = B.copyable(db, list.map((x) => x.find));
+    if (copyNote) h += `<p><b>${esc(copyNote)}</b></p>`;
+    else if (can.length > 1) h += `<div class="row"><button class="btn" data-act="remote-keep-all" type="button">⬇ Copy ${can.length === list.length ? "all " + can.length : "the " + can.length + " I don't have"} into my Finds</button></div>`;
     if (!list.length) h += `<p>${remote.length ? "Nothing to show here." : "Nobody has shared a plant yet. To share one of yours, open it under My finds and tap Share with everyone."}</p>`;
     else if (here || findCat) h += `<ul class="list">${list.map(remoteItem).join("")}</ul>`;
     else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(remoteItem).join("")}</ul>`;
-    return h + `<p class="soft small">To share one of yours, open it under My finds and tap Share with everyone.</p></div>`;
+    return h + `<p class="soft small">This list is kept on the ${Store.kind === "native" ? "iPhone" : "device"} each time it is fetched, so you can read it with no signal. With no signal only the small picture beside each plant shows; copy a plant into your Finds to keep all its photos.</p>
+      <p class="soft small">To share one of yours, open it under My finds and tap Share with everyone.</p></div>`;
   }
   function viewFinds() {
     if (findView === "all") return viewShared();
@@ -422,9 +434,32 @@
     try { await call("DELETE", "/finds/" + id, { auth: true }); } catch (e) { if (!db.share.gone.includes(id)) db.share.gone.push(id); }
   }
   async function loadRemote() {
-    if (remoteBusy) return; remoteBusy = true; remoteErr = ""; render();
-    try { remote = B.cleanRemoteList((await call("GET", "/finds")).finds); } catch (e) { remoteErr = e.message; }
+    if (remoteBusy) return; remoteBusy = true; remoteErr = "";
+    if (!remote) try { const c = B.cleanCache(await Store.loadCache()); if (c) { remote = c.finds; remoteAt = c.at; thumbs = new Set(c.thumbs); } } catch (e) { /* no saved list */ }
+    render();
+    let fresh = false;
+    try { remote = B.cleanRemoteList((await call("GET", "/finds")).finds); remoteAt = Date.now(); fresh = true; } catch (e) { remoteErr = e.message; }
     remoteBusy = false; render();
+    if (fresh) keepForOffline(remote, remoteAt);
+  }
+  // Saves the list just fetched on this device, with the small picture of each plant, for reading with no signal.
+  async function keepForOffline(list, at) {
+    if (caching) return; caching = true;
+    const write = () => Store.saveCache({ at, finds: list, thumbs: [...thumbs] });
+    try {
+      const want = new Set(list.map((f) => f.photoIds[0] && B.cacheName(f.photoIds[0])).filter(Boolean));
+      for (const old of [...thumbs]) if (!want.has(old)) { await Store.deletePhoto(old).catch(() => {}); thumbs.delete(old); }
+      await write();
+      let n = 0;
+      for (const f of list) {
+        const id = f.photoIds[0], name = id && B.cacheName(id); if (!name || thumbs.has(name)) continue;
+        const r = await fetch(B.photoLink(id + "_t")); if (!r.ok) continue;
+        await Store.putPhoto(name, await r.blob()); thumbs.add(name);
+        if (++n % 20 === 0) await write();
+      }
+      if (n) await write();
+    } catch (e) { /* the signal went; the rest are fetched next time */ try { await write(); } catch (e2) { /* fine */ } }
+    caching = false;
   }
   // Saves a shared plant's photos on this device and gives back the name each was saved under.
   async function fetchPhotos(x) {
@@ -741,6 +776,17 @@
         top.busy = true; renderSheet();
         try { const r = await keepShared([x]); toast(r.added ? "Copied into your Finds." : "You already have this one."); } catch (e) { alert("Could not copy it: " + e.message); }
         top.busy = false; return render();
+      }
+      case "remote-keep-all": {
+        if (copyNote) return;
+        const list = B.copyable(db, B.listRemote(remote || [], findCat, null, db.share.hidden).map((x) => x.find)); if (!list.length) return;
+        if (!confirm(`Copy ${list.length} shared plants and their photos into your own Finds? This can take a few minutes and uses your data connection.`)) return;
+        let added = 0;
+        for (let i = 0; i < list.length; i++) {
+          copyNote = `Copying ${i + 1} of ${list.length}…`; if (tab === "finds" && !sheets.length) render();
+          try { added += (await keepShared([list[i]])).added; } catch (e) { copyNote = ""; alert("The copying stopped: " + e.message); return render(); }
+        }
+        copyNote = ""; toast(`Copied ${added} plant${added === 1 ? "" : "s"} into your Finds.`); return render();
       }
       case "remote-report": {
         if (!confirm("Report this plant as offensive, not a plant, or something that should not be public?")) return;

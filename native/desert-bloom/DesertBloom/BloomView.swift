@@ -69,6 +69,13 @@ final class BloomController: UIViewController, WKScriptMessageHandler, WKUIDeleg
             DispatchQueue.global(qos: .userInitiated).async {
                 do { try Library.writeDB(json); self.reply(id, value: true) } catch { self.replyError(id, error.localizedDescription) }
             }
+        case "readCache":
+            reply(id, value: Library.readCache())
+        case "writeCache":
+            guard let json = m["json"] as? String else { return replyError(id, "Nothing to save") }
+            DispatchQueue.global(qos: .utility).async {
+                do { try Library.writeCache(json); self.reply(id, value: true) } catch { self.replyError(id, error.localizedDescription) }
+            }
         case "putPhoto":
             guard let pid = m["photoId"] as? String, let b64 = m["base64"] as? String, let data = Data(base64Encoded: b64) else { return replyError(id, "Bad photo") }
             DispatchQueue.global(qos: .userInitiated).async {

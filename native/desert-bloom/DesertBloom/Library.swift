@@ -28,6 +28,11 @@ enum Library {
 
     static func readDB() -> String? { try? String(contentsOf: dbURL, encoding: .utf8) }
 
+    /// Documents/DesertBloom/shared-list.json — the plants shared by everyone, as last fetched, for reading with no signal.
+    static var cacheURL: URL { root.appendingPathComponent("shared-list.json") }
+    static func readCache() -> String? { try? String(contentsOf: cacheURL, encoding: .utf8) }
+    static func writeCache(_ json: String) throws { try Data(json.utf8).write(to: cacheURL, options: [.atomic]) }
+
     static func writeDB(_ json: String) throws {
         let fm = FileManager.default
         if fm.fileExists(atPath: dbURL.path) {

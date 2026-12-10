@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.4";
+  const VERSION = "1.5";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -476,6 +476,15 @@
     for (const v of x.visits) { const photoId = v.photoId && photoMap[v.photoId] ? photoMap[v.photoId] : null; if (v.note.trim() || photoId) saveVisit(db, rec.id, { date: v.date, note: v.note, photoId }); }
     return rec;
   }
+  // The shared list is kept on the device after each fetch so it can be read with no signal, with the small
+  // picture shown beside each plant. cacheName is the name that small picture is saved under here.
+  function cacheName(photoId) { const n = "rc_" + String(photoId).replace(/\./g, "_") + "_t"; return remoteId(photoId) && n.length < 80 ? n : null; }
+  function cleanCache(x) {
+    if (!x || typeof x !== "object" || !Array.isArray(x.finds)) return null;
+    return { at: Number(x.at) || 0, finds: cleanRemoteList(x.finds), thumbs: Array.isArray(x.thumbs) ? x.thumbs.filter((t) => safeId(t) || (typeof t === "string" && /^rc_[A-Za-z0-9_-]{1,76}$/.test(t))) : [] };
+  }
+  // The shared plants in a list that could still be copied: not your own, and not already in your Finds.
+  function copyable(db, list) { return list.filter((f) => !(f.owner && f.owner === db.share.id) && !db.finds.some((m) => m.from === f.id)); }
   const linkURL = (id) => SHARE_URL + "#s=" + id;
   function readLink(hash) { const m = /(?:^|[#&])s=([A-Za-z0-9_-]{8,70})(?:$|&)/.exec(String(hash || "")); return m ? m[1] : null; }
   // A made-up id and secret key for this device, from the browser's own random numbers.
@@ -586,7 +595,7 @@
     categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
     bearing, compass, distanceText, awayText, listFinds,
     SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
-    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare,
+    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable,
     csv, findsCsv, parseExif, sampleSightings, sampleFinds, SAMPLE_HERE,
   };
 });

@@ -18,6 +18,9 @@
     async photoBlob(id) { const r = await fetch(await this.photoURL(id)); return r.ok ? r.blob() : null; },
     async deletePhoto(id) { await native("deletePhoto", { photoId: id }); },
     async share(name, blob) { await native("share", { name, base64: await toBase64(blob) }); },
+    // The list of plants shared by everyone, as last fetched, kept so it can be read with no signal.
+    async loadCache() { const s = await native("readCache"); return s ? JSON.parse(s) : null; },
+    async saveCache(c) { await native("writeCache", { json: JSON.stringify(c) }); },
     locate() { return native("location"); },
   };
 
@@ -41,6 +44,8 @@
     async saveDB(db) { await tx("kv", "readwrite", (s) => s.put(JSON.parse(JSON.stringify(db)), "db")); },
     async putPhoto(id, blob) { await tx("photos", "readwrite", (s) => s.put(blob, id)); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } },
     async photoBlob(id) { return (await tx("photos", "readonly", (s) => s.get(id))) || null; },
+    async loadCache() { return (await tx("kv", "readonly", (s) => s.get("shared"))) || null; },
+    async saveCache(c) { await tx("kv", "readwrite", (s) => s.put(JSON.parse(JSON.stringify(c)), "shared")); },
     async photoURL(id) { if (!urls[id]) { const b = await this.photoBlob(id); if (!b) return ""; urls[id] = URL.createObjectURL(b); } return urls[id]; },
     async deletePhoto(id) { if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } await tx("photos", "readwrite", (s) => s.delete(id)); },
     async share(name, blob) {
