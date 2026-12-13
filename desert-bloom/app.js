@@ -194,7 +194,7 @@
     if (Store.map && db.finds.some((f) => f.lat != null)) h += `<button class="btn" data-act="finds-map" type="button" style="margin-bottom:10px">🗺️ Map of my finds</button>`;
     if (!db.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
-        <p>Stand at the plant and tap the button above. The device marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
+        <p>Stand at the plant and tap the button above. The device marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>) and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
     }
     const list = B.listFinds(db, findCat, here);
     h += `<div class="card"><h2>Finds <span class="soft small">(${db.finds.length})</span></h2>
@@ -703,10 +703,10 @@
   }
   function sheetFindForm() {
     const cats = B.categories(db);   // earlier place names are not offered here (the owner asked, December 13, 2026)
+    // There is no box for a name either (the owner asked, December 13, 2026); finds named before then keep their names.
     return bar(fdraft.isEdit ? "Edit find" : "Log a plant") + `
       <label class="f" for="gCat">Category</label><input type="text" id="gCat" value="${esc(fdraft.category)}" placeholder="Such as Crested saguaros" autocomplete="off">
       ${cats.length ? `<div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.category)}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Your own word for this kind of plant. Next time it will be here to tap.</p>'}
-      <label class="f" for="gName">Name for this plant <span class="soft small">(optional)</span></label><input type="text" id="gName" value="${esc(fdraft.name)}" placeholder="Such as Twin crest by the wash" autocomplete="off">
       <label class="f">Where it is</label>
       <div class="row"><button class="btn" data-act="f-locate" type="button" ${fdraft.locating ? "disabled" : ""}>📍 ${fdraft.locating ? "Finding you…" : fdraft.lat != null ? "Update to where I am now" : "Use my location"}</button>
         ${Store.map ? `<button class="btn" data-act="f-map" type="button" ${fdraft.locating ? "disabled" : ""}>🗺️ ${fdraft.lat != null ? "Move the pin on the map" : "Set it on the map"}</button>` : ""}
