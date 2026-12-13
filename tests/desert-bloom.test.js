@@ -527,4 +527,22 @@ async function serviceTests() {
   return true;
 }
 
+// the plant page: a picture for every starter plant, and the usual weeks for buds, first flowers, peak and fading
+{
+  const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "desert-bloom", "plants");
+  for (const g of B.GUIDE) {
+    const pic = B.PLANT_PHOTOS[g.id];
+    assert.ok(pic && pic.lic && /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(pic.url), g.id + " has a credited picture");
+    assert.ok(fs.statSync(path.join(dir, g.id + ".jpg")).size > 10000, g.id + " picture file is there");
+    const o = B.outlook(g, 0);
+    assert.deepStrictEqual(o.rows.map((r) => r.stage), ["buds", "first", "peak", "fading"], g.id + " has all four stages");
+    assert.ok(o.rows.every((r) => r.text) && o.basis, g.id);
+  }
+  assert.strictEqual(fs.readdirSync(dir).length, B.GUIDE.length, "no stray pictures");
+  // the park's own weeks for the saguaro: first flowers in the last two weeks of April, peak late May to early June
+  const sag = B.outlook(B.GUIDE.find((g) => g.id === "saguaro"), B.binOf("2026-05-28"));
+  assert.ok(/April/.test(sag.rows[1].text) && /late May/.test(sag.rows[2].text) && /June/.test(sag.rows[2].text), JSON.stringify(sag.rows));
+  assert.strictEqual(sag.now.stage, "peak");
+}
+
 serviceTests().then((ran) => console.log("desert-bloom: all tests passed (" + B.GUIDE.length + " starter plants" + (ran ? ", sharing service included" : "") + ")")).catch((e) => { console.error(e); process.exit(1); });

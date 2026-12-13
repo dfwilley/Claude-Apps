@@ -222,6 +222,7 @@
       <div class="card"><h2>About</h2><p>Sonora Blooms ${esc(B.VERSION)}${window.__bloomBuild ? " (build " + esc(String(window.__bloomBuild)) + ")" : ""} · <a href="privacy.html">Privacy policy</a></p>
         <p class="soft small">The starter list of ${B.GUIDE.length} plants and their usual seasons is a general guide for the Tucson area, drawn from:</p>
         <ul class="small">${B.SOURCES.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("")}</ul>
+        <p class="small">The starter plants' pictures come from Wikimedia Commons. Each one's photographer and licence are shown under the picture on that plant's page.</p>
         <p class="soft small">The QR codes are drawn with QR Code Generator by Kazuhiko Arase (MIT license). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.</p>
         <p class="soft small">Bloom times shift with rain and temperature, which is the reason to keep your own log. Please leave plants and flowers where they are; some, like the night-blooming cereus, are protected.</p></div>`;
   }
@@ -297,7 +298,18 @@
   }
   function sheetPlant(s) {
     const c = B.plantCalendar(db, s.id), p = c.plant, list = B.sorted(db.sightings.filter((x) => x.plantId === p.id)), withPhoto = list.filter((x) => x.photoId);
-    let h = bar(p.name) + `<div class="card"><p>${dot(p)} <b>${esc(p.name)}</b>${p.sci ? ` · <span class="sci">${esc(p.sci)}</span>` : ""}<br><span class="soft small">${esc(p.kind)}</span></p>
+    const pic = B.PLANT_PHOTOS[p.id], o = B.outlook(p, B.binOf(today()));
+    let h = bar(p.name);
+    // A picture of the plant in flower: the starter plants each have one; for a plant you added, your newest photo.
+    if (pic) h += `<img class="full-photo" alt="${esc(p.name)} in flower" src="plants/${esc(p.id)}.jpg"><p class="soft small credit">Photo: ${pic.by ? esc(pic.by) + ", " : ""}${esc(pic.lic)}, <a href="${esc(pic.url)}" target="_blank" rel="noopener">Wikimedia Commons</a></p>`;
+    else if (withPhoto.length) h += `<img class="full-photo" alt="Your photo of ${esc(p.name)}" data-photo="${esc(withPhoto[0].photoId)}">`;
+    if (o) {
+      h += `<div class="card"><h2>What to expect</h2>${o.now ? `<p><b>${esc(B.longDate(today()).replace(/, \d{4}$/, ""))}:</b> ${esc(o.now.text)}</p>` : ""}
+        <table class="years expect"><tr><th>In a typical year</th><th>Usually</th></tr>${o.rows.map((r) => `<tr${o.now && o.now.stage === r.stage ? ' class="now"' : ""}><td>${esc(r.label)}</td><td>${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}</td></tr>`).join("")}</table>
+        ${o.again.length ? `<p class="small">Often flowers again in ${esc(o.again.join(", and "))}.</p>` : ""}
+        <p class="soft small">${esc(o.basis)}</p></div>`;
+    }
+    h += `<div class="card"><p>${dot(p)} <b>${esc(p.name)}</b>${p.sci ? ` · <span class="sci">${esc(p.sci)}</span>` : ""}<br><span class="soft small">${esc(p.kind)}</span></p>
       ${calHead()}${strip(c, B.binOf(today()))}${calKey()}</div><div class="card"><h2>When it flowers</h2>`;
     if (c.blooms) h += `<p><b>You've seen it in bloom ${esc(c.text)}</b>${c.peakText ? `, at its peak ${esc(c.peakText)}` : ""}.</p><p class="soft small">From ${c.blooms} sighting${c.blooms === 1 ? "" : "s"} over ${c.seasonsLogged} year${c.seasonsLogged === 1 ? "" : "s"}. It sharpens as you log more seasons.</p>`;
     else h += `<p>${c.total ? "You've logged buds but no open flowers yet." : "You haven't logged this one yet."}</p>`;

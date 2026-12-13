@@ -66,6 +66,68 @@
     P("fishhook-barrel", "Fishhook barrel cactus", "Ferocactus wislizeni", "orange", "Cactus", [8, 9], "A crown of flowers through August and September."),
     P("desert-broom", "Desert broom", "Baccharis sarothroides", "cream", "Shrub", [10, 11], "Late fall; the fluffy white seed follows."),
   ];
+  // What Saguaro National Park's "Flowers" page says about each of its three flower seasons, and which starter
+  // plants it lists under each (read December 13, 2026; the page was last updated May 5, 2025). The park gives
+  // exact weeks only for the saguaro, on its Saguaro Flower Power Project page.
+  const NPS_SEASONS = {
+    spring: { name: "spring flower season (March)", says: "blooms are often best mid to late March", peak: [7, 8] },
+    cactus: { name: "cactus flower season (April and May)", says: "the first week in May is when you will likely find the greatest number of species in bloom", peak: [12, 12] },
+    summer: { name: "summer flower season (June to September)", says: "good summer rains can increase late blooming of many species", peak: null },
+  };
+  const NPS_LIST = {
+    spring: ["desert-zinnia", "desert-marigold", "paper-flower", "brittlebush", "gold-poppy", "globemallow", "ocotillo", "fairy-duster", "indigobush", "parry-penstemon", "desert-verbena", "larkspur", "desert-lupine"],
+    cactus: ["saguaro", "teddy-bear-cholla", "prickly-pear", "staghorn-cholla", "fishhook-pincushion", "hedgehog", "soaptree-yucca", "blue-palo-verde", "foothill-palo-verde", "velvet-mesquite"],
+    summer: ["night-blooming-cereus", "sotol", "palmer-agave", "fishhook-barrel"],
+  };
+  // Timing the sources state outright, in thirds of a month (0 = early January). Everything else is worked out
+  // from the plant's usual months. Saguaro: the park's Flower Power page ("flowering begins around the last two
+  // weeks of April, and peak flowering occurs during the last week of May through the first week in June").
+  // The others repeat what the plant's own note in GUIDE already says.
+  const TIMING = {
+    saguaro: { first: 10, firstTo: 11, peak: [14, 15], stated: true },
+    "gold-poppy": { first: 5, peak: [7, 7], last: 10 }, "desert-lupine": { first: 5, last: 10 }, "owl-clover": { first: 5, last: 10 },
+    "blue-palo-verde": { first: 11, peak: [11, 11], last: 11 }, "prickly-pear": { peak: [12, 12] }, ironwood: { first: 14, peak: [14, 14], last: 14 },
+  };
+  // A picture of each starter plant in flower, saved in the plants folder under the plant's id. Each comes from
+  // Wikimedia Commons under a licence that allows reuse with credit; "by" and "lic" are shown under the picture.
+  const PLANT_PHOTOS = {
+    "gold-poppy": { by: "Kaldari", lic: "CC0", url: "https://commons.wikimedia.org/wiki/File:Kaldari_Eschscholzia_californica_01.jpg" },
+    "desert-lupine": { by: "Krzysztof Ziarnek", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Lupinus_sparsiflorus_kz02.jpg" },
+    "owl-clover": { by: "Bureau of Land Management", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Castilleja_exserta_in_Arizona_(33569624914).jpg" },
+    "parry-penstemon": { by: "Rachel Stringham", lic: "CC BY 4.0", url: "https://commons.wikimedia.org/wiki/File:Penstemon_parryi_-_Rachel_Stringham_01.jpg" },
+    "brittlebush": { by: "Joshua Tree National Park", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Brittlebush_(Encelia_farinosa)_flower_(17238752305).jpg" },
+    "fairy-duster": { by: "Krzysztof Ziarnek", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Calliandra_eriophylla_kz01.jpg" },
+    "globemallow": { by: "Sue in az", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Desert-Globemalllow.jpg" },
+    "desert-marigold": { by: "Stan Shebs", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Baileya_multiradiata_flower_2.jpg" },
+    "paper-flower": { by: "Patrick Alexander", lic: "CC0", url: "https://commons.wikimedia.org/wiki/File:Psilostrophe_cooperi_-_Flickr_-_aspidoscelis.jpg" },
+    "desert-verbena": { by: "BLM Nevada", lic: "CC BY-SA 2.0", url: "https://commons.wikimedia.org/wiki/File:Gooding%27s_Verbena_(8950888906).jpg" },
+    "larkspur": { by: "Stan Shebs", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Delphinium_parishii_2.jpg" },
+    "indigobush": { by: "Andy Reago & Chrissy McClarren", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Dalea_pulchra_(33636531890).jpg" },
+    "ocotillo": { by: "U.S. Fish and Wildlife Service", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Ocotillo_in_bloom_(33213849630).jpg" },
+    "creosote": { by: "Leslie Seaton", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Creosote_flower_(5301405822).jpg" },
+    "hedgehog": { by: "Fluff Berger", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Echinocereus_fasciculatus_1.jpeg" },
+    "blue-palo-verde": { by: "Joshua Tree National Park", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Paloverde_Flower_(Parkinsonia_florida)_(26376862785).jpg" },
+    "foothill-palo-verde": { by: "Stan Shebs", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Parkinsonia_microphylla_form.jpg" },
+    "velvet-mesquite": { by: "Sue in az", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Velvet_mesquite_catkins.jpg" },
+    "teddy-bear-cholla": { by: "Joshua Tree National Park", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Flowering_Cholla_cactus_(Cylindropuntia_bigelovii)_(49834011096).jpg" },
+    "prickly-pear": { by: "AntanO", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Cactus_(Opuntia_phaeacantha)_flower.JPG" },
+    "fishhook-pincushion": { by: "Steve Evans", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Mammillaria_grahamii_-_Arizona_Desert_Cactus_Flower_(210234767).jpg" },
+    "saguaro": { by: "National Park Service", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Don%27t_neglet_the_value_of_the_bee!_The_saguaro_cactus_bloom,_Arizona%27s_state_flower,_enjoys_only_24_hours_of_being_open_for_(9eb21aed-1dd8-b71b-0b43-9bee8463aa49).JPG" },
+    "ironwood": { by: "Ken Bosma", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Olneya_tesota_in_flower.jpg" },
+    "desert-willow": { by: "Stan Shebs", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Chilopsis_linearis_flower_2.jpg" },
+    "night-blooming-cereus": { by: "unknown, about 1920", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Close-up_of_a_specimen_of_a_night-blooming_cereus_(Cereus_greggii),_ca.1920_(CHS-5503).jpg" },
+    "sotol": { by: "James St. John", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Dasylirion_wheeleri_(common_sotol)_(39500079462).jpg" },
+    "sacred-datura": { by: "Alex Abair", lic: "CC BY 4.0", url: "https://commons.wikimedia.org/wiki/File:Datura_wrightii_22233017.jpg" },
+    "desert-senna": { by: "Krzysztof Ziarnek", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Senna_covesii_kz03.jpg" },
+    "summer-poppy": { by: "Alan Schmierer", lic: "CC0", url: "https://commons.wikimedia.org/wiki/File:ORANGE_CALTROP_(Kallstroemia_grandiflora)_(8-23-10)_sonoita_creek,_patagonia,_scc,_az_-02_(4921701004).jpg" },
+    "devils-claw": { by: "JerryFriedman", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Proboscidea_parviflora_flower1.jpg" },
+    "desert-zinnia": { by: "Stan Shebs", lic: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Zinnia_acerosa_flowers.jpg" },
+    "fishhook-barrel": { by: "Alex Abair", lic: "CC BY 4.0", url: "https://commons.wikimedia.org/wiki/File:Ferocactus_wislizeni_9633216.jpg" },
+    "desert-broom": { by: "Prahlad balaji", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Baccharis_sarothroides_by_Prahlad_balaji_3.jpg" },
+    "staghorn-cholla": { by: "", lic: "Public domain", url: "https://commons.wikimedia.org/wiki/File:Cylindropuntia_versicolor.jpg" },
+    "soaptree-yucca": { by: "Judy Gallagher", lic: "CC BY 2.0", url: "https://commons.wikimedia.org/wiki/File:Soaptree_Yucca_-_Yucca_elata,_White_Sands_National_Monument,_Alamogordo,_New_Mexico.jpg" },
+    "palmer-agave": { by: "Krzysztof Ziarnek", lic: "CC BY-SA 4.0", url: "https://commons.wikimedia.org/wiki/File:Agave_palmeri_kz04.jpg" }
+  };
   const SOURCES = [
     { name: "Arizona-Sonora Desert Museum, Desert Wildflower Blooms", url: "https://www.desertmuseum.org/programs/flowering.php" },
     { name: "Saguaro National Park (National Park Service), Flowers", url: "https://www.nps.gov/sagu/learn/nature/flowers.htm" },
@@ -234,6 +296,53 @@
     runs.push([a, p]);
     if (runs.length > 1 && runs[0][0] === 1 && runs[runs.length - 1][1] === 12) { const l = runs.pop(); runs[0] = [l[0], runs[0][1]]; }
     return runs.map((r) => (r[0] === r[1] ? MONTHS[r[0] - 1] : MONTHS[r[0] - 1] + " to " + MONTHS[r[1] - 1])).join(", and ");
+  }
+
+  // "early March", or "mid to late March", or "late February to early March", for a run of thirds of a month.
+  function binSpan(a, b) {
+    a = (a + BINS) % BINS; b = (b + BINS) % BINS;
+    if (a === b) return binName(a);
+    const ma = Math.floor(a / 3), mb = Math.floor(b / 3), part = ["early", "mid", "late"];
+    if (ma === mb) return a % 3 === 0 && b % 3 === 2 ? MONTHS[ma] : part[a % 3] + " to " + part[b % 3] + " " + MONTHS[ma];
+    return binName(a) + " to " + binName(b);
+  }
+  const within = (bin, a, b) => ((bin - a + BINS) % BINS) <= ((b - a + BINS) % BINS);
+  // What to expect from a starter plant in a typical year: when buds, first flowers, the peak and the fading
+  // usually come, what stage that makes it today, and where the timing comes from. Only the saguaro's weeks are
+  // stated by the park; the rest is worked out from the plant's usual months, and the page says so.
+  function outlook(plant, todayBin) {
+    const ms = (plant.months || []).slice().sort((x, y) => x - y); if (!ms.length) return null;
+    const runs = []; let a = ms[0], p = ms[0];
+    for (let i = 1; i < ms.length; i++) { if (ms[i] !== p + 1) { runs.push([a, p]); a = ms[i]; } p = ms[i]; }
+    runs.push([a, p]);
+    const season = Object.keys(NPS_LIST).find((k) => NPS_LIST[k].includes(plant.id)) || "", nps = season ? NPS_SEASONS[season] : null, t = TIMING[plant.id] || {};
+    const main = runs[0], long = main[1] - main[0] >= 4;
+    const first = t.first != null ? t.first : (main[0] - 1) * 3, last = t.last != null ? t.last : (main[1] - 1) * 3 + 2, len = last - first + 1;
+    let peak = t.peak || null, peakFrom = t.peak ? (t.stated ? "park" : "note") : "";
+    if (!peak && !long && nps && nps.peak && nps.peak[0] >= first && nps.peak[1] <= last) { peak = nps.peak; peakFrom = "season"; }
+    if (!peak && !long) { peak = len <= 3 ? [first + (len > 1 ? 1 : 0), last - (len > 2 ? 1 : 0)] : [first + Math.floor(len / 3), last - Math.floor(len / 3)]; peakFrom = "worked"; }
+    const rows = [{ stage: "buds", label: "Buds", from: first - 2, to: first - 1 }, { stage: "first", label: "First flowers", from: first, to: t.firstTo != null ? t.firstTo : first }];
+    if (peak) rows.push({ stage: "peak", label: "Peak", from: peak[0], to: peak[1] });
+    rows.push({ stage: "fading", label: "Fading", from: Math.max(last - (len > 3 ? 1 : 0), peak ? peak[1] : first), to: last });
+    for (const r of rows) r.text = binSpan(r.from, r.to);
+    if (!peak) rows.splice(2, 0, { stage: "peak", label: "Peak", text: "no single peak; it comes and goes with rain" });
+    const again = runs.slice(1).map((r) => (r[0] === r[1] ? MONTHS[r[0] - 1] : MONTHS[r[0] - 1] + " to " + MONTHS[r[1] - 1]));
+    let now = null;
+    if (todayBin != null && todayBin >= 0) {
+      if (within(todayBin, first - 2, first - 1)) now = { stage: "buds", text: "Look for buds now." };
+      else if (peak && within(todayBin, peak[0], peak[1])) now = { stage: "peak", text: "Usually at its peak now." };
+      else if (within(todayBin, first, last)) {
+        if (!peak) now = { stage: "peak", text: "Can be in flower now, mostly after rain." };
+        else if (within(todayBin, first, peak[0] - 1) && todayBin !== peak[0]) now = { stage: "first", text: "The first flowers usually open about now." };
+        else now = { stage: "fading", text: "Usually fading now, with the last flowers still out." };
+      } else if (runs.slice(1).some((r) => within(todayBin, (r[0] - 1) * 3, (r[1] - 1) * 3 + 2))) now = { stage: "peak", text: "Often flowers again about now." };
+      else now = { stage: "", text: "Not usually in flower now. Buds usually start in " + binSpan(first - 2, first - 1) + "." };
+    }
+    const basis = [];
+    if (nps) basis.push("Saguaro National Park lists it in its " + nps.name + (peakFrom === "season" ? " and says " + nps.says : "") + ".");
+    if (peakFrom === "park") basis.push("The first flowers and the peak are the park's own weeks, from its Saguaro Flower Power Project.");
+    basis.push((peakFrom === "park" ? "The buds and fading" : peakFrom === "worked" || !peak ? "The weeks shown" : "The other weeks") + " are worked out from the plant's usual months, so treat them as a guide. Rain and temperature move every year's bloom.");
+    return { rows, now, again, season, basis: basis.join(" ") };
   }
 
   // Everything the calendar shows for one plant.
@@ -676,7 +785,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,
