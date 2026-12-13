@@ -14,6 +14,7 @@
 html[data-size="large"] { --fs: 20px; }
 html[data-size="huge"] { --fs: 24px; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -79,6 +80,16 @@ h3 { font-size: .8em; text-transform: uppercase; letter-spacing: .08em; color: v
 .kind { display: block; font-size: .78em; font-weight: 700; color: var(--soft); margin-bottom: 2px; }
 .txt { display: block; }
 
+/* A line with more to say is one big button; its extra reading opens underneath. */
+.line { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; margin: 0; }
+.hint { display: inline-block; margin-top: 4px; font-size: .82em; font-weight: 700; color: var(--accent); }
+.chev { display: inline-block; transition: transform .15s; }
+.line[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.more { margin-top: 8px; padding: 10px 12px; background: var(--bg); border-radius: 10px; font-size: .95em; }
+.more p { margin: 0 0 6px; }
+.more a { display: inline-block; padding: 6px 0; font-size: .9em; }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+
 .safety { background: var(--warn); border-left: 5px solid var(--warn-line); border-radius: 10px; padding: 2px 14px 12px; margin-top: 14px; }
 .safety h3 { color: var(--ink); margin-top: 12px; }
 .safety p { margin: 0; }
@@ -88,6 +99,23 @@ h3 { font-size: .8em; text-transform: uppercase; letter-spacing: .08em; color: v
   width: 100%; min-height: 48px; border-radius: 12px; border: 0; background: var(--accent); color: var(--accent-ink);
   font-weight: 700;
 }
+.share.quiet { background: none; color: var(--accent); border: 1px solid var(--accent); margin-bottom: 10px; }
+
+/* The Share sheet: a QR code over a dimmed page. */
+.sheet {
+  position: fixed; inset: 0; z-index: 10; background: rgba(20, 14, 10, .6); overflow-y: auto;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+.sheet-card {
+  background: var(--card); border-radius: 18px; padding: 18px; width: 100%; max-width: 440px; margin: auto; text-align: center;
+}
+.sheet-card h2 { font-size: 1.4em; margin-bottom: 12px; }
+.sheet-card p { margin: 10px 0; }
+.sheet-card .small { font-size: .85em; color: var(--soft); margin-bottom: 14px; }
+.qr { display: block; width: 100%; max-width: 320px; margin: 0 auto; border-radius: 8px; }
+body.sheet-open { overflow: hidden; }
+
 .srcs { margin-top: 12px; font-size: .85em; color: var(--soft); }
 .srcs summary { cursor: pointer; min-height: 36px; line-height: 36px; }
 .srcs div a { display: block; padding: 4px 0; }
@@ -116,7 +144,7 @@ h3 { font-size: .8em; text-transform: uppercase; letter-spacing: .08em; color: v
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 @media print {
-  .top button, .strip, .pager, .actions, .toast { display: none !important; }
+  .top button, .strip, .pager, .actions, .toast, .sheet, .hint { display: none !important; }
   body { padding: 0; background: #fff; }
   .card { box-shadow: none; }
   .srcs { display: block; }

@@ -24,7 +24,7 @@ D.MONTHS.forEach((m) => {
 // Every source is used and is a secure web address
 Object.entries(D.SOURCES).forEach(([id, s]) => {
   assert(/^https:\/\//.test(s.url), id + " is https");
-  assert(D.MONTHS.some((m) => m.sources.includes(id)), id + " is used on a card");
+  assert(D.MONTHS.some((m) => m.sources.includes(id) || m.items.some((it) => it[2] && it[2].src === id)), id + " is used on a card");
 });
 
 // Typical highs and lows match the NWS 1991-2020 Tucson normals, rounded
@@ -57,6 +57,33 @@ assert(t.startsWith("What's happening in the Sonoran Desert in May"));
 assert(t.includes("high 92°F, low 62°F"));
 assert(t.includes("Safety tip: "));
 assert.equal(t.split("\n").filter((l) => l.startsWith("• ")).length, D.MONTHS[4].items.length);
+
+// The extra reading behind a line: a few sentences and a source that exists
+let withMore = 0;
+D.MONTHS.forEach((m) => {
+  assert(m.items.some((it) => D.moreFor(it)), m.name + " has at least one line with more to read");
+  m.items.forEach((it) => {
+    assert(it.length === 2 || it.length === 3, m.name + ": a line is a kind, a sentence and perhaps more");
+    const more = D.moreFor(it);
+    if (!it[2]) return assert.equal(more, null);
+    withMore++;
+    assert(more.text.length > 40 && more.text.length < 420, m.name + ": the extra reading is a few sentences");
+    assert(more.source && /^https:\/\//.test(more.source.url), m.name + ": the extra reading names its source");
+    assert(!/https?:/.test(more.text), m.name + ": no web address in the text itself");
+  });
+});
+assert(withMore >= 24, "most cards have several lines with more to read");
+assert.equal(D.moreFor(["weather", "Plain line"]), null);
+
+// The QR code's address: one neutral web address, the month after "#", and the page reads it back
+assert(/^https:\/\/[a-z0-9-]+\.pages\.dev\/$/.test(D.SHARE_URL), "the shared address has no person's name in it");
+assert(!/github|dfwilley/i.test(D.SHARE_URL));
+assert.equal(D.shareLink(4), D.SHARE_URL + "#may");
+D.MONTHS.forEach((m, i) => assert.equal(D.monthFromHash(new URL(D.shareLink(i)).hash), i, m.name + " link opens its card"));
+assert.equal(D.monthFromHash("#MAY"), 4);
+assert.equal(D.monthFromHash("#12"), 11);
+assert.equal(D.monthFromHash("#1"), 0);
+["", "#", "#0", "#13", "#smarch", "#<script>", null, undefined].forEach((h) => assert.equal(D.monthFromHash(h), -1));
 
 // Offline list: every file the page needs is kept, and every kept file exists
 const sw = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
