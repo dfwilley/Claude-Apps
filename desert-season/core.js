@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const VERSION = "1.2";
+  const VERSION = "1.3";
 
   // The web address a QR code points at. It is a Cloudflare Pages copy of this folder with no person's name in it
   // (the owner's choice, December 13, 2026). The month goes after "#", which a browser never sends to the server.

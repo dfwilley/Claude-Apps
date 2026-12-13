@@ -42,6 +42,16 @@ final class ScreenshotTests: XCTestCase {
         sleep(1); snap(app, "4-share-qr-code")
         button(web, "Done").tap()
 
+        // The park guide: the list of topics, then one topic with its answers open
+        button(web, "Park guide").tap()
+        XCTAssertTrue(text(web, "Saguaro questions").waitForExistence(timeout: 5), "the park guide opens")
+        sleep(1); snap(app, "6-guide")
+        button(web, "Saguaro questions").tap()
+        XCTAssertTrue(button(web, "Open every answer").waitForExistence(timeout: 5), "a topic opens")
+        button(web, "Open every answer").tap()
+        XCTAssertTrue(text(web, "Read more").waitForExistence(timeout: 5), "the answers open")
+        sleep(1); snap(app, "7-saguaro")
+
         button(web, "About").tap()
         XCTAssertTrue(text(web, "A general guide").waitForExistence(timeout: 5), "About opens")
         sleep(1); snap(app, "5-about")

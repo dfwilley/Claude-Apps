@@ -5,7 +5,7 @@ https://appstoreconnect.apple.com (sign in with your Apple Developer account). N
 
 ## What is already done
 
-- Bundle ID `com.dfwilley.desertseasoncards` (the app's unique name with Apple), version 1.2, iPhone only.
+- Bundle ID `com.dfwilley.desertseasoncards` (the app's unique name with Apple), version 1.3, iPhone only.
 - App icon in the size Apple requires (1024 x 1024, no transparency).
 - The "does this app use encryption" question is answered in the app (no), so Apple won't ask on each upload.
 - A privacy file inside the app saying it does no tracking and collects nothing.
@@ -80,7 +80,7 @@ A TestFlight build stops opening 90 days after it was uploaded. A new upload res
   reading, so that risk is real, and higher than it was for Sonora Blooms. Hangar Log was refused once. If
   it happens, tell Claude what Apple wrote; the usual answers are to explain what the app adds, or to add a
   feature that only an app can do.
-- The extra detail behind the More lines was written from web-search summaries of the source pages, because
+- The park guide and the extra detail behind the More lines were written from web-search summaries of the source pages, because
   the pages themselves could not be opened from Claude's session. Read through the cards once before the
   whole world can.
 - The contact link on the privacy and support pages is the project's page on GitHub, which shows your
