@@ -230,7 +230,7 @@ assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, 
   // the device's sharing details survive a backup; junk does not
   d.share = { id: "A".repeat(20), key: "b".repeat(40), name: "  Dana   W ", agreed: "2026-12-08", hidden: ["C".repeat(20), "../x"], gone: ["own.f-1", "bad id"] };
   const back = B.cleanDB(JSON.parse(JSON.stringify(d)));
-  assert.deepStrictEqual(back.share, { id: "A".repeat(20), key: "b".repeat(40), name: "Dana W", agreed: "2026-12-08", hidden: ["C".repeat(20)], gone: ["own.f-1"] });
+  assert.deepStrictEqual(back.share, { id: "A".repeat(20), key: "b".repeat(40), name: "Dana W", agreed: "2026-12-08", hidden: ["C".repeat(20)], gone: ["own.f-1"], seen: null, notify: true });
   assert.deepStrictEqual(back.finds[0].shared, { at: "2026-12-08", sent: false });
   assert.deepStrictEqual(B.cleanDB({ share: { id: "short", key: "x" } }).share, B.emptyShare());
   // what comes back from the service is checked like a stranger's file
@@ -261,6 +261,20 @@ assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, 
   const me = B.emptyDB(); me.share.id = "O".repeat(20);
   assert.deepStrictEqual(B.copyable(me, got).map((f) => f.id), ["own.f-3"]);
   assert.deepStrictEqual(B.copyable(mine, got).map((f) => f.id), ["own.f-3"], "own.f-1 was copied above");
+  // telling the user about new shared plants: nothing counts as new until a first list has been noted
+  const nu = B.emptyDB(); nu.share.id = "N".repeat(20);
+  assert.deepStrictEqual(B.newShared(nu, got), [], "the first list is only noted");
+  B.markSeen(nu, got.slice(0, 1));
+  assert.deepStrictEqual(B.newShared(nu, got).map((f) => f.id), got.slice(1).map((f) => f.id), "plants added since are new");
+  nu.share.hidden = [got[got.length - 1].owner];
+  assert.ok(!B.newShared(nu, got).some((f) => f.owner === nu.share.hidden[0]), "not from someone the user hid");
+  nu.share.hidden = []; B.markSeen(nu, got); assert.deepStrictEqual(B.newShared(nu, got), [], "told once, not again");
+  B.markSeen(mine, []); assert.ok(!B.newShared(mine, got).some((f) => f.id === "own.f-1"), "not one already copied");
+  const backA = B.cleanDB(JSON.parse(JSON.stringify(nu)));
+  assert.deepStrictEqual(backA.share.seen, got.map((f) => f.id)); assert.strictEqual(backA.share.notify, true);
+  nu.share.notify = false; nu.share.seen = ["bad id", got[0].id]; const back2 = B.cleanDB(JSON.parse(JSON.stringify(nu)));
+  assert.strictEqual(back2.share.notify, false); assert.deepStrictEqual(back2.share.seen, [got[0].id]);
+  assert.strictEqual(B.emptyDB().share.seen, null);
 }
 
 // ---------- sample sightings ----------

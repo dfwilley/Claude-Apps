@@ -14,6 +14,7 @@
   let findView = "mine", remote = null, remoteBusy = false, remoteErr = "", syncing = false;
   // When the shared list was fetched, the small pictures kept for reading it with no signal, and a note while copying many.
   let remoteAt = 0, thumbs = new Set(), caching = false, copyNote = "";
+  let fresh = [], freshIds = new Set(), lastCheck = 0;   // new shared plants not yet offered, the ones to mark "new" this session, and when the list was last checked
 
   // ---------- small helpers ----------
   let toastTimer = null;
@@ -134,13 +135,25 @@
     const f = x.find, ph = f.photoIds[0], mine = f.owner && f.owner === db.share.id;
     const sub = [x.miles != null ? B.awayText(here.lat, here.lon, f.lat, f.lon) : "", f.name ? f.category : "", f.place, mine ? "" : f.by ? "from " + f.by : ""].filter(Boolean).join(" · ");
     return `<li><button class="item" data-open-remote="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" ${photoAttr(ph, true)}>` : '<span class="thumb sw">🌵</span>'}<span class="body">
-      <span class="name">${esc(B.findTitle(f))}${mine ? ' <span class="tag">yours</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
+      <span class="name">${esc(B.findTitle(f))}${mine ? ' <span class="tag">yours</span>' : ""}${freshIds.has(f.id) ? ' <span class="tag peak">new</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
   }
-  // The list every app user can see. It is fetched when you open it and when you tap Refresh; it needs a signal.
+  // The notice on the Finds tab when plants have been shared since the user was last told.
+  function freshCard() {
+    if (copyNote) return `<div class="card"><p><b>${esc(copyNote)}</b></p></div>`;
+    const list = B.newShared(db, fresh); if (!list.length) return "";
+    const n = list.length, names = list.slice(0, 4).map((f) => esc(B.findTitle(f)) + (f.by ? " <span class=\"soft\">from " + esc(f.by) + "</span>" : ""));
+    return `<div class="card"><h2>🌱 ${n} new plant${n === 1 ? " has" : "s have"} been shared</h2>
+      <ul class="small">${names.map((t) => `<li>${t}</li>`).join("")}${n > 4 ? `<li>and ${n - 4} more</li>` : ""}</ul>
+      <p>Copy ${n === 1 ? "it" : "them"} into your Finds?</p>
+      <div class="row"><button class="btn primary" data-act="fresh-keep" type="button">⬇ Copy ${n === 1 ? "it" : "all " + n}</button><button class="btn" data-act="fresh-look" type="button">Look first</button><button class="btn" data-act="fresh-skip" type="button">Not now</button></div>
+      <p class="soft small">Copying fetches the photos, so it uses your data connection. Plants you leave stay under Shared by everyone.</p></div>`;
+  }
+  // The list every app user can see. It is fetched when you open it, when you tap Refresh, and (once you have
+  // agreed to the sharing rules) quietly when the app opens, to look for new plants; it needs a signal.
   function viewShared() {
     let h = viewSwitch();
     if (!db.share.agreed) return h + `<div class="card"><h2>Plants shared by everyone</h2><p>People who use Sonora Blooms can share plants worth seeing: the spot, photos and notes. You can look through them, see how far away each one is, and copy any of them into your own Finds.</p>
-      <p class="soft small">Looking at the list sends nothing about you. It needs a signal.</p><button class="big primary" data-act="rules-browse" type="button">See the shared plants</button></div>`;
+      <p class="soft small">Looking at the list sends nothing about you. It needs a signal. After this, the app also looks for newly shared plants each time it opens and tells you; you can switch that off under More.</p><button class="big primary" data-act="rules-browse" type="button">See the shared plants</button></div>`;
     if (!remote) return h + `<div class="card"><h2>Plants shared by everyone</h2><p>${remoteBusy ? "Fetching the list…" : esc(remoteErr || "Not fetched yet.")}</p>${remoteBusy ? "" : '<button class="btn" data-act="remote-load" type="button">Try again</button>'}</div>`;
     const cats = B.remoteCategories(remote, db.share.hidden);
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
@@ -162,7 +175,7 @@
     if (findView === "all") return viewShared();
     const cats = B.categories(db);
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
-    let h = `<button class="big primary" data-act="new-find" type="button">＋ Save a plant to find again</button>` + viewSwitch();
+    let h = freshCard() + `<button class="big primary" data-act="new-find" type="button">＋ Save a plant to find again</button>` + viewSwitch();
     if (!db.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
         <p>Stand at the plant and tap the button above. The ${Store.kind === "native" ? "iPhone" : "phone"} marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
@@ -204,6 +217,8 @@
     return `<p>${n} of your plants ${n === 1 ? "is" : "are"} on the list everyone can see${waiting ? `; ${waiting} change${waiting === 1 ? " is" : "s are"} waiting for a signal` : ""}.</p>
       <label class="f" for="shName2">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName2" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
       <div class="row" style="margin-top:8px"><button class="btn" data-act="name-save" type="button">Save the name</button>${waiting ? '<button class="btn" data-act="sync-now" type="button">Send the waiting changes</button>' : ""}${hid ? `<button class="btn" data-act="unhide" type="button">Show the ${hid} ${hid === 1 ? "person" : "people"} I hid again</button>` : ""}</div>
+      <label class="row" style="margin-top:10px"><input type="checkbox" data-act="toggle-notify" ${db.share.notify ? "checked" : ""} style="width:22px;height:22px"> <span>Tell me when new plants have been shared</span></label>
+      <p class="soft small">When this is on, the app fetches the shared list each time it opens. That sends nothing about you.</p>
       <p class="soft small">To take a plant off the shared list, open it under Finds and tap Stop sharing. <a href="privacy.html">What sharing sends, and how to have it removed</a>.</p>`;
   }
 
@@ -433,14 +448,53 @@
     const id = db.share.id + "." + f.id;
     try { await call("DELETE", "/finds/" + id, { auth: true }); } catch (e) { if (!db.share.gone.includes(id)) db.share.gone.push(id); }
   }
+  async function loadSaved() {
+    if (!remote) try { const c = B.cleanCache(await Store.loadCache()); if (c) { remote = c.finds; remoteAt = c.at; thumbs = new Set(c.thumbs); } } catch (e) { /* no saved list */ }
+  }
   async function loadRemote() {
     if (remoteBusy) return; remoteBusy = true; remoteErr = "";
-    if (!remote) try { const c = B.cleanCache(await Store.loadCache()); if (c) { remote = c.finds; remoteAt = c.at; thumbs = new Set(c.thumbs); } } catch (e) { /* no saved list */ }
+    await loadSaved();
     render();
-    let fresh = false;
-    try { remote = B.cleanRemoteList((await call("GET", "/finds")).finds); remoteAt = Date.now(); fresh = true; } catch (e) { remoteErr = e.message; }
-    remoteBusy = false; render();
-    if (fresh) keepForOffline(remote, remoteAt);
+    let got = false;
+    try { remote = B.cleanRemoteList((await call("GET", "/finds")).finds); remoteAt = Date.now(); got = true; } catch (e) { remoteErr = e.message; }
+    remoteBusy = false;
+    if (got) { lastCheck = Date.now(); await noteNew(); }
+    render();
+    if (got) keepForOffline(remote, remoteAt);
+  }
+  // Works out which plants on the list just fetched are new since the user was last told. The first list ever
+  // fetched is only noted, so nobody is told that every plant already there is new.
+  async function noteNew() {
+    if (!Array.isArray(db.share.seen)) { B.markSeen(db, remote); await save(); }
+    fresh = db.share.notify ? B.newShared(db, remote) : [];
+    for (const f of fresh) freshIds.add(f.id);
+  }
+  // Looks for new shared plants without being asked: when the app opens or comes back to the front, at most
+  // every half hour, and only once the user has agreed to the sharing rules and left the notice switched on.
+  // It redraws only the Finds tab with no page open over it, so nothing being typed is disturbed.
+  async function checkNew(now) {
+    if (!db.share.agreed || !db.share.notify || remoteBusy || window.__bloomDemo) return;
+    if (!now && Date.now() - lastCheck < 30 * 60000) return;
+    lastCheck = Date.now(); remoteBusy = true;
+    await loadSaved();
+    let list = null;
+    try { list = B.cleanRemoteList((await call("GET", "/finds")).finds); } catch (e) { /* no signal: try next time */ }
+    remoteBusy = false;
+    if (!list) return;
+    remote = list; remoteAt = Date.now(); remoteErr = "";
+    await noteNew();
+    if (tab === "finds" && !sheets.length) render();
+    keepForOffline(remote, remoteAt);
+  }
+  // Marks everything on the list as told about, which takes the notice away.
+  async function toldAll() { if (remote) B.markSeen(db, remote); fresh = []; await save(); }
+  async function copyMany(list) {
+    let added = 0;
+    for (let i = 0; i < list.length; i++) {
+      copyNote = `Copying ${i + 1} of ${list.length}…`; if (tab === "finds" && !sheets.length) render();
+      try { added += (await keepShared([list[i]])).added; } catch (e) { copyNote = ""; alert("The copying stopped: " + e.message); return render(); }
+    }
+    copyNote = ""; toast(`Copied ${added} plant${added === 1 ? "" : "s"} into your Finds.`); return render();
   }
   // Saves the list just fetched on this device, with the small picture of each plant, for reading with no signal.
   async function keepForOffline(list, at) {
@@ -788,13 +842,11 @@
         if (copyNote) return;
         const list = B.copyable(db, B.listRemote(remote || [], findCat, null, db.share.hidden).map((x) => x.find)); if (!list.length) return;
         if (!confirm(`Copy ${list.length} shared plants and their photos into your own Finds? This can take a few minutes and uses your data connection.`)) return;
-        let added = 0;
-        for (let i = 0; i < list.length; i++) {
-          copyNote = `Copying ${i + 1} of ${list.length}…`; if (tab === "finds" && !sheets.length) render();
-          try { added += (await keepShared([list[i]])).added; } catch (e) { copyNote = ""; alert("The copying stopped: " + e.message); return render(); }
-        }
-        copyNote = ""; toast(`Copied ${added} plant${added === 1 ? "" : "s"} into your Finds.`); return render();
+        return copyMany(list);
       }
+      case "fresh-keep": { if (copyNote) return; const list = B.newShared(db, fresh); await toldAll(); if (!list.length) return render(); return copyMany(list); }
+      case "fresh-look": await toldAll(); findView = "all"; findCat = ""; window.scrollTo(0, 0); return render();
+      case "fresh-skip": await toldAll(); freshIds = new Set(); return render();
       case "remote-report": {
         if (!confirm("Report this plant as offensive, not a plant, or something that should not be public?")) return;
         try { await call("POST", "/finds/" + top.id + "/report", { auth: true, json: { reason: "" } }); toast("Reported. Thank you."); } catch (e) { alert(e.message); }
@@ -915,6 +967,7 @@
       s.ids = ev.target.checked ? s.ids.concat(id) : s.ids.filter((x) => x !== id); s.link = null;
       return renderSheet();
     }
+    if (ev.target.dataset && ev.target.dataset.act === "toggle-notify") { db.share.notify = ev.target.checked; if (!db.share.notify) { fresh = []; freshIds = new Set(); } save(); if (db.share.notify) checkNew(true); }
     if (ev.target.dataset && ev.target.dataset.act === "toggle-guide") { db.settings.showGuide = ev.target.checked; save(); render(); }
   });
 
@@ -927,6 +980,7 @@
     render();
     checkIncoming(); window.addEventListener("hashchange", checkIncoming);
     if (hasWaiting() && !window.__bloomDemo) sync(true);
+    checkNew(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkNew(); });
     if (Store.kind === "web" && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();

@@ -76,8 +76,9 @@
       }
     ]
   },
-  "version": "1.5.2",
+  "version": "1.6",
   "whatsNew": [
+    "When new plants have been shared, the app tells you when it opens and offers to copy them into your Finds. You can switch this off under More.",
     "The app now opens on Finds, your list of plants to go back to. The bloom log is one tap away on the Log tab.",
     "Fixed: when you add a photo from your library to a new find, the plant's spot now comes from where the photo was taken, not from where you are standing."
   ]

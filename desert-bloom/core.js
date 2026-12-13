@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.5.2";
+  const VERSION = "1.6";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -125,7 +125,7 @@
   // "share" is this device's part in sharing: the id and secret key it made up for itself (so only it can change
   // the plants it shared), the name shown with them, the day the rules were agreed to, people whose plants are
   // hidden here, and shared plants deleted while there was no signal (still to be taken off the shared list).
-  function emptyShare() { return { id: "", key: "", name: "", agreed: "", hidden: [], gone: [] }; }
+  function emptyShare() { return { id: "", key: "", name: "", agreed: "", hidden: [], gone: [], seen: null, notify: true }; }
   function emptyDB() { return { version: 1, sightings: [], plants: [], places: [], finds: [], settings: { showGuide: true }, share: emptyShare() }; }
   function cleanShare(x) {
     const s = emptyShare(); if (!x || typeof x !== "object") return s;
@@ -133,6 +133,8 @@
     s.name = tidy(x.name).slice(0, 30); s.agreed = validDate(x.agreed) ? x.agreed : "";
     if (Array.isArray(x.hidden)) s.hidden = x.hidden.filter((o) => /^[A-Za-z0-9]{16,40}$/.test(o)).slice(0, 500);
     if (Array.isArray(x.gone)) s.gone = x.gone.filter(remoteId).slice(0, 500);
+    if (Array.isArray(x.seen)) s.seen = x.seen.filter(remoteId).slice(0, 5000);
+    s.notify = x.notify !== false;
     return s;
   }
   function cleanDB(x) {
@@ -485,6 +487,15 @@
   }
   // The shared plants in a list that could still be copied: not your own, and not already in your Finds.
   function copyable(db, list) { return list.filter((f) => !(f.owner && f.owner === db.share.id) && !db.finds.some((m) => m.from === f.id)); }
+  // New shared plants to tell the user about: on the list now, not there the last time the user was told, and
+  // still worth copying (not their own, not already copied, not from someone they hid). "seen" is the list as
+  // it stood then; until a first list has been noted there is nothing to compare with, so nothing counts as new.
+  function newShared(db, list) {
+    const seen = db.share.seen; if (!Array.isArray(seen)) return [];
+    const was = new Set(seen);
+    return copyable(db, list).filter((f) => !db.share.hidden.includes(f.owner) && !was.has(f.id));
+  }
+  function markSeen(db, list) { db.share.seen = list.map((f) => f.id).slice(0, 5000); }
   const linkURL = (id) => SHARE_URL + "#s=" + id;
   function readLink(hash) { const m = /(?:^|[#&])s=([A-Za-z0-9_-]{8,70})(?:$|&)/.exec(String(hash || "")); return m ? m[1] : null; }
   // A made-up id and secret key for this device, from the browser's own random numbers.
@@ -604,7 +615,7 @@
     categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
     bearing, compass, distanceText, awayText, listFinds,
     SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
-    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable,
+    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable, newShared, markSeen,
     csv, findsCsv, parseExif, spotFromPhoto, sampleSightings, sampleFinds, SAMPLE_HERE,
   };
 });
