@@ -191,6 +191,7 @@
     const cats = B.categories(db);
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
     let h = freshCard() + `<button class="big primary" data-act="new-find" type="button">＋ Log a plant</button>` + viewSwitch();
+    if (Store.map && db.finds.some((f) => f.lat != null)) h += `<button class="btn" data-act="finds-map" type="button" style="margin-bottom:10px">🗺️ Map of my finds</button>`;
     if (!db.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
         <p>Stand at the plant and tap the button above. The device marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
@@ -350,7 +351,7 @@
     else {
       h += s.locating ? "<p>Finding you…</p>" : here ? `<p class="away">${esc(B.awayText(here.lat, here.lon, f.lat, f.lon))}</p><p class="soft small">From where you were standing when you last tapped the button. Tap it again as you get closer.</p>` : "";
       h += `<button class="big primary" data-act="away" type="button" ${s.locating ? "disabled" : ""}>📍 ${here ? "Check again from here" : "How far from here?"}</button>
-        <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${mapLinks(f.lat, f.lon, title)}
+        <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${Store.map ? `<div class="row"><button class="btn" data-act="find-map" type="button">🗺️ Show on the map</button><button class="btn" data-act="move-pin" type="button">Move the pin</button></div>` : ""}${mapLinks(f.lat, f.lon, title)}
         <button class="btn" data-act="share-one" type="button" style="margin-top:8px">▦ Share this spot by QR code</button>`;
     }
     h += `</div><div class="card"><h2>Share with everyone</h2>`;
@@ -638,6 +639,41 @@
 
   function sheetPhoto(s) { return bar("Photo") + `<img class="full-photo" alt="Photo" ${photoAttr(s.id, false)}>`; }
 
+  // ---------- the map inside the app (iPhone and iPad; the web page keeps its Apple Maps links) ----------
+  function pinOf(f) { return { id: f.id, name: B.findTitle(f), lat: f.lat, lon: f.lon, photoId: f.photoIds[0] ? f.photoIds[0] + "_t" : "" }; }
+  async function showFindsMap(focusId) {
+    try {
+      const r = await Store.map({ pins: db.finds.filter((f) => f.lat != null).map(pinOf), focus: focusId || undefined });
+      if (r && r.open && db.finds.some((f) => f.id === r.open) && !(sheets.length && sheets[sheets.length - 1].id === r.open)) openSheet({ type: "find", id: r.open });
+    } catch (e) { toast(e.message); }
+  }
+  // Drag a saved find's pin to a better spot; saved as soon as Done is tapped.
+  async function moveFindPin(id) {
+    const f = db.finds.find((x) => x.id === id); if (!f || f.lat == null) return;
+    try {
+      const r = await Store.map({ pins: [pinOf(f)], edit: f.id });
+      if (!r || typeof r.lat !== "number" || (r.lat === f.lat && r.lon === f.lon)) return;
+      const rec = B.saveFind(db, Object.assign({}, f, { lat: r.lat, lon: r.lon, acc: null }));
+      await Store.saveDB(db); toast("Spot moved."); render();
+      if (rec.shared) sync(true);
+    } catch (e) { toast(e.message); }
+  }
+  // The same from the form: the pin starts at the spot so far, or where you are, or (failing both) the middle of Tucson.
+  async function mapFindDraft() {
+    const d = fdraft; let lat = d.lat, lon = d.lon, span;
+    if (lat == null) {
+      d.locating = true; renderSheet();
+      try { const pos = await Store.locate(); lat = pos.lat; lon = pos.lon; } catch (e) { lat = 32.2226; lon = -110.9747; span = 30000; }
+      d.locating = false; if (fdraft !== d) return; renderSheet();
+    }
+    const first = d.photos[0];
+    try {
+      const r = await Store.map({ pins: [{ id: "draft", name: d.name || d.category || "New plant", lat, lon, photoId: first && first.id ? first.id + "_t" : "", blob: first && !first.id ? first.blobs.thumb : null }], edit: "draft", span });
+      if (fdraft !== d || !r || typeof r.lat !== "number") return;
+      d.lat = r.lat; d.lon = r.lon; d.acc = null; d.spotFrom = "user"; toast("Spot set from the map.");
+      if (sheets.length && sheets[sheets.length - 1].type === "findform") renderSheet();
+    } catch (e) { toast(e.message); }
+  }
   function startFindDraft(f) {
     fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
     fdraft.photos = fdraft.photoIds.map((id) => ({ id })); fdraft.oldPhotoIds = fdraft.photoIds.slice(); fdraft.touchedDate = !!f; fdraft.locating = false;
@@ -652,6 +688,7 @@
       <label class="f" for="gName">Name for this plant <span class="soft small">(optional)</span></label><input type="text" id="gName" value="${esc(fdraft.name)}" placeholder="Such as Twin crest by the wash" autocomplete="off">
       <label class="f">Where it is</label>
       <div class="row"><button class="btn" data-act="f-locate" type="button" ${fdraft.locating ? "disabled" : ""}>📍 ${fdraft.locating ? "Finding you…" : fdraft.lat != null ? "Update to where I am now" : "Use my location"}</button>
+        ${Store.map ? `<button class="btn" data-act="f-map" type="button" ${fdraft.locating ? "disabled" : ""}>🗺️ ${fdraft.lat != null ? "Move the pin on the map" : "Set it on the map"}</button>` : ""}
         ${fdraft.lat != null ? '<button class="btn" data-act="f-no-loc" type="button">Clear</button>' : ""}</div>
       <p class="small soft">${fdraft.lat != null ? esc(B.coordText(fdraft.lat, fdraft.lon)) + (fdraft.acc ? " · good to about " + Math.round(fdraft.acc * 3.281) + " feet" : "") : fdraft.locating ? "" : "No spot saved yet. Stand at the plant and tap the button."}</p>
       <label class="f" for="gPlace">Place <span class="soft small">(optional)</span></label><input type="text" id="gPlace" value="${esc(fdraft.place)}" placeholder="Trail, park, road or neighborhood" autocomplete="off">
@@ -857,6 +894,10 @@
       case "new-find": return startFindDraft(null);
       case "edit-find": return startFindDraft(db.finds.find((f) => f.id === top.id));
       case "f-locate": return locateFind();
+      case "f-map": return mapFindDraft();
+      case "finds-map": return showFindsMap();
+      case "find-map": return showFindsMap(top.id);
+      case "move-pin": return moveFindPin(top.id);
       case "f-no-loc": fdraft.lat = fdraft.lon = fdraft.acc = null; fdraft.spotFrom = "user"; return renderSheet();
       case "f-camera": return addFindPhoto(true);
       case "f-library": return addFindPhoto(false);

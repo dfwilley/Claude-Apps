@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import CoreLocation
+import MapKit
 
 /// The Sonora Blooms screens, bundled inside the app. They are the same files as the web version (the desert-bloom
 /// folder), so a change there changes the iPhone app too. The iPhone side adds what a web page can't do well:
@@ -104,6 +105,23 @@ final class BloomController: UIViewController, WKScriptMessageHandler, WKUIDeleg
             case .denied, .restricted: failLocation("Location is turned off for Sonora Blooms. Turn it on in Settings, or just type the place.")
             default: locator.requestLocation()
             }
+        case "map":
+            // The map inside the app: every find as a pin showing its photo, or one pin to drag to a better spot.
+            guard let list = m["pins"] as? [[String: Any]] else { return replyError(id, "Nothing to show on the map") }
+            let pins: [PlantPin] = list.compactMap { p in
+                guard let pid = p["id"] as? String, let lat = p["lat"] as? Double, let lon = p["lon"] as? Double, abs(lat) <= 90, abs(lon) <= 180 else { return nil }
+                var photo: UIImage?
+                if let name = p["photoId"] as? String, let url = Library.photoURL(name) { photo = UIImage(contentsOfFile: url.path) }
+                else if let b64 = p["photoData"] as? String, let data = Data(base64Encoded: b64) { photo = UIImage(data: data) }
+                return PlantPin(id: pid, name: (p["name"] as? String) ?? "", lat: lat, lon: lon, photo: photo)
+            }
+            guard !pins.isEmpty else { return replyError(id, "No plant here has a saved spot yet.") }
+            var start: MKCoordinateRegion?
+            if let span = m["span"] as? Double, span > 0, let first = pins.first { start = MKCoordinateRegion(center: first.coordinate, latitudinalMeters: span, longitudinalMeters: span) }
+            let screen = MapScreen(pins: pins, editId: m["edit"] as? String, focusId: m["focus"] as? String, start: start) { value in self.reply(id, value: value) }
+            let nav = UINavigationController(rootViewController: screen)
+            nav.modalPresentationStyle = .fullScreen
+            present(nav, animated: true)
         default:
             replyError(id, "Unknown request \(cmd)")
         }

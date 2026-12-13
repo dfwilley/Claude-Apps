@@ -22,6 +22,13 @@
     async loadCache() { const s = await native("readCache"); return s ? JSON.parse(s) : null; },
     async saveCache(c) { await native("writeCache", { json: JSON.stringify(c) }); },
     locate() { return native("location"); },
+    // The map inside the app (iPhone and iPad only). pins: [{ id, name, lat, lon, photoId, blob }]; a pin with a blob (a photo not saved yet) is sent as data.
+    // Answers { open: id } when a pin's plant is opened, { lat, lon } when a pin was moved and Done tapped, or null.
+    async map(args) {
+      const pins = [];
+      for (const p of args.pins) pins.push({ id: p.id, name: p.name, lat: p.lat, lon: p.lon, photoId: p.photoId || undefined, photoData: p.blob ? await toBase64(p.blob) : undefined });
+      return native("map", Object.assign({}, args, { pins }));
+    },
   };
 
   let dbp = null;

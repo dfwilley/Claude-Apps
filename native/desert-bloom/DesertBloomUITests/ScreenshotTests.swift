@@ -57,6 +57,12 @@ final class ScreenshotTests: XCTestCase {
         button(web, "Twin crest by the wash").tap()
         XCTAssertTrue(text(web, "Find it again").waitForExistence(timeout: 5), "a find's page opens")
         sleep(1); snap(app, "8-find")
+        // The map inside the app opens with the find as a pin, and closes again.
+        button(web, "Show on the map").tap()
+        XCTAssertTrue(app.navigationBars.buttons["Close"].waitForExistence(timeout: 8), "the map opens")
+        XCTAssertTrue(app.maps.firstMatch.exists, "it shows a map")
+        app.navigationBars.buttons["Close"].tap()
+        XCTAssertTrue(text(web, "Find it again").waitForExistence(timeout: 5), "closing the map returns to the find")
         button(web, "Back").tap()
         XCTAssertTrue(button(web, "Share by QR code").waitForExistence(timeout: 5))
         button(web, "Share by QR code").tap()
