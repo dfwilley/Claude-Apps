@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const VERSION = "1.1";
+  const VERSION = "1.2";
 
   // The web address a QR code points at. It is a Cloudflare Pages copy of this folder with no person's name in it
   // (the owner's choice, December 13, 2026). The month goes after "#", which a browser never sends to the server.
@@ -235,7 +235,7 @@
   // Step through the year, wrapping December to January.
   function step(i, by) { return ((i + by) % 12 + 12) % 12; }
 
-  // A short plain-text version of a card, to text or email to a visitor.
+  // A plain-text version of a card, to text or email to a visitor: the same lines, the extra reading and its links.
   function shareText(i) {
     const m = MONTHS[i];
     const lines = [
@@ -243,8 +243,16 @@
       m.title + ". Typical Tucson high " + m.hi + "°F, low " + m.lo + "°F.",
       "",
     ];
-    m.items.forEach(([kind, text]) => lines.push("• " + text));
-    lines.push("", "Safety tip: " + m.safety);
+    // Each line, then its extra reading and the page it came from, when it has them.
+    m.items.forEach((item) => {
+      lines.push("• " + item[1]);
+      const more = moreFor(item);
+      if (more) {
+        lines.push("  More: " + more.text);
+        if (more.source) lines.push("  Read more: " + more.source.url);
+      }
+    });
+    lines.push("", "Safety tip: " + m.safety, "", "See the card: " + shareLink(i));
     return lines.join("\n");
   }
 
