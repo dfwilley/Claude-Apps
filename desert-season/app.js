@@ -13,7 +13,10 @@
   };
 
   const today = D.monthIndex(new Date());
-  let shown = today;
+  // A scanned QR code opens the page with the month after "#"; otherwise start on this month.
+  const asked = D.monthFromHash(location.hash);
+  let shown = asked >= 0 ? asked : today;
+  let open = {};   // which lines of the shown card have their extra reading open
   let view = "card";
 
   // ---------- text size ----------
@@ -43,9 +46,13 @@
   // ---------- the card ----------
   function drawCard() {
     const m = D.MONTHS[shown];
-    const items = m.items.map(([kind, text]) => {
-      const k = D.KINDS[kind];
-      return `<li><span class="kind"><span aria-hidden="true">${k.emoji}</span> ${esc(k.label)}</span><span class="txt">${esc(text)}</span></li>`;
+    const items = m.items.map((item, n) => {
+      const [kind, text] = item, k = D.KINDS[kind], more = D.moreFor(item);
+      const line = `<span class="kind"><span aria-hidden="true">${k.emoji}</span> ${esc(k.label)}</span><span class="txt">${esc(text)}</span>`;
+      if (!more) return `<li>${line}</li>`;
+      // A line with more to say is a button; tapping it opens the extra reading underneath.
+      return `<li><button type="button" class="line" data-more="${n}" aria-expanded="${open[n] ? "true" : "false"}" aria-controls="more${n}">${line}<span class="hint">${open[n] ? "Less" : "More"} <span class="chev" aria-hidden="true">▾</span></span></button>
+        <div class="more" id="more${n}"${open[n] ? "" : " hidden"}><p>${esc(more.text)}</p>${more.source ? `<a href="${esc(more.source.url)}" target="_blank" rel="noopener">Read more: ${esc(more.source.name)}</a>` : ""}</div></li>`;
     }).join("");
     const srcs = m.sources.map((id) => `<a href="${esc(D.SOURCES[id].url)}" target="_blank" rel="noopener">${esc(D.SOURCES[id].name)}</a>`).join("");
     $("app").innerHTML = `
@@ -77,8 +84,16 @@
         </div>
         <details class="srcs"><summary>Where this comes from</summary><div>${srcs}</div></details>
       </article>`;
-    $("shareBtn").addEventListener("click", share);
+    $("shareBtn").addEventListener("click", showShare);
   }
+  $("app").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-more]"); if (!b) return;
+    const n = b.dataset.more, panel = $("more" + n);
+    open[n] = !open[n];
+    b.setAttribute("aria-expanded", open[n] ? "true" : "false");
+    b.querySelector(".hint").firstChild.textContent = open[n] ? "Less " : "More ";
+    panel.hidden = !open[n];
+  });
 
   // ---------- about ----------
   function drawAbout() {
@@ -87,12 +102,13 @@
       <article class="card about">
         <h2>About</h2>
         <p>One card for each month showing what is going on in the Sonoran Desert around Tucson: what is blooming, which birds and animals are about, what the weather is doing, and a safety tip. It opens on this month, so you can answer "What can we see right now?" in a few seconds.</p>
-        <p>Swipe left or right, tap a month at the top, or use the arrows. The <b>A A</b> button makes the text bigger for reading with visitors, and <b>Share this card</b> sends the month as a text message or email.</p>
+        <p>Swipe left or right, tap a month at the top, or use the arrows. The <b>A A</b> button makes the text bigger for reading with visitors, and <b>Share this card</b> shows a QR code: a visitor points their phone camera at it and the same card opens on their phone. It can also send the month as a text message or email.</p>
+        <p>Lines marked <b>More</b> open extra detail when tapped, with a link to the page it came from.</p>
         <h3>A general guide</h3>
         <p>Nature keeps its own calendar. Wildflowers depend on the winter rain, the monsoon starts early or late, and birds come and go with the weather, so treat each card as "usually" rather than "always". The typical highs and lows are the National Weather Service's 1991-2020 normals for Tucson, rounded. Always check the day's forecast and any heat or flood warnings before heading out.</p>
         <h3>Sources</h3>
         <ul class="srclist">${srcs}</ul>
-        <p class="ver">Version ${esc(D.VERSION)}. Works with no signal; nothing you do here leaves the phone.</p>
+        <p class="ver">Version ${esc(D.VERSION)}. Works with no signal; nothing you do here leaves the phone. The QR codes are drawn by qrcode-generator by Kazuhiko Arase (MIT license).</p>
         <button id="backBtn" type="button" class="share">Back to ${esc(D.MONTHS[shown].name)}</button>
       </article>`;
     $("backBtn").addEventListener("click", () => show(shown));
@@ -100,6 +116,41 @@
   $("aboutBtn").addEventListener("click", () => { view = "about"; render(); window.scrollTo(0, 0); });
 
   // ---------- sharing ----------
+  // The square code, always black on white so a camera can read it in dark mode too.
+  function qrSVG(text) {
+    const q = window.qrcode(0, "M"); q.addData(text, "Byte"); q.make();
+    const n = q.getModuleCount(), pad = 4; let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + pad} ${r + pad}h1v1h-1z`;
+    return `<svg class="qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + pad * 2} ${n + pad * 2}" shape-rendering="crispEdges" role="img" aria-label="QR code for the ${esc(D.MONTHS[shown].name)} card"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  // "Share this card" opens a sheet with a QR code that leads to this month's card on the web.
+  let lastFocus = null;
+  function showShare() {
+    const m = D.MONTHS[shown];
+    lastFocus = document.activeElement;
+    $("sheet").innerHTML = `
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <h2 id="sheetTitle">Share the ${esc(m.name)} card</h2>
+        ${qrSVG(D.shareLink(shown))}
+        <p>Ask your visitor to point their phone camera at this code and tap the link that appears. The ${esc(m.name)} card opens on their phone.</p>
+        <p class="small">They need no app, only a signal. Turn the screen brightness up if the camera has trouble.</p>
+        <button id="textBtn" type="button" class="share quiet">Send as a text message instead</button>
+        <button id="doneBtn" type="button" class="share">Done</button>
+      </div>`;
+    $("sheet").hidden = false;
+    document.body.classList.add("sheet-open");
+    $("textBtn").addEventListener("click", share);
+    $("doneBtn").addEventListener("click", hideShare);
+    $("doneBtn").focus();
+  }
+  function hideShare() {
+    if ($("sheet").hidden) return;
+    $("sheet").hidden = true; $("sheet").innerHTML = "";
+    document.body.classList.remove("sheet-open");
+    if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();
+  }
+  $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) hideShare(); });
+
   async function share() {
     const text = D.shareText(shown);
     // Inside the iPhone app, the phone's own Share sheet does the work.
@@ -114,7 +165,8 @@
   }
 
   // ---------- moving around ----------
-  function show(i) { shown = i; view = "card"; render(); window.scrollTo(0, 0); }
+  function show(i) { shown = i; view = "card"; open = {}; hideShare(); render(); window.scrollTo(0, 0); }
+  window.addEventListener("hashchange", () => { const i = D.monthFromHash(location.hash); if (i >= 0) show(i); });
   function render() {
     applySize();
     drawStrip();
@@ -129,6 +181,7 @@
   $("nextBtn").addEventListener("click", () => show(D.step(shown, 1)));
   $("nowBtn").addEventListener("click", () => show(today));
   document.addEventListener("keydown", (e) => {
+    if (!$("sheet").hidden) { if (e.key === "Escape") hideShare(); return; }
     if (e.key === "ArrowLeft") show(D.step(shown, -1));
     if (e.key === "ArrowRight") show(D.step(shown, 1));
   });
@@ -137,7 +190,7 @@
   let sx = null, sy = null;
   $("app").addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
   $("app").addEventListener("touchend", (e) => {
-    if (sx === null || view !== "card") return;
+    if (sx === null || view !== "card" || !$("sheet").hidden) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) show(D.step(shown, dx < 0 ? 1 : -1));

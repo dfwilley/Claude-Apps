@@ -29,8 +29,13 @@ final class ScreenshotTests: XCTestCase {
         button(web, "This month").tap()
         XCTAssertTrue(text(web, "Safety tip").waitForExistence(timeout: 5), "back to this month")
 
+        button(web, "Share this card").tap()
+        XCTAssertTrue(button(web, "Done").waitForExistence(timeout: 5), "the QR code sheet opens")
+        sleep(1); snap(app, "3-share-qr-code")
+        button(web, "Done").tap()
+
         button(web, "About").tap()
         XCTAssertTrue(text(web, "A general guide").waitForExistence(timeout: 5), "About opens")
-        sleep(1); snap(app, "3-about")
+        sleep(1); snap(app, "4-about")
     }
 }
