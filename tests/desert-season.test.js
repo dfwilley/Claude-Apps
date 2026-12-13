@@ -93,6 +93,64 @@ assert.equal(D.monthFromHash("#12"), 11);
 assert.equal(D.monthFromHash("#1"), 0);
 ["", "#", "#0", "#13", "#smarch", "#<script>", null, undefined].forEach((h) => assert.equal(D.monthFromHash(h), -1));
 
+// ---------- the park guide ----------
+const G = require(path.join(__dirname, "../desert-season/guide.js"));
+assert.equal(G.TOPICS.length, 9, "nine topics");
+const tids = G.TOPICS.map((t) => t.id);
+assert.deepEqual(tids, ["saguaro", "time", "basics", "what", "rules", "help", "sun", "nearby", "history"], "topic ids are in shared links, so they must not change");
+const usedSrc = new Set();
+G.TOPICS.forEach((t) => {
+  assert(/^[a-z]+$/.test(t.id) && t.title && t.about && t.emoji, t.id + " is complete");
+  assert(t.entries.length >= 3 && t.entries.length <= 14, t.id + " has a sensible number of entries");
+  assert.equal(new Set(t.entries.map((e) => e[0])).size, t.entries.length, t.id + ": no question twice");
+  t.entries.forEach((e) => {
+    assert.equal(e.length, 3, t.id + ": an entry is a question, an answer and a source");
+    assert(e[0].length >= 5 && e[0].length <= 60, t.id + ": question length: " + e[0]);
+    assert(e[1].length >= 60 && e[1].length <= 520, t.id + ": answer length: " + e[0]);
+    assert(!/https?:/.test(e[1]), t.id + ": no web address inside an answer");
+    assert(G.sourceOf(e), t.id + ": source exists for " + e[0]);
+    usedSrc.add(e[2]);
+  });
+});
+Object.entries(G.SOURCES).forEach(([id, x]) => {
+  assert(/^https:\/\/(www\.nps\.gov|desertmuseum\.org|tucsonbirds\.org|www\.weather\.gov)\//.test(x.url), id + " is one of the known sources");
+  assert(usedSrc.has(id), id + " is used");
+});
+// Facts that must stay right
+const ans = (tid, part) => G.topic(tid).entries.find((e) => e[0].includes(part))[1];
+assert(/911/.test(ans("help", "rattlesnake")) && /still/.test(ans("help", "rattlesnake")));
+assert(/Do not grab/.test(ans("help", "cholla")));
+assert(/one quart/.test(ans("help", "hot")) && /10 am and 4 pm/.test(ans("help", "hot")));
+assert(/30 miles/.test(ans("basics", "two parts")) && /does not take cash/.test(ans("basics", "cost")));
+assert(/1933/.test(ans("history", "become a park")) && /1961/.test(ans("history", "become a park")) && /1994/.test(ans("history", "become a park")));
+assert(/peccary/.test(ans("what", "Javelina")) && /^No\./.test(ans("rules", "drone")));
+assert(/locked at 8 pm/.test(ans("sun", "Gates Pass")));
+assert(!/tourniquet|suck|cut the/i.test(JSON.stringify(G.TOPICS)), "no risky first aid");
+// Links and text
+assert.equal(G.topicFromHash("#guide"), "");
+assert.equal(G.topicFromHash("#guide-saguaro"), "saguaro");
+assert.equal(G.topicFromHash("#GUIDE-Sun"), "sun");
+["", "#may", "#guide-", "#guide-nope", "#guide-saguaro2", null].forEach((h) => assert.equal(G.topicFromHash(h), null));
+tids.forEach((id) => {
+  assert.equal(G.topicFromHash(new URL(G.shareLink(D.SHARE_URL, id)).hash), id);
+  assert.equal(D.monthFromHash("#guide-" + id), -1, "a guide link is never taken for a month");
+  const txt = G.shareText(D.SHARE_URL, id, Date.UTC(2026, 11, 21, 19));
+  assert(txt.startsWith("Saguaro National Park: " + G.topic(id).title));
+  assert.equal(txt.split("\n").filter((l) => l.startsWith("• ")).length, G.topic(id).entries.length);
+  assert(txt.endsWith("See it online: " + D.SHARE_URL + "#guide-" + id));
+});
+// Sunrise and sunset in Tucson, against published times (within 3 minutes), on Arizona's clock all year
+const near = (got, h, m) => assert(Math.abs(got - (h * 60 + m)) <= 3, "sun time " + G.clock(got) + " should be about " + h + ":" + m);
+near(G.sunTimes(2026, 12, 21).rise, 7, 20); near(G.sunTimes(2026, 12, 21).set, 17, 23);
+near(G.sunTimes(2027, 6, 21).rise, 5, 17); near(G.sunTimes(2027, 6, 21).set, 19, 32);
+near(G.sunTimes(2027, 3, 20).rise, 6, 28); near(G.sunTimes(2027, 3, 20).set, 18, 35);
+assert.equal(G.clock(0), "12:00 am"); assert.equal(G.clock(12 * 60 + 5), "12:05 pm"); assert.equal(G.clock(17 * 60 + 23), "5:23 pm"); assert.equal(G.clock(419.6), "7:00 am");
+// "Today" is Tucson's date whatever the phone's clock says: 6:30 am UTC on Dec 22 is still Dec 21 in Tucson
+assert.equal(G.sunToday(Date.UTC(2026, 11, 22, 6, 30)).date, "December 21");
+assert.equal(G.sunToday(Date.UTC(2026, 11, 22, 7, 30)).date, "December 22");
+assert(/^10 hours \d+ minutes$/.test(G.sunToday(Date.UTC(2026, 11, 21, 19)).daylight));
+assert(G.shareText(D.SHARE_URL, "sun", Date.UTC(2026, 11, 21, 19)).includes("Today in Tucson (December 21): sunrise 7:"));
+
 // Offline list: every file the page needs is kept, and every kept file exists
 const sw = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
 const shell = JSON.parse(sw.match(/const SHELL = (\[[^\]]*\])/)[1].replace(/\s+/g, " "));

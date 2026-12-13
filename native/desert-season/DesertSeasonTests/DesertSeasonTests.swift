@@ -4,7 +4,7 @@ import XCTest
 final class DesertSeasonTests: XCTestCase {
     func testScreensAreInsideTheApp() throws {
         let dir = try XCTUnwrap(Bundle.main.url(forResource: "desert-season", withExtension: nil))
-        for f in ["index.html", "style.css", "core.js", "app.js", "vendor/qrcode-generator/qrcode.js", "icon.svg", "icons/icon-180.png"] {
+        for f in ["index.html", "style.css", "core.js", "guide.js", "app.js", "vendor/qrcode-generator/qrcode.js", "icon.svg", "icons/icon-180.png"] {
             XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent(f).path), f)
         }
     }
