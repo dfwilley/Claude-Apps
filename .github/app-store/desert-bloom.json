@@ -78,6 +78,7 @@
   },
   "version": "1.8",
   "whatsNew": [
+    "New: anyone can move a shared plant's pin to a better spot, and the new spot goes to everyone who has that plant.",
     "New: a map inside the app. Map of my finds shows each plant as a pin with its photo, and Move the pin lets you drag a plant's spot to exactly the right place.",
     "New: tap a plant on the Plants tab for a picture of it in flower and the usual weeks for buds, first flowers, peak and fading.",
     "New: share every find automatically. The app asks once; you can still choose plant by plant, and change your mind under More.",

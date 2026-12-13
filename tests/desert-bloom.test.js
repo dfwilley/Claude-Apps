@@ -471,6 +471,41 @@ async function serviceTests() {
   assert.strictEqual((await ask("PUT", "/api/finds/f-1", A + "." + "z".repeat(40), { find: plant })).status, 403);
   assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1);
 
+  // anyone can move a shared plant's pin, by up to a mile; only the spot changes, and the move is marked so copies follow it
+  {
+    const before = (await ask("GET", "/api/finds")).data.finds[0];
+    const mv = await ask("POST", "/api/finds/" + A + ".f-1/move", bob, { lat: 32.3005, lon: -110.8003 });
+    assert.strictEqual(mv.status, 200);
+    const after = (await ask("GET", "/api/finds")).data.finds[0];
+    assert.deepStrictEqual([after.lat, after.lon, after.acc, after.name, after.note, after.photoIds.length], [32.3005, -110.8003, null, before.name, before.note, before.photoIds.length]);
+    assert.ok(after.movedAt === mv.data.movedAt && after.movedAt > 0 && after.updated >= before.updated);
+    assert.strictEqual((await ask("POST", "/api/finds/" + A + ".f-1/move", bob, { lat: 33.3, lon: -110.8 })).status, 400, "more than a mile is refused for someone else");
+    assert.strictEqual((await ask("POST", "/api/finds/" + A + ".f-1/move", bob, { lat: "x" })).status, 400);
+    assert.strictEqual((await ask("POST", "/api/finds/" + A + ".f-1/move", null, { lat: 32.3, lon: -110.8 })).status, 401);
+    assert.strictEqual((await ask("POST", "/api/finds/" + A + ".nothing/move", bob, { lat: 32.3, lon: -110.8 })).status, 404);
+    // the device takes the move in: a copy follows it, a copy with its own move waiting does not, and the sharer's own plant follows it
+    const remote = B.cleanRemoteList([after]);
+    const d = B.emptyDB(); d.share.id = A;
+    d.finds.push(B.cleanFind({ id: "c1", category: "X", lat: 32.3, lon: -110.8, acc: 5, from: after.id }), B.cleanFind({ id: "c2", category: "X", lat: 32.1, lon: -110.7, from: after.id, moveDue: true }),
+      B.cleanFind({ id: "f-1", category: "X", lat: 32.3, lon: -110.8, shared: { at: "2026-03-14", sent: true } }), B.cleanFind({ id: "f-2", category: "X", lat: 32.3, lon: -110.8 }));
+    assert.deepStrictEqual(B.applyMoves(d, remote).map((f) => f.id), ["c1", "f-1"]);
+    assert.deepStrictEqual(d.finds.map((f) => [f.lat, f.lon]), [[32.3005, -110.8003], [32.1, -110.7], [32.3005, -110.8003], [32.3, -110.8]]);
+    assert.deepStrictEqual(B.applyMoves(d, remote), [], "the same move is taken in once");
+    d.finds[0].lat = 32.4; assert.deepStrictEqual(B.applyMoves(d, remote), [], "and does not undo a later change made here");
+    // the sharer sending the plant again from the old spot counts as a move too; sending it unchanged does not
+    const t1 = (await ask("GET", "/api/finds")).data.finds[0].movedAt;
+    await ask("PUT", "/api/finds/f-1", ann, { find: Object.assign({}, plant, { lat: 32.3005, lon: -110.8003 }), name: "Ann" });
+    assert.strictEqual((await ask("GET", "/api/finds")).data.finds[0].movedAt, t1);
+    await new Promise((r) => setTimeout(r, 3));
+    await ask("PUT", "/api/finds/f-1", ann, { find: plant, name: "Ann" });
+    const back = (await ask("GET", "/api/finds")).data.finds[0];
+    assert.ok(back.movedAt > t1 && back.lat === 32.3);
+    // the owner is emailed when someone other than the sharer moves a spot, with where it was
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(mail.length === 3 && mail[0].subject.includes("spot was moved") && mail[0].text.includes("It was at: 32.3, -110.8"), JSON.stringify(mail[0]));
+    mail.length = 0;
+  }
+
   // reports: one is noted, a second from someone else hides the plant; the same person twice counts once
   await ask("POST", "/api/finds/" + A + ".f-1/report", bob, { reason: "not a plant" }); await ask("POST", "/api/finds/" + A + ".f-1/report", bob, { reason: "again" });
   assert.strictEqual((await ask("GET", "/api/finds")).data.finds.length, 1);

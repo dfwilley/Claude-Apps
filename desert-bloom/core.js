@@ -419,7 +419,10 @@
       // which shared photo. Copies made before version 1.7 have none of these.
       fromUpdated: Number(f.fromUpdated) || 0, fromNote: typeof f.fromNote === "string" ? f.fromNote : null, fromPhotos: cleanPhotoMap(f.fromPhotos),
       // held: kept off the shared list on purpose (you tapped Stop sharing, or it came from someone's QR code), so it is not shared by itself.
-      held: f.held === true };
+      held: f.held === true,
+      // moveDue: a copy whose pin you moved, and the new spot has not reached the shared list yet.
+      // movedSeen: the time of the last move of the shared plant's spot that this find has taken in.
+      moveDue: f.moveDue === true && !!remoteId(f.from), movedSeen: Number(f.movedSeen) || 0 };
   }
   function cleanPhotoMap(m) {
     if (!m || typeof m !== "object" || Array.isArray(m)) return null;
@@ -575,7 +578,7 @@
     if (!x || !remoteId(x.id) || !tidy(x.category)) return null;
     const pos = position(x), visits = [];
     if (Array.isArray(x.visits)) for (const v of x.visits.slice(0, 40)) if (v && validDate(v.date)) visits.push({ date: v.date, note: String(v.note || "").slice(0, 800), photoId: remoteId(v.photoId) ? v.photoId : null });
-    return { id: x.id, owner: /^[A-Za-z0-9]{16,40}$/.test(x.owner) ? x.owner : "", by: tidy(x.by).slice(0, 30), updated: Number(x.updated) || 0,
+    return { id: x.id, owner: /^[A-Za-z0-9]{16,40}$/.test(x.owner) ? x.owner : "", by: tidy(x.by).slice(0, 30), updated: Number(x.updated) || 0, movedAt: Number(x.movedAt) || 0,
       category: tidy(x.category).slice(0, 60), name: tidy(x.name).slice(0, 80), date: validDate(x.date) ? x.date : "", place: tidy(x.place).slice(0, 80),
       lat: pos.lat, lon: pos.lon, acc: pos.acc, note: String(x.note || "").slice(0, 1500), photoIds: Array.isArray(x.photoIds) ? x.photoIds.filter(remoteId).slice(0, 12) : [], visits };
   }
@@ -609,6 +612,23 @@
         changed = moved || f.name !== m.name || f.category.toLowerCase() !== m.category.toLowerCase() || f.place !== m.place || (f.date && f.date !== m.date) || (!ownNote && copiedNote(f) !== m.note) || !!photos;
       }
       if (changed) out.push({ copy: m, remote: f, moved, miles: moved && feet != null ? feet / 5280 : null });
+    }
+    return out;
+  }
+  // Anyone can move a shared plant's pin, and the new spot follows the plant to every device that has it: the copies
+  // people made, and the plant on the device that shared it. Run on each list fetched; gives back the finds it moved.
+  // Left alone: a copy whose own move is still waiting to be sent, and a plant of yours with changes not sent yet.
+  function applyMoves(db, list) {
+    const out = [];
+    for (const f of list) {
+      if (!f.movedAt || f.lat == null) continue;
+      const mine = db.share.id && f.owner === db.share.id ? db.finds.find((x) => x.shared && x.shared.sent && db.share.id + "." + x.id === f.id) : null;
+      for (const m of db.finds.filter((x) => x.from === f.id && !x.moveDue).concat(mine ? [mine] : [])) {
+        if (f.movedAt <= (m.movedSeen || 0)) continue;
+        m.movedSeen = f.movedAt;
+        if (m.lat === f.lat && m.lon === f.lon) continue;
+        m.lat = f.lat; m.lon = f.lon; m.acc = f.acc; out.push(m);
+      }
     }
     return out;
   }
@@ -785,7 +805,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, cleanFind, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,

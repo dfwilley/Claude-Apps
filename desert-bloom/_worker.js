@@ -19,6 +19,7 @@ const LIMITS = {
   links: 30,         // links one person can have at once
   linkDays: 30,
   list: 1000,        // plants sent in one reading of the shared list
+  moveMiles: 1,      // how far someone other than the sharer can move a plant's spot in one go
   reportsToHide: 2,  // this many different people reporting a plant hides it until the owner looks
 };
 // Shared text is plants and places. Web addresses and these words are turned away; people can also report a plant.
@@ -67,6 +68,10 @@ function cleanFind(f, needSpot) {
 // Every photo a plant refers to, each with its small list-size copy (named with _t on the end).
 const photoNames = (f) => f.photoIds.concat(f.visits.filter((v) => v.photoId).map((v) => v.photoId)).flatMap((p) => [p, p + "_t"]);
 
+function milesBetween(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180, a = Math.sin((lat2 - lat1) * rad / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin((lon2 - lon1) * rad / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
 function randomId(bytes) {
   const u = crypto.getRandomValues(new Uint8Array(bytes)); let s = "";
   for (const b of u) s += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[b % 62];
@@ -177,7 +182,11 @@ async function api(request, env, path, later) {
     if (!ID.test(local)) throw new Refuse(400, "Bad name.");
     const b = await body(request), find = cleanFind(b.find, true), name = tidy(b.name, 30), id = owner + "." + local;
     if (!allowedText(name)) throw new Refuse(400, "Pick a different name to show with your plants.");
-    const old = await q(db, "SELECT id FROM finds WHERE id = ?", id).first();
+    const old = await q(db, "SELECT id, data FROM finds WHERE id = ?", id).first();
+    if (old) {   // movedAt marks when the spot last changed, so every copy of the plant can follow it
+      let was = {}; try { was = JSON.parse(old.data); } catch (e) { /* treat as new */ }
+      find.movedAt = was.lat !== find.lat || was.lon !== find.lon ? now : Number(was.movedAt) || 0;
+    }
     if (!old) {
       const n = await q(db, "SELECT COUNT(*) AS n FROM finds WHERE owner = ? AND list = 'pub'", owner).first();
       if (n && n.n >= LIMITS.finds) throw new Refuse(400, "You have reached the most plants one person can share (" + LIMITS.finds + ").");
@@ -188,6 +197,21 @@ async function api(request, env, path, later) {
     ]);
     if (!old) later(notify(env, "Sonora Blooms: new shared plant, " + (find.name || find.category), describe(find, name, id)));
     return json({ id, need: await settlePhotos(db, id, find) });
+  }
+  // Move a shared plant's spot. Anyone using the app may (the owner asked for this, December 13, 2026): a spot read from
+  // a photo is often off, and whoever is standing at the plant can fix it for everyone. Only the spot changes.
+  if (parts[0] === "finds" && parts.length === 3 && parts[2] === "move" && method === "POST") {
+    const who = await whoIs(request, db), b = await body(request), id = parts[1], lat = Number(b.lat), lon = Number(b.lon);
+    if (b.lat == null || b.lon == null || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Refuse(400, "That is not a spot.");
+    const row = await q(db, "SELECT f.owner, f.data, o.name FROM finds f JOIN owners o ON o.id = f.owner WHERE f.id = ? AND f.list = 'pub'", id).first();
+    if (!row) return fail(404, "That plant is no longer shared.");
+    const find = JSON.parse(row.data), from = find.lat != null ? { lat: find.lat, lon: find.lon } : null;
+    if (from && row.owner !== who && milesBetween(from.lat, from.lon, lat, lon) > LIMITS.moveMiles) throw new Refuse(400, "A shared plant's spot can be moved at most " + LIMITS.moveMiles + " mile at a time.");
+    find.lat = Number(lat.toFixed(6)); find.lon = Number(lon.toFixed(6)); find.acc = null; find.movedAt = now; find.movedBy = who; find.movedFrom = from;
+    await q(db, "UPDATE finds SET data = ?, updated = ? WHERE id = ?", JSON.stringify(find), now, id).run();
+    if (row.owner !== who) later(notify(env, "Sonora Blooms: a shared plant's spot was moved, " + (find.name || find.category),
+      ["Someone other than the sharer moved this plant's spot.", from ? "It was at: " + from.lat + ", " + from.lon + "  https://maps.apple.com/?ll=" + from.lat + "," + from.lon : null, "Moved by: " + who, ""].concat(describe(find, row.name, id))));
+    return json({ ok: true, updated: now, movedAt: now });
   }
   // Stop sharing a plant.
   if (parts[0] === "finds" && parts.length === 2 && method === "DELETE") {

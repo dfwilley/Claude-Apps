@@ -440,7 +440,8 @@
     if (!db.share.agreed) h += `<div class="card"><h2>The sharing rules</h2>
       <ul><li>Share only plants: where they are, what they look like, how to find them.</li><li>Nothing offensive, no advertising, no web links, and nothing about other people.</li>
       <li>Don't share plants on private land, or ones that could be dug up or damaged if many people knew where they are.</li>
-      <li>A shared plant is public. Its exact spot, photos, notes and visits can be seen by everyone who uses the app.</li></ul>
+      <li>A shared plant is public. Its exact spot, photos, notes and visits can be seen by everyone who uses the app.</li>
+      <li>Anyone who uses the app can move a shared plant's pin to a better spot, and the new spot goes to everyone who has that plant.</li></ul>
       <p class="soft small">Anyone can report a shared plant. Reported plants are looked at, usually within a day; ones that break these rules are removed, and people who keep breaking them lose the ability to share. You can hide a person's plants on your own ${dev} at any time.</p>
       ${choose ? "" : `<p class="soft small">${db.share.auto === "on" ? "Every plant you save under Finds is shared by itself; you can switch that off under More." : "Nothing is shared just by agreeing. A plant is shared only when you tap a share button on it, and you can take it back with Stop sharing."}</p>`}</div>`;
     h += `<label class="f" for="shName">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">`;
@@ -491,6 +492,21 @@
     syncing = false;
     if (!quiet || tab === "more" || (tab === "finds" && !sheets.length)) render(); else if (sheets.length && sheets[sheets.length - 1].type === "find") renderSheet();
   }
+  // Sends the new spot of every copy whose pin was moved here, so it reaches everyone who has that plant. A move made
+  // with no signal waits and is sent the next time the shared list is fetched.
+  async function sendMoves() {
+    if (!db.share.agreed || window.__bloomDemo) return;
+    for (const f of db.finds.filter((x) => x.moveDue && x.from && x.lat != null)) {
+      try {
+        const r = await call("POST", "/finds/" + f.from + "/move", { auth: true, json: { lat: f.lat, lon: f.lon } });
+        f.moveDue = false; f.movedSeen = Number(r.movedAt) || f.movedSeen; await Store.saveDB(db);
+      } catch (e) {
+        if (!e.status) return;   // no signal: try again later
+        f.moveDue = false; await Store.saveDB(db);   // the plant is no longer shared, or the service would not take the move: it stays moved on this device only
+        if (e.status === 400) toast(e.message + " The new spot is kept on this device only.");
+      }
+    }
+  }
   // With "share every find" on, puts every plant of yours that is not on the shared list yet in line to be sent.
   async function autoShare() {
     const n = B.markAuto(db, today()); if (n) await Store.saveDB(db);
@@ -512,6 +528,7 @@
     await loadSaved();
     render();
     let got = false;
+    await sendMoves();
     try { remote = B.cleanRemoteList((await call("GET", "/finds")).finds); remoteAt = Date.now(); got = true; } catch (e) { remoteErr = e.message; }
     remoteBusy = false;
     if (got) { lastCheck = Date.now(); await noteNew(); }
@@ -524,6 +541,8 @@
     if (!Array.isArray(db.share.seen)) { B.markSeen(db, remote); await save(); }
     fresh = db.share.notify || db.share.autoCopy ? B.newShared(db, remote) : [];
     for (const f of fresh) freshIds.add(f.id);
+    const moved = B.applyMoves(db, remote);   // pins other people moved follow the plant here without asking
+    if (moved.length) { await save(); toast(moved.length === 1 ? "The spot of " + B.findTitle(moved[0]) + " was moved by someone who has it." : moved.length + " plants' spots were moved by people who have them."); }
     changed = B.changedCopies(db, remote);
   }
   // Brings every changed copy up to date, fetching any photos the sharer added.
@@ -552,6 +571,7 @@
     lastCheck = Date.now(); remoteBusy = true;
     await loadSaved();
     let list = null;
+    await sendMoves();
     try { list = B.cleanRemoteList((await call("GET", "/finds")).finds); } catch (e) { /* no signal: try next time */ }
     remoteBusy = false;
     if (!list) return;
@@ -653,9 +673,10 @@
     try {
       const r = await Store.map({ pins: [pinOf(f)], edit: f.id });
       if (!r || typeof r.lat !== "number" || (r.lat === f.lat && r.lon === f.lon)) return;
-      const rec = B.saveFind(db, Object.assign({}, f, { lat: r.lat, lon: r.lon, acc: null }));
-      await Store.saveDB(db); toast("Spot moved."); render();
+      const rec = B.saveFind(db, Object.assign({}, f, { lat: r.lat, lon: r.lon, acc: null, moveDue: !!f.from }));
+      await Store.saveDB(db); toast(rec.from || rec.shared ? "Spot moved. It is sent to everyone who has this plant." : "Spot moved."); render();
       if (rec.shared) sync(true);
+      if (rec.moveDue) sendMoves();
     } catch (e) { toast(e.message); }
   }
   // The same from the form: the pin starts at the spot so far, or where you are, or (failing both) the middle of Tucson.
@@ -730,13 +751,16 @@
     try {
       const ids = [];
       for (const ph of fdraft.photos) { if (!ph.id) ph.id = await storePhoto(ph.blobs); ids.push(ph.id); }
-      const rec = B.saveFind(db, Object.assign({}, fdraft, { photoIds: ids }));
+      const was = fdraft.isEdit ? db.finds.find((f) => f.id === fdraft.id) : null;
+      const moved = !!(was && was.from && fdraft.lat != null && (was.lat !== fdraft.lat || was.lon !== fdraft.lon));   // a copy's new spot goes to everyone who has the plant
+      const rec = B.saveFind(db, Object.assign({}, fdraft, { photoIds: ids, moveDue: moved || !!(was && was.moveDue) }));
       await Store.saveDB(db);
       for (const old of fdraft.oldPhotoIds) if (!ids.includes(old)) await dropPhoto(old);
       const isNew = !fdraft.isEdit; dropFindDraft();
       sheets = sheets.filter((s) => s.type !== "findform"); if (isNew) sheets.push({ type: "find", id: rec.id });
       toast("Saved."); render();
       if (db.share.auto === "on") await autoShare(); else if (rec.shared) sync(true);
+      if (rec.moveDue) sendMoves();
       if (isNew && rec.lat != null) askAuto();
     } catch (e) { alert("Could not save: " + e.message); }
   }
