@@ -634,7 +634,7 @@
     if (!f) locateFind(true);   // a new find starts by marking where you are standing; a chosen photo that knows its place replaces that
   }
   function sheetFindForm() {
-    const cats = B.categories(db), places = B.placeNames(db).slice(0, 8);
+    const cats = B.categories(db);   // earlier place names are not offered here (the owner asked, December 13, 2026)
     return bar(fdraft.isEdit ? "Edit find" : "Log a plant") + `
       <label class="f" for="gCat">Category</label><input type="text" id="gCat" value="${esc(fdraft.category)}" placeholder="Such as Crested saguaros" autocomplete="off">
       ${cats.length ? `<div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.category)}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Your own word for this kind of plant. Next time it will be here to tap.</p>'}
@@ -644,7 +644,6 @@
         ${fdraft.lat != null ? '<button class="btn" data-act="f-no-loc" type="button">Clear</button>' : ""}</div>
       <p class="small soft">${fdraft.lat != null ? esc(B.coordText(fdraft.lat, fdraft.lon)) + (fdraft.acc ? " · good to about " + Math.round(fdraft.acc * 3.281) + " feet" : "") : fdraft.locating ? "" : "No spot saved yet. Stand at the plant and tap the button."}</p>
       <label class="f" for="gPlace">Place <span class="soft small">(optional)</span></label><input type="text" id="gPlace" value="${esc(fdraft.place)}" placeholder="Trail, park, road or neighborhood" autocomplete="off">
-      ${places.length ? `<div class="chips">${places.map((n) => `<button class="chip" data-fplace="${esc(n)}" type="button">${esc(n)}</button>`).join("")}</div>` : ""}
       <label class="f">Photos</label>
       ${fdraft.photos.length ? `<div class="pgrid">${fdraft.photos.map((ph, i) => `<div class="cell">${ph.id ? `<img alt="Photo ${i + 1}" data-photo="${esc(ph.id)}_t">` : `<img alt="Photo ${i + 1}" data-new="${i}">`}<button class="x" data-drop-photo="${i}" type="button" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("")}</div>` : '<p class="soft small">No photos yet. The whole plant, a close-up, and the view walking up to it all help you find it again.</p>'}
       <div class="row" style="margin-top:8px"><button class="btn" data-act="f-camera" type="button">📷 Take a photo</button><button class="btn" data-act="f-library" type="button">🖼️ Choose a photo</button></div>
@@ -657,7 +656,7 @@
     try {
       const pos = await Store.locate();
       if (fdraft === d && auto === true && d.spotFrom === "photo") { /* a photo gave the spot while the phone was still finding you; keep the photo's */ }
-      else if (fdraft === d) { d.spotFrom = auto === true ? "auto" : "user"; d.autoPlace = ""; d.lat = pos.lat; d.lon = pos.lon; d.acc = pos.acc || null; if (!d.place) { const near = B.nearestPlace(db, pos.lat, pos.lon); if (near) { d.place = near.name; if (auto === true) d.autoPlace = near.name; } } toast(pos.acc ? "Spot saved, good to about " + Math.round(pos.acc * 3.281) + " feet." : "Spot saved."); }
+      else if (fdraft === d) { d.spotFrom = auto === true ? "auto" : "user"; d.lat = pos.lat; d.lon = pos.lon; d.acc = pos.acc || null; toast(pos.acc ? "Spot saved, good to about " + Math.round(pos.acc * 3.281) + " feet." : "Spot saved."); }
     } catch (e) { toast(e.message); }
     if (fdraft === d) { d.locating = false; if (sheets.length && sheets[sheets.length - 1].type === "findform") renderSheet(); }
   }
@@ -671,9 +670,6 @@
       const moved = d.lat != null;
       if (B.spotFromPhoto(d, ph.exif, !capture)) {
         d.lat = ph.exif.lat; d.lon = ph.exif.lon; d.acc = null; d.spotFrom = "photo"; used.push("spot");
-        // the place name the phone guessed from where you are standing goes with the old spot
-        if (d.autoPlace && d.place === d.autoPlace) { const near = B.nearestPlace(db, d.lat, d.lon); d.place = near ? near.name : ""; }
-        d.autoPlace = "";
       }
       if (used.length) toast("Took the " + used.join(" and ") + " from the photo" + (moved && used.includes("spot") ? ", in place of where you are now." : "."));
     } catch (e) { alert(e.message); }
@@ -1023,7 +1019,6 @@
     if (el.dataset.openPhoto) return openSheet({ type: "photo", id: el.dataset.openPhoto });
     if (el.dataset.filterCat != null) { findCat = el.dataset.filterCat; return render(); }
     if (el.dataset.cat) { fdraft.category = el.dataset.cat; return renderSheet(); }
-    if (el.dataset.fplace) { fdraft.place = el.dataset.fplace; return renderSheet(); }
     if (el.dataset.dropPhoto) { const gone = fdraft.photos.splice(+el.dataset.dropPhoto, 1)[0]; if (gone && gone.url) URL.revokeObjectURL(gone.url); return renderSheet(); }
     if (el.dataset.act) return void act(el.dataset.act, el);
     if (el.dataset.openPlant) return openSheet({ type: "plant", id: el.dataset.openPlant });

@@ -80,6 +80,8 @@ table.years th { color: var(--soft); font-weight: 500; font-size: .82rem; border
 label.f { display: block; margin: 12px 0 4px; font-weight: 650; font-size: .95rem; }
 input[type=text], input[type=date], input[type=search], textarea { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); min-height: 46px; }
 textarea { min-height: 76px; resize: vertical; }
+/* the grey hint inside an empty box: kept faint so it is not mistaken for something already typed */
+input::placeholder, textarea::placeholder { color: var(--soft); opacity: .45; -webkit-text-fill-color: currentColor; }
 .photo-box { position: relative; border: 2px dashed var(--line); border-radius: 14px; min-height: 120px; display: grid; place-items: center; overflow: hidden; background: var(--bg); }
 .photo-box img { width: 100%; max-height: 46vh; object-fit: contain; display: block; }
 .pick { display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); min-height: 50px; text-align: left; cursor: pointer; }

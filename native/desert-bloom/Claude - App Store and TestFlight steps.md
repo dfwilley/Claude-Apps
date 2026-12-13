@@ -5,7 +5,7 @@ https://appstoreconnect.apple.com (sign in with your Apple Developer account). N
 
 ## What is already done
 
-- Bundle ID `com.dfwilley.sonorablooms` (the app's unique name with Apple), version 1.8, iPhone only (1.4 was approved by Apple on December 10, 2026, and 1.5 by December 12).
+- Bundle ID `com.dfwilley.sonorablooms` (the app's unique name with Apple), version 1.8, iPhone and iPad since December 13, 2026 (the owner asked for it to fill an iPad screen; the App Store will want iPad screenshots before the next submission, and once an iPad version is on the App Store Apple does not let it be taken away again) (1.4 was approved by Apple on December 10, 2026, and 1.5 by December 12).
 - App icon in the size Apple requires (1024 x 1024, no transparency).
 - The "does this app use encryption" question is answered in the app (no), so Apple won't ask on each upload.
 - The messages Apple shows when the app first asks for location, the camera or your photos.
