@@ -35,7 +35,7 @@ final class PhotoPinView: MKAnnotationView {
 /// `finish` is called exactly once: ["open": id], ["lat": .., "lon": ..], or nil when the map is just closed.
 final class MapScreen: UIViewController, MKMapViewDelegate {
     private let pins: [PlantPin]
-    private let editing: Bool
+    private let moving: Bool
     private let focus: PlantPin?
     private let start: MKCoordinateRegion?
     private var finish: (([String: Any]?) -> Void)?
@@ -43,7 +43,7 @@ final class MapScreen: UIViewController, MKMapViewDelegate {
     private let coordLabel = UILabel()
 
     init(pins: [PlantPin], editId: String?, focusId: String?, start: MKCoordinateRegion?, finish: @escaping ([String: Any]?) -> Void) {
-        self.pins = pins; self.editing = editId != nil; self.start = start; self.finish = finish
+        self.pins = pins; self.moving = editId != nil; self.start = start; self.finish = finish
         self.focus = pins.first { $0.id == (editId ?? focusId) }
         super.init(nibName: nil, bundle: nil)
     }
@@ -75,8 +75,8 @@ final class MapScreen: UIViewController, MKMapViewDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        title = editing ? "Move the pin" : (pins.count == 1 ? (pins[0].title ?? "Map") : "My finds")
-        if editing {
+        title = moving ? "Move the pin" : (pins.count == 1 ? (pins[0].title ?? "Map") : "My finds")
+        if moving {
             navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(done))
         } else {
@@ -97,7 +97,7 @@ final class MapScreen: UIViewController, MKMapViewDelegate {
         view.addSubview(style)
         var rules = [style.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10), style.centerXAnchor.constraint(equalTo: view.centerXAnchor)]
 
-        if editing {
+        if moving {
             let hint = UILabel()
             hint.text = "Press and hold the pin, then drag it to the plant. Zoom in for a closer look."
             hint.numberOfLines = 0; hint.textAlignment = .center; hint.font = .preferredFont(forTextStyle: .subheadline)
@@ -118,7 +118,7 @@ final class MapScreen: UIViewController, MKMapViewDelegate {
         if let s = start {
             map.setRegion(s, animated: false)
         } else if let f = focus {
-            map.setRegion(MKCoordinateRegion(center: f.coordinate, latitudinalMeters: editing ? 160 : 500, longitudinalMeters: editing ? 160 : 500), animated: false)
+            map.setRegion(MKCoordinateRegion(center: f.coordinate, latitudinalMeters: moving ? 160 : 500, longitudinalMeters: moving ? 160 : 500), animated: false)
         } else {
             map.showAnnotations(pins, animated: false)
         }
@@ -126,7 +126,7 @@ final class MapScreen: UIViewController, MKMapViewDelegate {
     }
 
     private func showCoordinate() {
-        guard editing, let p = focus else { return }
+        guard moving, let p = focus else { return }
         coordLabel.text = String(format: "%.5f, %.5f", p.coordinate.latitude, p.coordinate.longitude)
     }
 
@@ -149,10 +149,10 @@ final class MapScreen: UIViewController, MKMapViewDelegate {
         let img = MapScreen.pinImage(pin.photo)
         v.image = img
         v.centerOffset = CGPoint(x: 0, y: -img.size.height / 2)   // the point of the pin, not its middle, marks the spot
-        v.isDraggable = editing
-        v.canShowCallout = !editing
+        v.isDraggable = moving
+        v.canShowCallout = !moving
         v.accessibilityLabel = pin.title
-        if !editing { v.rightCalloutAccessoryView = UIButton(type: .detailDisclosure) }
+        if !moving { v.rightCalloutAccessoryView = UIButton(type: .detailDisclosure) }
         return v
     }
     func mapView(_ mapView: MKMapView, annotationView view: MKAnnotationView, calloutAccessoryControlTapped control: UIControl) {
