@@ -19,6 +19,8 @@ final class ScreenshotTests: XCTestCase {
         app.launch()
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 20))
+        XCTAssertTrue(button(web, "Twin crest by the wash").waitForExistence(timeout: 20), "the app opens on the Finds tab with the made-up finds")
+        web.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "Log")).firstMatch.tap()
         XCTAssertTrue(text(web, "Look for now").waitForExistence(timeout: 20), "screens loaded inside the app")
         XCTAssertTrue(text(web, "made-up sample sightings").exists, "the sample sightings show")
         sleep(1); snap(app, "1-log")

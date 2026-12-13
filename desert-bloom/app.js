@@ -7,7 +7,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const today = () => B.ymd(new Date());
 
-  let db = B.emptyDB(), tab = "log", sheets = [], draft = null, showAll = false, plantQuery = "";
+  let db = B.emptyDB(), tab = "finds", sheets = [], draft = null, showAll = false, plantQuery = "";
   // Finds: the category being shown, where you were standing when you last asked, and the forms being filled in.
   let findCat = "", here = null, fdraft = null, vdraft = null;
   // Sharing: which list the Finds tab shows ("mine" or "all"), and the shared list as last fetched.
