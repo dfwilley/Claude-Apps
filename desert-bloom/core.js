@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.6";
+  const VERSION = "1.7";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -302,7 +302,16 @@
       note: String(f.note || ""), photoIds: Array.isArray(f.photoIds) ? f.photoIds.filter(safeId) : [], visits, created: Number(f.created) || 0,
       // shared: on the list everyone sees since that day; "sent" is false while a change has not reached it yet.
       // from: the shared plant this one was copied from, so it is not copied twice.
-      shared: f.shared && validDate(f.shared.at) ? { at: f.shared.at, sent: f.shared.sent === true } : null, from: remoteId(f.from) ? f.from : "" };
+      shared: f.shared && validDate(f.shared.at) ? { at: f.shared.at, sent: f.shared.sent === true } : null, from: remoteId(f.from) ? f.from : "",
+      // For a copy: when the shared plant had last been changed at the time it was copied or brought up to date, the
+      // note as it was copied (to tell whether the user has since written their own), and which photo here came from
+      // which shared photo. Copies made before version 1.7 have none of these.
+      fromUpdated: Number(f.fromUpdated) || 0, fromNote: typeof f.fromNote === "string" ? f.fromNote : null, fromPhotos: cleanPhotoMap(f.fromPhotos) };
+  }
+  function cleanPhotoMap(m) {
+    if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+    const out = {}; for (const k of Object.keys(m).slice(0, 40)) if (remoteId(k) && safeId(m[k])) out[k] = m[k];
+    return out;
   }
   // The categories in use, A to Z, with how many finds each holds. "crested saguaros" and "Crested Saguaros" are the same category.
   function categories(db) {
@@ -467,14 +476,62 @@
     return out;
   }
   function remoteCategories(list, hidden) { return categories({ finds: list.filter((f) => !(hidden || []).includes(f.owner)) }); }
+  // The note a copy starts with: the sharer's note and who it came from.
+  function copiedNote(x) { return (x.note + (x.by ? (x.note ? "\n" : "") + "Shared by " + x.by + "." : "")).trim(); }
+  // Copies of shared plants that the person who shared them has changed since. A copy made by version 1.7 or later
+  // knows when the shared plant had last been changed, so any difference that shows counts; an older copy does not,
+  // so only a moved spot (30 feet or more) counts. Plants from someone the user hid are left out.
+  function changedCopies(db, list) {
+    const out = [];
+    for (const f of list) {
+      if (db.share.hidden.includes(f.owner)) continue;
+      const m = db.finds.find((x) => x.from === f.id); if (!m) continue;
+      const feet = f.lat != null && m.lat != null ? miles(m.lat, m.lon, f.lat, f.lon) * 5280 : null;
+      const moved = f.lat != null && (m.lat == null || feet >= 30);
+      let changed = moved;
+      if (m.fromUpdated) {
+        if (f.updated <= m.fromUpdated) continue;
+        const ownNote = m.fromNote == null || m.note !== m.fromNote;
+        const photos = m.fromPhotos && (f.photoIds.some((p) => !m.fromPhotos[p]) || Object.keys(m.fromPhotos).some((p) => !f.photoIds.includes(p)));
+        changed = moved || f.name !== m.name || f.category.toLowerCase() !== m.category.toLowerCase() || f.place !== m.place || (f.date && f.date !== m.date) || (!ownNote && copiedNote(f) !== m.note) || !!photos;
+      }
+      if (changed) out.push({ copy: m, remote: f, moved, miles: moved && feet != null ? feet / 5280 : null });
+    }
+    return out;
+  }
+  // The shared photos a copy does not have yet (only known for copies that remember which photo came from which).
+  function photosToFetch(copy, remote) { return copy.fromPhotos ? remote.photoIds.filter((p) => !copy.fromPhotos[p]) : []; }
+  // Brings a copy up to date with the shared plant: spot, name, category, place, date and the sharer's photos. The
+  // user's own visits and added photos stay, and so does the note if they have written their own. photoMap gives
+  // the name each newly fetched photo was saved under. Gives back the photos to delete from the device.
+  function updateCopy(db, copy, remote, photoMap) {
+    photoMap = photoMap || {};
+    const next = Object.assign({}, copy, { category: remote.category, name: remote.name, place: remote.place, date: remote.date || copy.date, fromUpdated: remote.updated, keepSent: true });
+    if (remote.lat != null) { next.lat = remote.lat; next.lon = remote.lon; next.acc = remote.acc; }
+    if (copy.fromNote != null && copy.note === copy.fromNote) { next.note = copiedNote(remote); next.fromNote = next.note; }
+    const dropped = [];
+    if (copy.fromPhotos) {
+      const map = {}; let ids = copy.photoIds.slice();
+      for (const p of Object.keys(copy.fromPhotos)) {
+        if (remote.photoIds.includes(p)) map[p] = copy.fromPhotos[p];
+        else if (ids.includes(copy.fromPhotos[p])) { ids = ids.filter((id) => id !== copy.fromPhotos[p]); dropped.push(copy.fromPhotos[p]); }
+      }
+      for (const p of remote.photoIds) if (!map[p] && photoMap[p]) { map[p] = photoMap[p]; ids.push(photoMap[p]); }
+      next.photoIds = ids; next.fromPhotos = map;
+    }
+    return { find: saveFind(db, next), dropped };
+  }
+  // "Not now": the copy is left as it is and not asked about again until the shared plant changes once more.
+  function skipUpdate(copy, remote) { copy.fromUpdated = remote.updated || 1; }
   // Copies a shared plant into your own Finds. photoMap gives the name each of its photos was saved under here.
   // Returns null if you already have it (copied before, or the same category and name within about 30 feet).
   function keepRemote(db, x, photoMap) {
     photoMap = photoMap || {};
     const dup = db.finds.some((f) => f.from === x.id || (x.lat != null && f.lat != null && f.category.toLowerCase() === x.category.toLowerCase() && f.name.toLowerCase() === x.name.toLowerCase() && miles(f.lat, f.lon, x.lat, x.lon) * 5280 < 30));
     if (dup) return null;
-    const rec = saveFind(db, { category: x.category, name: x.name, date: x.date, place: x.place, lat: x.lat, lon: x.lon, acc: x.acc, note: x.note + (x.by ? (x.note ? "\n" : "") + "Shared by " + x.by + "." : ""),
-      photoIds: x.photoIds.map((p) => photoMap[p]).filter(Boolean), visits: [], from: x.id });
+    const fromPhotos = {}; for (const p of x.photoIds) if (photoMap[p]) fromPhotos[p] = photoMap[p];
+    const rec = saveFind(db, { category: x.category, name: x.name, date: x.date, place: x.place, lat: x.lat, lon: x.lon, acc: x.acc, note: copiedNote(x),
+      photoIds: x.photoIds.map((p) => photoMap[p]).filter(Boolean), visits: [], from: x.id, fromUpdated: x.updated, fromNote: copiedNote(x), fromPhotos });
     for (const v of x.visits) { const photoId = v.photoId && photoMap[v.photoId] ? photoMap[v.photoId] : null; if (v.note.trim() || photoId) saveVisit(db, rec.id, { date: v.date, note: v.note, photoId }); }
     return rec;
   }
@@ -615,7 +672,7 @@
     categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
     bearing, compass, distanceText, awayText, listFinds,
     SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
-    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable, newShared, markSeen,
+    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable, newShared, markSeen, copiedNote, changedCopies, photosToFetch, updateCopy, skipUpdate,
     csv, findsCsv, parseExif, spotFromPhoto, sampleSightings, sampleFinds, SAMPLE_HERE,
   };
 });

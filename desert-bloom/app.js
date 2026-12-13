@@ -14,7 +14,7 @@
   let findView = "mine", remote = null, remoteBusy = false, remoteErr = "", syncing = false;
   // When the shared list was fetched, the small pictures kept for reading it with no signal, and a note while copying many.
   let remoteAt = 0, thumbs = new Set(), caching = false, copyNote = "";
-  let fresh = [], freshIds = new Set(), lastCheck = 0;   // new shared plants not yet offered, the ones to mark "new" this session, and when the list was last checked
+  let fresh = [], freshIds = new Set(), lastCheck = 0, changed = [];   // new shared plants not yet offered, the ones to mark "new" this session, and when the list was last checked
 
   // ---------- small helpers ----------
   let toastTimer = null;
@@ -138,8 +138,21 @@
       <span class="name">${esc(B.findTitle(f))}${mine ? ' <span class="tag">yours</span>' : ""}${freshIds.has(f.id) ? ' <span class="tag peak">new</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
   }
   // The notice on the Finds tab when plants have been shared since the user was last told.
+  // The notice when the person who shared a plant has changed it since the user copied it.
+  function changedCard() {
+    const list = remote ? B.changedCopies(db, remote) : []; if (!changed.length || !list.length) return "";
+    const n = list.length;
+    return `<div class="card"><h2>🔄 ${n === 1 ? "A plant you copied has" : n + " plants you copied have"} been changed</h2>
+      <ul class="small">${list.slice(0, 4).map((c) => `<li>${esc(B.findTitle(c.copy))} <span class="soft">${c.moved ? (c.miles != null ? "the spot moved " + esc(B.distanceText(c.miles)) : "it now has a spot") : "details changed"}${c.remote.by ? ", by " + esc(c.remote.by) : ""}</span></li>`).join("")}${n > 4 ? `<li>and ${n - 4} more</li>` : ""}</ul>
+      <p>Bring your ${n === 1 ? "copy" : "copies"} up to date?</p>
+      <div class="row"><button class="btn primary" data-act="copies-update" type="button">⬇ Update ${n === 1 ? "my copy" : "all " + n}</button><button class="btn" data-act="copies-skip" type="button">Not now</button></div>
+      <p class="soft small">This brings in the new spot, name, place and photos. Visits, photos and notes you added yourself are kept.</p></div>`;
+  }
   function freshCard() {
     if (copyNote) return `<div class="card"><p><b>${esc(copyNote)}</b></p></div>`;
+    return changedCard() + newCard();
+  }
+  function newCard() {
     const list = B.newShared(db, fresh); if (!list.length) return "";
     const n = list.length, names = list.slice(0, 4).map((f) => esc(B.findTitle(f)) + (f.by ? " <span class=\"soft\">from " + esc(f.by) + "</span>" : ""));
     return `<div class="card"><h2>🌱 ${n} new plant${n === 1 ? " has" : "s have"} been shared</h2>
@@ -218,7 +231,7 @@
       <label class="f" for="shName2">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName2" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
       <div class="row" style="margin-top:8px"><button class="btn" data-act="name-save" type="button">Save the name</button>${waiting ? '<button class="btn" data-act="sync-now" type="button">Send the waiting changes</button>' : ""}${hid ? `<button class="btn" data-act="unhide" type="button">Show the ${hid} ${hid === 1 ? "person" : "people"} I hid again</button>` : ""}</div>
       <label class="row" style="margin-top:10px"><input type="checkbox" data-act="toggle-notify" ${db.share.notify ? "checked" : ""} style="width:22px;height:22px"> <span>Tell me when new plants have been shared</span></label>
-      <p class="soft small">When this is on, the app fetches the shared list each time it opens. That sends nothing about you.</p>
+      <p class="soft small">When this is on, the app fetches the shared list each time it opens, and also tells you when a plant you copied has been changed. That sends nothing about you.</p>
       <p class="soft small">To take a plant off the shared list, open it under Finds and tap Stop sharing. <a href="privacy.html">What sharing sends, and how to have it removed</a>.</p>`;
   }
 
@@ -468,6 +481,24 @@
     if (!Array.isArray(db.share.seen)) { B.markSeen(db, remote); await save(); }
     fresh = db.share.notify ? B.newShared(db, remote) : [];
     for (const f of fresh) freshIds.add(f.id);
+    changed = B.changedCopies(db, remote);
+  }
+  // Brings every changed copy up to date, fetching any photos the sharer added.
+  async function updateCopies() {
+    const list = B.changedCopies(db, remote || []); let done = 0;
+    for (let i = 0; i < list.length; i++) {
+      copyNote = `Updating ${i + 1} of ${list.length}…`; if (tab === "finds" && !sheets.length) render();
+      try {
+        const want = B.photosToFetch(list[i].copy, list[i].remote);
+        const map = want.length ? await fetchPhotos({ photoIds: want, visits: [] }) : {};
+        const r = B.updateCopy(db, list[i].copy, list[i].remote, map);
+        await Store.saveDB(db);
+        for (const id of r.dropped) await dropPhoto(id);
+        done++;
+      } catch (e) { copyNote = ""; changed = B.changedCopies(db, remote || []); alert("The updating stopped: " + e.message); return render(); }
+    }
+    copyNote = ""; changed = B.changedCopies(db, remote || []);
+    toast(`Updated ${done} ${done === 1 ? "copy" : "copies"}.`); render();
   }
   // Looks for new shared plants without being asked: when the app opens or comes back to the front, at most
   // every half hour, and only once the user has agreed to the sharing rules and left the notice switched on.
@@ -844,6 +875,8 @@
         if (!confirm(`Copy ${list.length} shared plants and their photos into your own Finds? This can take a few minutes and uses your data connection.`)) return;
         return copyMany(list);
       }
+      case "copies-update": if (copyNote) return; return updateCopies();
+      case "copies-skip": for (const c of B.changedCopies(db, remote || [])) B.skipUpdate(c.copy, c.remote); changed = []; await save(); return render();
       case "fresh-keep": { if (copyNote) return; const list = B.newShared(db, fresh); await toldAll(); if (!list.length) return render(); return copyMany(list); }
       case "fresh-look": await toldAll(); findView = "all"; findCat = ""; window.scrollTo(0, 0); return render();
       case "fresh-skip": await toldAll(); freshIds = new Set(); return render();

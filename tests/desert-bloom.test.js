@@ -275,6 +275,37 @@ assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, 
   nu.share.notify = false; nu.share.seen = ["bad id", got[0].id]; const back2 = B.cleanDB(JSON.parse(JSON.stringify(nu)));
   assert.strictEqual(back2.share.notify, false); assert.deepStrictEqual(back2.share.seen, [got[0].id]);
   assert.strictEqual(B.emptyDB().share.seen, null);
+  // a copied plant that its sharer changes later: the copy can be brought up to date
+  const cp = B.emptyDB(), src = Object.assign({}, got[0], { updated: 100 });
+  const c1 = B.keepRemote(cp, src, { "own.f-1.pabc": "p1" });
+  assert.deepStrictEqual([c1.fromUpdated, c1.fromNote, c1.fromPhotos], [100, c1.note, { "own.f-1.pabc": "p1" }]);
+  assert.deepStrictEqual(B.changedCopies(cp, [src]), [], "nothing changed yet");
+  assert.deepStrictEqual(B.changedCopies(cp, [Object.assign({}, src, { updated: 200 })]), [], "sent again with nothing different");
+  B.saveVisit(cp, c1.id, { date: "2026-06-01", note: "my own visit", photoId: null }); cp.finds[0].photoIds.push("pmine");
+  const src2 = Object.assign({}, src, { updated: 300, lat: 32.31, lon: -110.8, name: "Moved one", note: "new note", photoIds: ["own.f-1.pnew"] });
+  const ch = B.changedCopies(cp, [src2]);
+  assert.strictEqual(ch.length, 1); assert.ok(ch[0].moved && ch[0].miles > 0.5 && ch[0].miles < 1);
+  assert.deepStrictEqual(B.photosToFetch(cp.finds[0], src2), ["own.f-1.pnew"]);
+  const up = B.updateCopy(cp, cp.finds[0], src2, { "own.f-1.pnew": "p9" });
+  assert.deepStrictEqual([up.find.lat, up.find.name, up.find.fromUpdated, up.dropped], [32.31, "Moved one", 300, ["p1"]]);
+  assert.deepStrictEqual(up.find.photoIds, ["pmine", "p9"], "the user's own photo stays; the sharer's old one goes and the new one comes");
+  assert.ok(up.find.note.startsWith("new note")); assert.ok(up.find.visits.some((v) => v.note === "my own visit"), "the user's visit stays");
+  assert.deepStrictEqual(B.changedCopies(cp, [src2]), [], "up to date now");
+  // a note the user rewrote is kept; "not now" is not asked again until the next change
+  cp.finds[0].note = "my own words"; const src3 = Object.assign({}, src2, { updated: 400, note: "newer note", place: "Sample ridge" });
+  assert.strictEqual(B.changedCopies(cp, [src3]).length, 1);
+  B.skipUpdate(cp.finds[0], src3); assert.deepStrictEqual(B.changedCopies(cp, [src3]), []);
+  const src4 = Object.assign({}, src3, { updated: 500, place: "Sample wash 2" });
+  assert.strictEqual(B.updateCopy(cp, cp.finds[0], src4, {}).find.note, "my own words");
+  // a copy made by an older version knows less, so only a moved spot counts, and its photos and note are left alone
+  const old = B.emptyDB(); old.finds.push(B.cleanDB({ finds: [{ id: "f-old", category: "Cat", name: "n", lat: 32.3, lon: -110.8, note: "x", photoIds: ["pa"], from: "own.f-1" }] }).finds[0]);
+  assert.deepStrictEqual([old.finds[0].fromUpdated, old.finds[0].fromNote, old.finds[0].fromPhotos], [0, null, null]);
+  assert.deepStrictEqual(B.changedCopies(old, [Object.assign({}, src, { name: "renamed" })]), []);
+  assert.strictEqual(B.changedCopies(old, [src2]).length, 1);
+  const upOld = B.updateCopy(old, old.finds[0], src2, {});
+  assert.deepStrictEqual([upOld.find.lat, upOld.find.photoIds, upOld.find.note, upOld.dropped], [32.31, ["pa"], "x", []]);
+  old.share.hidden = [src2.owner]; old.finds[0].fromUpdated = 0; old.finds[0].lat = 32.3; assert.deepStrictEqual(B.changedCopies(old, [src2]), [], "not from someone the user hid");
+  assert.ok(!("fromUpdated" in B.shareBody(cp.finds[0])), "these notes about a copy are never sent");
 }
 
 // ---------- sample sightings ----------
