@@ -176,14 +176,14 @@
     h += `<div class="card"><h2>Shared by everyone <span class="soft small">(${B.listRemote(remote, "", null, db.share.hidden).length})</span></h2>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
       <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="remote-load" type="button" ${remoteBusy ? "disabled" : ""}>${remoteBusy ? "Fetching…" : "↻ Refresh"}</button></div>
-      ${remoteErr ? `<p class="soft small">${esc(remoteErr)} Showing the list saved on this ${Store.kind === "native" ? "iPhone" : "device"}${remoteAt ? " on " + esc(B.longDate(B.ymd(new Date(remoteAt)))) : ""}.</p>` : ""}`;
+      ${remoteErr ? `<p class="soft small">${esc(remoteErr)} Showing the list saved on this device${remoteAt ? " on " + esc(B.longDate(B.ymd(new Date(remoteAt)))) : ""}.</p>` : ""}`;
     const can = B.copyable(db, list.map((x) => x.find));
     if (copyNote) h += `<p><b>${esc(copyNote)}</b></p>`;
     else if (can.length > 1) h += `<div class="row"><button class="btn" data-act="remote-keep-all" type="button">⬇ Copy ${can.length === list.length ? "all " + can.length : "the " + can.length + " I don't have"} into my Finds</button></div>`;
     if (!list.length) h += `<p>${remote.length ? "Nothing to show here." : "Nobody has shared a plant yet."}</p>`;
     else if (here || findCat) h += `<ul class="list">${list.map(remoteItem).join("")}</ul>`;
     else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(remoteItem).join("")}</ul>`;
-    return h + `<p class="soft small">This list is fetched each time the app opens and kept on the ${Store.kind === "native" ? "iPhone" : "device"}, so you can read it with no signal. With no signal only the small picture beside each plant shows; copy a plant into your Finds to keep all its photos.</p>
+    return h + `<p class="soft small">This list is fetched each time the app opens and kept on the device, so you can read it with no signal. With no signal only the small picture beside each plant shows; copy a plant into your Finds to keep all its photos.</p>
       <p class="soft small">${db.share.auto === "on" ? "Every plant you save under My finds is shared here by itself. You can switch that off under More." : "To share one of yours, open it under My finds and tap Share with everyone."}</p></div>`;
   }
   function viewFinds() {
@@ -193,7 +193,7 @@
     let h = freshCard() + `<button class="big primary" data-act="new-find" type="button">＋ Log a plant</button>` + viewSwitch();
     if (!db.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
-        <p>Stand at the plant and tap the button above. The ${Store.kind === "native" ? "iPhone" : "phone"} marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
+        <p>Stand at the plant and tap the button above. The device marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
     }
     const list = B.listFinds(db, findCat, here);
     h += `<div class="card"><h2>Finds <span class="soft small">(${db.finds.length})</span></h2>
@@ -210,7 +210,7 @@
     const nf = db.finds.length, nc = B.categories(db).length;
     return `<div class="card"><h2>Your log</h2><p>${n} sighting${n === 1 ? "" : "s"} of ${plants} plant${plants === 1 ? "" : "s"}, ${photos} with a photo.</p>
         <p>${nf} plant${nf === 1 ? "" : "s"} saved to find again${nf ? `, in ${nc} categor${nc === 1 ? "y" : "ies"}` : ""}.</p>
-        <p class="soft small">Everything is kept on this ${Store.kind === "native" ? "iPhone" : "device"} only, except the plants you choose to share.</p></div>
+        <p class="soft small">Everything is kept on this device only, except the plants you choose to share.</p></div>
       <div class="card"><h2>Sharing</h2>${sharingSummary()}</div>
       <div class="card"><h2>Backup</h2><p class="soft small">A backup is one file with every sighting, every saved plant and all the photos. Save one now and then, to Files, iCloud Drive or Dropbox, in case the phone is lost or replaced.</p>
         <div class="row"><button class="btn" data-act="backup" type="button">Save a backup file</button><button class="btn" data-act="restore" type="button">Restore from a backup</button></div>
@@ -219,7 +219,7 @@
       <div class="card"><h2>Sample sightings</h2><p class="soft small">Made-up sightings over three years, to show what the calendar looks like once it fills in. They are marked "sample" and are never put in a backup or the spreadsheet.</p>
         <button class="btn" data-act="${hasSamples() ? "samples-off" : "samples-on"}" type="button">${hasSamples() ? "Remove the samples" : "Show sample sightings"}</button></div>
       <div class="card web-only"><h2>Put it on your Home Screen</h2><p class="soft small">In Safari, tap Share, then Add to Home Screen. It then opens like an app and works with no signal.</p></div>
-      <div class="card"><h2>About</h2><p>Sonora Blooms ${esc(B.VERSION)} · <a href="privacy.html">Privacy policy</a></p>
+      <div class="card"><h2>About</h2><p>Sonora Blooms ${esc(B.VERSION)}${window.__bloomBuild ? " (build " + esc(String(window.__bloomBuild)) + ")" : ""} · <a href="privacy.html">Privacy policy</a></p>
         <p class="soft small">The starter list of ${B.GUIDE.length} plants and their usual seasons is a general guide for the Tucson area, drawn from:</p>
         <ul class="small">${B.SOURCES.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("")}</ul>
         <p class="soft small">The QR codes are drawn with QR Code Generator by Kazuhiko Arase (MIT license). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.</p>
@@ -228,7 +228,7 @@
 
   function sharingSummary() {
     const n = db.finds.filter((f) => f.shared).length, waiting = db.finds.filter((f) => f.shared && !f.shared.sent).length + db.share.gone.length, hid = db.share.hidden.length;
-    if (!db.share.agreed) return `<p class="soft small">Nothing is shared. A plant under Finds can be shared with everyone who uses the app, or sent to one person by QR code or link; it leaves this ${Store.kind === "native" ? "iPhone" : "device"} only if you share it.</p>
+    if (!db.share.agreed) return `<p class="soft small">Nothing is shared. A plant under Finds can be shared with everyone who uses the app, or sent to one person by QR code or link; it leaves this device only if you share it.</p>
       <button class="btn" data-act="share-setup" type="button">Set up sharing</button>`;
     return `<p>${n} of your plants ${n === 1 ? "is" : "are"} on the list everyone can see${waiting ? `; ${waiting} change${waiting === 1 ? " is" : "s are"} waiting for a signal` : ""}.</p>
       <label class="f" for="shName2">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName2" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
@@ -263,7 +263,7 @@
     openSheet({ type: "form" });
   }
   function sheetForm() {
-    const p = draft.plantId ? B.plantById(db, draft.plantId) : null, places = B.placeNames(db).slice(0, 8);
+    const p = draft.plantId ? B.plantById(db, draft.plantId) : null;   // earlier place names are not offered (the owner asked, December 13, 2026)
     const hasPhoto = draft.newPhoto || (draft.photoId && !draft.removePhoto);
     return bar(draft.isEdit ? "Edit sighting" : "Log a bloom") + `
       <label class="f">Photo</label>
@@ -276,7 +276,6 @@
       <div class="chips">${B.STAGES.map((s) => `<button class="chip" data-stage="${s.id}" aria-pressed="${draft.stage === s.id}" type="button">${esc(s.name)}</button>`).join("")}</div>
       <p class="soft small">${esc(B.STAGES.find((s) => s.id === draft.stage).hint)}</p>
       <label class="f" for="fPlace">Place</label><input type="text" id="fPlace" value="${esc(draft.place)}" placeholder="Trail, park, road or neighborhood" autocomplete="off">
-      ${places.length ? `<div class="chips">${places.map((n) => `<button class="chip" data-place="${esc(n)}" type="button">${esc(n)}</button>`).join("")}</div>` : ""}
       <div class="row" style="margin-top:8px"><button class="btn" data-act="locate" type="button" ${draft.locating ? "disabled" : ""}>📍 ${draft.locating ? "Finding you…" : draft.lat != null ? "Update my location" : "Use my location"}</button>
         ${draft.lat != null ? `<span class="small soft">${esc(B.coordText(draft.lat, draft.lon))}</span><button class="btn" data-act="no-loc" type="button">Clear</button>` : ""}</div>
       <label class="f" for="fNote">Notes</label><textarea id="fNote" placeholder="Bees, how many plants, weather, anything worth remembering">${esc(draft.note)}</textarea>
@@ -414,13 +413,13 @@
     h += "</div>";
     if (mine) return h + `<p class="soft small">This is one of yours. To change it or stop sharing it, open it under My finds.</p>`;
     return h + `<button class="big primary" data-act="remote-keep" type="button" ${have || s.busy ? "disabled" : ""}>${have ? "Already in your Finds" : s.busy ? "Copying…" : "Copy it into my Finds"}</button>
-      <p class="soft small">Copying saves the plant and its photos on this ${Store.kind === "native" ? "iPhone" : "device"}, so it is there with no signal.</p>
+      <p class="soft small">Copying saves the plant and its photos on this device, so it is there with no signal.</p>
       <div class="card"><h2>Something wrong with it?</h2><p class="soft small">Report a plant that is offensive, not a plant, or that should not be public. Two reports hide it from everyone until it has been looked at.</p>
       <div class="row"><button class="btn danger" data-act="remote-report" type="button">Report this plant</button>${x.owner ? `<button class="btn" data-act="remote-hide" type="button">Hide everything from ${esc(x.by || "this person")}</button>` : ""}</div></div>`;
   }
   // Shown once, before the first time you share or open the shared list.
   function sheetRules(s) {
-    const dev = Store.kind === "native" ? "iPhone" : "device", mine = db.finds.filter((f) => !f.shared && !f.held && !f.from && f.lat != null).length, choose = db.share.auto === "";
+    const dev = "device", mine = db.finds.filter((f) => !f.shared && !f.held && !f.from && f.lat != null).length, choose = db.share.auto === "";
     let h = bar(db.share.agreed ? "Share every find?" : "Before you share");
     if (choose) h += `<div class="card"><h2>${db.share.agreed ? "New: share every find automatically" : "Share the plants you find?"}</h2>
       <p>Sonora Blooms can put every plant you save under Finds on the list that everyone who uses the app can see, without you tapping Share on each one.</p>
@@ -782,7 +781,6 @@
   }
   function setPosition(lat, lon) {
     draft.lat = lat; draft.lon = lon;
-    if (!draft.place) { const near = B.nearestPlace(db, lat, lon); if (near) draft.place = near.name; }
   }
 
   // ---------- backup ----------
@@ -937,7 +935,7 @@
       }
       case "remote-hide": {
         const x = (remote || []).find((y) => y.id === top.id); if (!x || !x.owner) return;
-        if (!confirm(`Hide every plant shared by ${x.by || "this person"} on this ${Store.kind === "native" ? "iPhone" : "device"}? You can undo this under More.`)) return;
+        if (!confirm(`Hide every plant shared by ${x.by || "this person"} on this device? You can undo this under More.`)) return;
         db.share.hidden.push(x.owner); await save(); toast("Hidden."); return closeSheet();
       }
       case "link-make": {
@@ -1024,7 +1022,6 @@
     if (el.dataset.openPlant) return openSheet({ type: "plant", id: el.dataset.openPlant });
     if (el.dataset.openSighting) return openSheet({ type: "sighting", id: el.dataset.openSighting });
     if (el.dataset.stage) { draft.stage = el.dataset.stage; return renderSheet(); }
-    if (el.dataset.place) { draft.place = el.dataset.place; return renderSheet(); }
     if (el.dataset.color) { sheets[sheets.length - 1].color = el.dataset.color; sheets[sheets.length - 1].name = $("#npName").value; return renderSheet(); }
     if (el.dataset.choose) { draft.plantId = el.dataset.choose; sheets.pop(); return renderSheet(); }
   });

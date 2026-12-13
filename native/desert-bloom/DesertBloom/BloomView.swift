@@ -26,6 +26,9 @@ final class BloomController: UIViewController, WKScriptMessageHandler, WKUIDeleg
         // Tells the screens they are inside the app, so the "Add to Home Screen" tip is left out.
         var start = "(function mark(){ var d = document.documentElement; if (d) d.classList.add('in-app'); else document.addEventListener('DOMContentLoaded', mark); })();"
         if args.contains("-demoForUITest") { start = "window.__bloomDemo = true;" + start }
+        // The build number, shown under About so the owner can tell which build is on a device.
+        let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "").filter { $0.isNumber || $0 == "." }
+        if !build.isEmpty { start = "window.__bloomBuild = '\(build)';" + start }
         cfg.userContentController.addUserScript(WKUserScript(source: start, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController.add(WeakHandler(self), name: "desertbloom")
         let dir = Bundle.main.url(forResource: "desert-bloom", withExtension: nil)!
