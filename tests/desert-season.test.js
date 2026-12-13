@@ -57,6 +57,14 @@ assert(t.startsWith("What's happening in the Sonoran Desert in May"));
 assert(t.includes("high 92°F, low 62°F"));
 assert(t.includes("Safety tip: "));
 assert.equal(t.split("\n").filter((l) => l.startsWith("• ")).length, D.MONTHS[4].items.length);
+// ...carries the extra reading and its links, and ends with the card's own address
+D.MONTHS.forEach((m, i) => {
+  const txt = D.shareText(i), ls = txt.split("\n");
+  const mores = m.items.map(D.moreFor).filter(Boolean);
+  assert.equal(ls.filter((l) => l.startsWith("  More: ")).length, mores.length, m.name + ": every extra reading is in the text");
+  mores.forEach((x) => { assert(txt.includes("  More: " + x.text)); assert(txt.includes("  Read more: " + x.source.url)); });
+  assert.equal(ls[ls.length - 1], "See the card: " + D.shareLink(i));
+});
 
 // The extra reading behind a line: a few sentences and a source that exists
 let withMore = 0;
