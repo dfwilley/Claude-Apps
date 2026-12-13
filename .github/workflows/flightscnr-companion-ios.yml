@@ -1,9 +1,7 @@
 name: Flight SCNR Companion iPhone app
 
+# Shelved December 13, 2026 (the owner's decision): runs only when started by hand.
 on:
-  push:
-    branches: [main]
-    paths: ["flightscnr-companion/**", "native/flightscnr-companion/**", "tests/flightscnr-companion.test.js", ".github/workflows/flightscnr-companion-ios.yml"]
   workflow_dispatch:
 
 permissions:
