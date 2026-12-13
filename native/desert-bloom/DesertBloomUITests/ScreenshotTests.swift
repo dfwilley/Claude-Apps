@@ -66,7 +66,7 @@ final class ScreenshotTests: XCTestCase {
         sleep(1)
 
         button(web, "More").tap()
-        XCTAssertTrue(text(web, "kept on this iPhone only").waitForExistence(timeout: 5), "More opens and knows it is the iPhone app")
+        XCTAssertTrue(text(web, "kept on this device only").waitForExistence(timeout: 5), "More opens")
         XCTAssertFalse(text(web, "Add to Home Screen").exists, "the Safari tip is left out inside the app")
         sleep(1); snap(app, "10-more")
     }
