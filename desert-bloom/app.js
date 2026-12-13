@@ -190,7 +190,7 @@
     if (findView === "all") return viewShared();
     const cats = B.categories(db);
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
-    let h = freshCard() + `<button class="big primary" data-act="new-find" type="button">＋ Save a plant to find again</button>` + viewSwitch();
+    let h = freshCard() + `<button class="big primary" data-act="new-find" type="button">＋ Log a plant</button>` + viewSwitch();
     if (!db.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
         <p>Stand at the plant and tap the button above. The ${Store.kind === "native" ? "iPhone" : "phone"} marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>), give the plant a name, and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
@@ -635,7 +635,7 @@
   }
   function sheetFindForm() {
     const cats = B.categories(db), places = B.placeNames(db).slice(0, 8);
-    return bar(fdraft.isEdit ? "Edit find" : "Save a plant to find again") + `
+    return bar(fdraft.isEdit ? "Edit find" : "Log a plant") + `
       <label class="f" for="gCat">Category</label><input type="text" id="gCat" value="${esc(fdraft.category)}" placeholder="Such as Crested saguaros" autocomplete="off">
       ${cats.length ? `<div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.category)}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Your own word for this kind of plant. Next time it will be here to tap.</p>'}
       <label class="f" for="gName">Name for this plant <span class="soft small">(optional)</span></label><input type="text" id="gName" value="${esc(fdraft.name)}" placeholder="Such as Twin crest by the wash" autocomplete="off">
