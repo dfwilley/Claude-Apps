@@ -108,6 +108,8 @@
         <p>Nature keeps its own calendar. Wildflowers depend on the winter rain, the monsoon starts early or late, and birds come and go with the weather, so treat each card as "usually" rather than "always". The typical highs and lows are the National Weather Service's 1991-2020 normals for Tucson, rounded. Always check the day's forecast and any heat or flood warnings before heading out.</p>
         <h3>Sources</h3>
         <ul class="srclist">${srcs}</ul>
+        <p>The cards are a summary in our own words of what those public pages say. This app is not affiliated with or endorsed by any of them.</p>
+        <p><a href="${esc(D.SHARE_URL)}privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
         <p class="ver">Version ${esc(D.VERSION)}. Works with no signal; nothing you do here leaves the phone. The QR codes are drawn by qrcode-generator by Kazuhiko Arase (MIT license).</p>
         <button id="backBtn" type="button" class="share">Back to ${esc(D.MONTHS[shown].name)}</button>
       </article>`;

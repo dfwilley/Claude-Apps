@@ -1,6 +1,6 @@
 // Desert Season Cards: everything is saved on the phone so the cards open with no signal.
 // Serves the saved copy right away and quietly fetches updates for next time.
-const CACHE = "dsc-v3";
+const CACHE = "dsc-v4";
 const SHELL = ["./", "index.html", "style.css", "core.js", "app.js", "vendor/qrcode-generator/qrcode.js", "manifest.webmanifest", "icon.svg",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

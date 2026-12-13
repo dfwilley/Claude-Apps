@@ -1,0 +1,75 @@
+{
+  "bundleId": "com.dfwilley.desertseasoncards",
+  "locale": "en-US",
+  "subtitle": "Sonoran Desert month by month",
+  "privacyPolicyUrl": "https://desertseasoncards.pages.dev/privacy.html",
+  "supportUrl": "https://desertseasoncards.pages.dev/support.html",
+  "marketingUrl": "https://desertseasoncards.pages.dev/",
+  "primaryCategory": "REFERENCE",
+  "secondaryCategory": "TRAVEL",
+  "promotionalText": "What can we see right now? A card for each month of the Sonoran Desert year around Tucson: blooms, birds, wildlife, weather and a safety tip.",
+  "keywords": "tucson,arizona,sonoran,desert,saguaro,wildflower,birds,monsoon,hiking,nature,seasons,visitors,guide",
+  "description": [
+    "Desert Season Cards answers the question every visitor to Tucson asks: \"What can we see right now?\"",
+    "",
+    "There is one card for each month of the year in the Sonoran Desert around Tucson, Arizona. The app opens on this month, so the answer is on the screen in a few seconds.",
+    "",
+    "ON EVERY CARD",
+    "• What is blooming, which birds and animals are about, what the weather is doing, and what is going on around town",
+    "• The usual Tucson high and low for the month",
+    "• \"Tell visitors\": a one-line answer you can read out",
+    "• A safety tip for the season: heat, monsoon storms, flash floods, rattlesnakes, short winter days",
+    "",
+    "MORE WHEN YOU WANT IT",
+    "• Tap a line marked More for extra detail: when the saguaros flower and for how long, where the sandhill cranes spend the winter, why the desert smells of rain",
+    "• Each one links to the page it came from, so you can read further",
+    "",
+    "SHARE A CARD",
+    "• Show a QR code: your visitor points their phone camera at it and the same card opens on their phone, with no app to install",
+    "• Or send the card as a text message or email, with the extra detail and links included",
+    "",
+    "EASY TO READ, ANYWHERE",
+    "• Swipe between months, or tap a month along the top",
+    "• Three text sizes, for reading together or aloud",
+    "• Light and dark",
+    "• Works with no signal, on the trail or in the park",
+    "",
+    "PRIVATE BY DESIGN",
+    "No accounts, no ads, no tracking. The app collects nothing.",
+    "",
+    "The cards are a general guide: nature keeps its own calendar, and blooms, storms and birds come early or late from year to year. Always check the day's forecast and any heat or flood warnings before heading out. The facts are summarized from public pages of Saguaro National Park, the National Weather Service, the Arizona-Sonora Desert Museum and the Tucson Bird Alliance; typical highs and lows are the National Weather Service's 1991-2020 normals for Tucson. This app is not affiliated with or endorsed by any of them."
+  ],
+  "reviewNotes": [
+    "PURPOSE AND AUDIENCE: Desert Season Cards is a pocket reference for people who live in or visit Tucson, Arizona, and for hosts and volunteers who are asked \"what can we see right now?\". It has one card per month describing what is happening in the Sonoran Desert: blooms, birds, wildlife, weather, a typical high and low, a one-line answer to read to visitors, and a seasonal safety tip.",
+    "HOW TO USE IT (no account, no login, nothing to set up):\n1. Launch the app. It opens on the card for the current month.\n2. Swipe left or right, tap a month in the strip at the top, or use the arrows at the bottom to change month. \"This month\" returns to today.\n3. Tap any line marked \"More\" to open extra detail under it, with a \"Read more\" link that opens the source page in Safari.\n4. Tap \"Share this card\". A sheet shows a QR code; scanning it with another phone's camera opens the same month's card on the web (desertseasoncards.pages.dev). \"Send as a text message instead\" opens the iOS Share sheet with the card as text.\n5. The \"A A\" button at the top changes the text size (three sizes). The \"i\" button opens About, with the sources and the privacy policy.",
+    "PERMISSIONS: none. The app does not ask for location, camera, photos, contacts or notifications.",
+    "EXTERNAL SERVICES: none. All twelve cards are inside the app and it works fully offline. The only network use is when the user taps a source link or the privacy policy, which open in Safari. No analytics, advertising, payment processor or AI service. The only thing stored is the chosen text size, on the device.",
+    "REGIONS: available in every region, in English. The content is about the Tucson, Arizona area.",
+    "THIRD-PARTY MATERIAL: the cards are general facts summarized in the developer's own words from public pages of Saguaro National Park (U.S. National Park Service), the U.S. National Weather Service, the Arizona-Sonora Desert Museum and the Tucson Bird Alliance, each credited and linked in the app. Nothing is copied, no logos or photos are used, and no affiliation is claimed. QR codes use the open-source QR Code Generator by Kazuhiko Arase (MIT license), credited on the About screen.",
+    "ACCOUNTS, USER-GENERATED CONTENT AND PAID CONTENT: none."
+  ],
+  "screenshots": {
+    "order": [
+      "1-this-month",
+      "2-more",
+      "4-share-qr-code",
+      "3-next-month"
+    ],
+    "sets": [
+      {
+        "displayType": "APP_IPHONE_67",
+        "folder": ".",
+        "size": [
+          1320,
+          2868
+        ]
+      }
+    ]
+  },
+  "version": "1.2",
+  "whatsNew": [
+    "Share this card now shows a QR code that opens the same card on a visitor's phone.",
+    "Lines marked More open extra detail, with a link to the page it came from.",
+    "The text message version of a card includes the extra detail and links."
+  ]
+}
