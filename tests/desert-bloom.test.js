@@ -230,7 +230,7 @@ assert.ok(B.removeSighting(db, s1.id)); assert.strictEqual(B.removeSighting(db, 
   // the device's sharing details survive a backup; junk does not
   d.share = { id: "A".repeat(20), key: "b".repeat(40), name: "  Dana   W ", agreed: "2026-12-08", hidden: ["C".repeat(20), "../x"], gone: ["own.f-1", "bad id"] };
   const back = B.cleanDB(JSON.parse(JSON.stringify(d)));
-  assert.deepStrictEqual(back.share, { id: "A".repeat(20), key: "b".repeat(40), name: "Dana W", agreed: "2026-12-08", hidden: ["C".repeat(20)], gone: ["own.f-1"], seen: null, notify: true });
+  assert.deepStrictEqual(back.share, { id: "A".repeat(20), key: "b".repeat(40), name: "Dana W", agreed: "2026-12-08", auto: "", autoCopy: false, hidden: ["C".repeat(20)], gone: ["own.f-1"], seen: null, notify: true });
   assert.deepStrictEqual(back.finds[0].shared, { at: "2026-12-08", sent: false });
   assert.deepStrictEqual(B.cleanDB({ share: { id: "short", key: "x" } }).share, B.emptyShare());
   // what comes back from the service is checked like a stranger's file
@@ -356,6 +356,28 @@ for (const le of [true, false]) {
   assert.strictEqual(B.spotFromPhoto({ lat: 32.2, lon: -111, spotFrom: "photo" }, at, true), false, "the first photo's spot stays");
   assert.strictEqual(B.spotFromPhoto({ lat: 32.2, lon: -111 }, at, true), false, "a saved find being edited keeps its spot");
   assert.strictEqual(B.spotFromPhoto({ lat: null }, none, true), false, "a photo with no place gives none");
+}
+{
+  // sharing every find by itself
+  const d = B.emptyDB(), mk = (o) => B.saveFind(d, Object.assign({ category: "Crested saguaros", name: "", date: "2026-12-01", place: "", lat: 32.2, lon: -110.9, note: "", photoIds: [], visits: [] }, o));
+  const own = mk({ name: "Mine" }), noSpot = mk({ name: "No spot", lat: null, lon: null }), back = mk({ name: "Taken back", held: true }), already = mk({ name: "Already", shared: { at: "2026-12-02", sent: true }, keepSent: true });
+  const copied = B.keepRemote(d, B.cleanRemote({ id: "A".repeat(20) + ".f1", owner: "A".repeat(20), category: "Big ironwoods", name: "Theirs", lat: 32.3, lon: -110.8, note: "", photoIds: [], visits: [] }), {});
+  B.importFinds(d, [{ category: "Boojums", name: "By QR", lat: 32.4, lon: -110.7, note: "", place: "" }]);
+  assert.ok(copied && copied.from, "a copied plant remembers where it came from");
+  assert.strictEqual(B.markAuto(d, "2026-12-13"), 0, "nothing before being asked");
+  d.share.auto = "on"; assert.strictEqual(B.markAuto(d, "2026-12-13"), 0, "nothing before the rules are agreed to");
+  d.share.agreed = "2026-12-13"; assert.deepStrictEqual(B.autoShareable(d).map((f) => f.name), ["Mine"], "only your own plants with a spot");
+  assert.strictEqual(B.markAuto(d, "2026-12-13"), 1);
+  assert.deepStrictEqual(d.finds.find((f) => f.id === own.id).shared, { at: "2026-12-13", sent: false });
+  assert.deepStrictEqual(d.finds.find((f) => f.id === already.id).shared, { at: "2026-12-02", sent: true }, "a plant already on the list is left alone");
+  assert.strictEqual(B.markAuto(d, "2026-12-14"), 0, "and not marked twice");
+  d.finds.find((f) => f.id === noSpot.id).lat = 32.25; d.finds.find((f) => f.id === noSpot.id).lon = -110.95;
+  assert.strictEqual(B.markAuto(d, "2026-12-14"), 1, "a plant is shared once it has a spot");
+  const again = B.cleanDB(JSON.parse(JSON.stringify(d)));
+  assert.strictEqual(again.share.auto, "on"); assert.strictEqual(again.finds.find((f) => f.id === back.id).held, true, "taken back stays taken back after a reload");
+  assert.strictEqual(again.finds.find((f) => f.name === "By QR").held, true);
+  d.share.auto = "off"; mk({ name: "Later" }); assert.strictEqual(B.markAuto(d, "2026-12-15"), 0, "off means off");
+  assert.strictEqual(B.cleanDB({ share: { auto: "yes" } }).share.auto, "");
 }
 assert.deepStrictEqual(B.parseExif(new ArrayBuffer(10)), { date: null, lat: null, lon: null });
 assert.deepStrictEqual(B.parseExif(Uint8Array.from([0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xFF, 1, 2, 3]).buffer), { date: null, lat: null, lon: null }, "damaged notes are ignored");

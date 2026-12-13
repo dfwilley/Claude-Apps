@@ -15,6 +15,7 @@
   // When the shared list was fetched, the small pictures kept for reading it with no signal, and a note while copying many.
   let remoteAt = 0, thumbs = new Set(), caching = false, copyNote = "";
   let fresh = [], freshIds = new Set(), lastCheck = 0, changed = [];   // new shared plants not yet offered, the ones to mark "new" this session, and when the list was last checked
+  const refused = {};   // find id -> why the sharing service would not take it (until the next try)
 
   // ---------- small helpers ----------
   let toastTimer = null;
@@ -71,7 +72,8 @@
   }
 
   // ---------- the four tabs ----------
-  function render() {
+  function render() { redraw(); }
+  function redraw() {
     for (const b of document.querySelectorAll(".tabs button")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
     app.innerHTML = { log: viewLog, calendar: viewCalendar, plants: viewPlants, finds: viewFinds, more: viewMore }[tab]();
     fillPhotos(app);
@@ -178,11 +180,11 @@
     const can = B.copyable(db, list.map((x) => x.find));
     if (copyNote) h += `<p><b>${esc(copyNote)}</b></p>`;
     else if (can.length > 1) h += `<div class="row"><button class="btn" data-act="remote-keep-all" type="button">⬇ Copy ${can.length === list.length ? "all " + can.length : "the " + can.length + " I don't have"} into my Finds</button></div>`;
-    if (!list.length) h += `<p>${remote.length ? "Nothing to show here." : "Nobody has shared a plant yet. To share one of yours, open it under My finds and tap Share with everyone."}</p>`;
+    if (!list.length) h += `<p>${remote.length ? "Nothing to show here." : "Nobody has shared a plant yet."}</p>`;
     else if (here || findCat) h += `<ul class="list">${list.map(remoteItem).join("")}</ul>`;
     else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(remoteItem).join("")}</ul>`;
-    return h + `<p class="soft small">This list is kept on the ${Store.kind === "native" ? "iPhone" : "device"} each time it is fetched, so you can read it with no signal. With no signal only the small picture beside each plant shows; copy a plant into your Finds to keep all its photos.</p>
-      <p class="soft small">To share one of yours, open it under My finds and tap Share with everyone.</p></div>`;
+    return h + `<p class="soft small">This list is fetched each time the app opens and kept on the ${Store.kind === "native" ? "iPhone" : "device"}, so you can read it with no signal. With no signal only the small picture beside each plant shows; copy a plant into your Finds to keep all its photos.</p>
+      <p class="soft small">${db.share.auto === "on" ? "Every plant you save under My finds is shared here by itself. You can switch that off under More." : "To share one of yours, open it under My finds and tap Share with everyone."}</p></div>`;
   }
   function viewFinds() {
     if (findView === "all") return viewShared();
@@ -226,12 +228,17 @@
 
   function sharingSummary() {
     const n = db.finds.filter((f) => f.shared).length, waiting = db.finds.filter((f) => f.shared && !f.shared.sent).length + db.share.gone.length, hid = db.share.hidden.length;
-    if (!db.share.agreed) return `<p class="soft small">Nothing is shared. A plant under Finds can be shared with everyone who uses the app, or sent to one person by QR code or link; it leaves this ${Store.kind === "native" ? "iPhone" : "device"} only when you tap a share button.</p>`;
+    if (!db.share.agreed) return `<p class="soft small">Nothing is shared. A plant under Finds can be shared with everyone who uses the app, or sent to one person by QR code or link; it leaves this ${Store.kind === "native" ? "iPhone" : "device"} only if you share it.</p>
+      <button class="btn" data-act="share-setup" type="button">Set up sharing</button>`;
     return `<p>${n} of your plants ${n === 1 ? "is" : "are"} on the list everyone can see${waiting ? `; ${waiting} change${waiting === 1 ? " is" : "s are"} waiting for a signal` : ""}.</p>
       <label class="f" for="shName2">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName2" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
+      <label class="row" style="margin-top:8px"><input type="checkbox" data-act="toggle-auto" ${db.share.auto === "on" ? "checked" : ""} style="width:22px;height:22px"> <span>Share every find automatically</span></label>
+      <p class="soft small">${db.share.auto === "on" ? "Each plant you save under Finds that has a spot goes on the shared list by itself. Plants you copied from other people, and ones you took back with Stop sharing, do not." : "Off: a plant is shared only when you tap Share with everyone on it."}</p>
       <div class="row" style="margin-top:8px"><button class="btn" data-act="name-save" type="button">Save the name</button>${waiting ? '<button class="btn" data-act="sync-now" type="button">Send the waiting changes</button>' : ""}${hid ? `<button class="btn" data-act="unhide" type="button">Show the ${hid} ${hid === 1 ? "person" : "people"} I hid again</button>` : ""}</div>
       <label class="row" style="margin-top:10px"><input type="checkbox" data-act="toggle-notify" ${db.share.notify ? "checked" : ""} style="width:22px;height:22px"> <span>Tell me when new plants have been shared</span></label>
       <p class="soft small">When this is on, the app fetches the shared list each time it opens, and also tells you when a plant you copied has been changed. That sends nothing about you.</p>
+      <label class="row" style="margin-top:10px"><input type="checkbox" data-act="toggle-autocopy" ${db.share.autoCopy ? "checked" : ""} style="width:22px;height:22px"> <span>Copy new shared plants into my Finds automatically</span></label>
+      <p class="soft small">${db.share.autoCopy ? "Each time the app opens with a signal, plants other people have newly shared are copied into your Finds with their photos, without asking." : "Off: the app asks before copying new shared plants."} Copying uses your data connection.</p>
       <p class="soft small">To take a plant off the shared list, open it under Finds and tap Stop sharing. <a href="privacy.html">What sharing sends, and how to have it removed</a>.</p>`;
   }
 
@@ -336,10 +343,13 @@
         <button class="btn" data-act="share-one" type="button" style="margin-top:8px">▦ Share this spot by QR code</button>`;
     }
     h += `</div><div class="card"><h2>Share with everyone</h2>`;
-    if (f.shared) h += `<p><b>On the shared list since ${esc(B.longDate(f.shared.at))}.</b> Everyone who uses Sonora Blooms can see this plant: its spot, photos, notes and visits.${f.shared.sent ? "" : " Your latest changes have not been sent yet."}</p>
+    const auto = db.share.auto === "on" && db.share.agreed;
+    if (f.shared && refused[f.id]) h += `<p><b>The sharing service would not take this plant.</b> ${esc(refused[f.id])}</p>
+      <div class="row"><button class="btn" data-act="pub-send" type="button" ${s.busy ? "disabled" : ""}>${s.busy ? "Sending…" : "Try again"}</button><button class="btn danger" data-act="pub-stop" type="button" ${s.busy ? "disabled" : ""}>Don't share this one</button></div>`;
+    else if (f.shared) h += `<p><b>On the shared list since ${esc(B.longDate(f.shared.at))}.</b> Everyone who uses Sonora Blooms can see this plant: its spot, photos, notes and visits.${f.shared.sent ? "" : " Your latest changes have not been sent yet."}</p>
       <div class="row">${f.shared.sent ? "" : `<button class="btn" data-act="pub-send" type="button" ${s.busy ? "disabled" : ""}>${s.busy ? "Sending…" : "Send the changes now"}</button>`}<button class="btn danger" data-act="pub-stop" type="button" ${s.busy ? "disabled" : ""}>Stop sharing</button></div>`;
-    else if (f.lat == null) h += `<p class="soft small">A plant needs a saved spot before it can be shared.</p>`;
-    else h += `<p class="soft small">Puts this plant on a list that everyone who uses Sonora Blooms can see: its exact spot, photos, notes and visits. Please don't share plants on private land, or ones that could be dug up or damaged if many people knew where they are.</p>
+    else if (f.lat == null) h += `<p class="soft small">A plant needs a saved spot before it can be shared.${auto && !f.held && !f.from ? " Once it has one it is shared by itself." : ""}</p>`;
+    else h += `${auto ? `<p><b>Not shared.</b> ${f.from ? "You copied this plant from someone else, so it is not shared by itself." : f.held ? "It was taken off the shared list, or came from a QR code, so it is not shared by itself." : "It is waiting to be sent."}</p>` : ""}<p class="soft small">Puts this plant on a list that everyone who uses Sonora Blooms can see: its exact spot, photos, notes and visits. Please don't share plants on private land, or ones that could be dug up or damaged if many people knew where they are.</p>
       <button class="btn" data-act="pub-share" type="button" ${s.busy ? "disabled" : ""}>${s.busy ? "Sending…" : "🌐 Share with everyone"}</button>`;
     h += `</div><div class="card"><h2>Visits</h2>`;
     h += visits.length ? `<ul class="list">${visits.map((v) => `<li class="visit">${v.photoId ? `<button class="vphoto" data-open-photo="${esc(v.photoId)}" type="button" aria-label="Photo from ${esc(B.longDate(v.date))}"><img class="thumb" alt="" data-photo="${esc(v.photoId)}_t"></button>` : ""}<div class="body"><b>${esc(B.longDate(v.date))}</b>${v.note ? `<p style="white-space:pre-wrap">${esc(v.note)}</p>` : ""}
@@ -410,14 +420,23 @@
   }
   // Shown once, before the first time you share or open the shared list.
   function sheetRules(s) {
-    return bar("Before you share") + `<div class="card"><h2>The sharing rules</h2>
+    const dev = Store.kind === "native" ? "iPhone" : "device", mine = db.finds.filter((f) => !f.shared && !f.held && !f.from && f.lat != null).length, choose = db.share.auto === "";
+    let h = bar(db.share.agreed ? "Share every find?" : "Before you share");
+    if (choose) h += `<div class="card"><h2>${db.share.agreed ? "New: share every find automatically" : "Share the plants you find?"}</h2>
+      <p>Sonora Blooms can put every plant you save under Finds on the list that everyone who uses the app can see, without you tapping Share on each one.</p>
+      <p class="soft small">With that on, each plant of yours that has a saved spot is sent by itself: its exact spot, photos, notes and visits${mine ? `, starting with the ${mine} you have now` : ""}. Plants you copied from other people are not sent again. You can still take any plant back with Stop sharing, and switch this off under More. Your bloom log is never shared.</p></div>`;
+    if (!db.share.agreed) h += `<div class="card"><h2>The sharing rules</h2>
       <ul><li>Share only plants: where they are, what they look like, how to find them.</li><li>Nothing offensive, no advertising, no web links, and nothing about other people.</li>
       <li>Don't share plants on private land, or ones that could be dug up or damaged if many people knew where they are.</li>
       <li>A shared plant is public. Its exact spot, photos, notes and visits can be seen by everyone who uses the app.</li></ul>
-      <p class="soft small">Anyone can report a shared plant. Reported plants are looked at, usually within a day; ones that break these rules are removed, and people who keep breaking them lose the ability to share. You can hide a person's plants on your own ${Store.kind === "native" ? "iPhone" : "device"} at any time.</p>
-      <p class="soft small">Nothing is shared just by agreeing. A plant is shared only when you tap a share button on it, and you can take it back with Stop sharing.</p></div>
-      <label class="f" for="shName">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
-      <button class="big primary" data-act="rules-agree" type="button">I agree to these rules</button>`;
+      <p class="soft small">Anyone can report a shared plant. Reported plants are looked at, usually within a day; ones that break these rules are removed, and people who keep breaking them lose the ability to share. You can hide a person's plants on your own ${dev} at any time.</p>
+      ${choose ? "" : `<p class="soft small">${db.share.auto === "on" ? "Every plant you save under Finds is shared by itself; you can switch that off under More." : "Nothing is shared just by agreeing. A plant is shared only when you tap a share button on it, and you can take it back with Stop sharing."}</p>`}</div>`;
+    h += `<label class="f" for="shName">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">`;
+    const agree = db.share.agreed ? "" : "I agree to the rules. ";
+    if (!choose) return h + `<button class="big primary" data-act="rules-agree" type="button">I agree to these rules</button>`;
+    return h + `<button class="big primary" data-act="rules-agree" data-auto="on" type="button">${agree}Share every plant I save</button>
+      <button class="big" data-act="rules-agree" data-auto="off" type="button">${agree}I'll choose which plants to share</button>
+      ${s.ask && !db.share.agreed ? '<button class="big" data-act="rules-no" type="button">Don\'t share my plants</button>' : ""}`;
   }
 
   // ---------- talking to the sharing service ----------
@@ -432,7 +451,7 @@
     if (opts.json) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.json); } else if (opts.blob) { headers["Content-Type"] = "image/jpeg"; body = opts.blob; }
     let r; try { r = await fetch(B.API + path, { method, headers, body, cache: "no-store" }); } catch (e) { throw new Error("No connection. Sharing needs a signal."); }
     let data = null; try { data = await r.json(); } catch (e) { /* not JSON */ }
-    if (!r.ok) throw new Error((data && data.error) || "The sharing service did not answer (" + r.status + ").");
+    if (!r.ok) { const err = new Error((data && data.error) || "The sharing service did not answer (" + r.status + ")."); err.status = r.status; throw err; }
     return data || {};
   }
   // Runs "then" now if the rules were agreed to, or after they are.
@@ -447,15 +466,27 @@
   }
   // Sends whatever is waiting: plants taken off the list while there was no signal, and edits to shared plants.
   async function sync(quiet) {
-    if (syncing || !db.share.id) return; syncing = true;
+    if (syncing || !hasWaiting()) return; syncing = true;
+    let refusedNow = 0;
     try {
       for (const id of db.share.gone.slice()) { await call("DELETE", "/finds/" + id, { auth: true }); db.share.gone = db.share.gone.filter((x) => x !== id); await Store.saveDB(db); }
-      for (const f of db.finds) if (f.shared && !f.shared.sent) await sendFind(f);
-      if (!quiet) toast("Sent.");
+      for (const f of db.finds.slice()) if (f.shared && !f.shared.sent) {
+        // a plant the service will not take (a web link in the notes, say) must not hold up the others
+        try { await sendFind(f); delete refused[f.id]; } catch (e) { if (e.status !== 400) throw e; refused[f.id] = e.message; refusedNow++; }
+      }
+      if (!quiet) toast(refusedNow ? refusedNow + " could not be shared. Open " + (refusedNow === 1 ? "it" : "them") + " under Finds to see why." : "Sent.");
     } catch (e) { if (!quiet) toast(e.message); }
     syncing = false;
-    if (!quiet || tab === "more") render();
+    if (!quiet || tab === "more" || (tab === "finds" && !sheets.length)) render(); else if (sheets.length && sheets[sheets.length - 1].type === "find") renderSheet();
   }
+  // With "share every find" on, puts every plant of yours that is not on the shared list yet in line to be sent.
+  async function autoShare() {
+    const n = B.markAuto(db, today()); if (n) await Store.saveDB(db);
+    if (hasWaiting()) sync(true);
+    return n;
+  }
+  // Asks, once, whether every find should be shared. Shown to people who shared before this existed and after a first find.
+  function askAuto() { if (db.share.auto === "" && !window.__bloomDemo && !sheets.some((s) => s.type === "rules")) openSheet({ type: "rules", ask: true }); }
   const hasWaiting = () => db.share.gone.length > 0 || db.finds.some((f) => f.shared && !f.shared.sent);
   async function unshare(f) {
     const id = db.share.id + "." + f.id;
@@ -473,13 +504,13 @@
     remoteBusy = false;
     if (got) { lastCheck = Date.now(); await noteNew(); }
     render();
-    if (got) keepForOffline(remote, remoteAt);
+    if (got) { keepForOffline(remote, remoteAt); autoCopyNew(); }
   }
   // Works out which plants on the list just fetched are new since the user was last told. The first list ever
   // fetched is only noted, so nobody is told that every plant already there is new.
   async function noteNew() {
     if (!Array.isArray(db.share.seen)) { B.markSeen(db, remote); await save(); }
-    fresh = db.share.notify ? B.newShared(db, remote) : [];
+    fresh = db.share.notify || db.share.autoCopy ? B.newShared(db, remote) : [];
     for (const f of fresh) freshIds.add(f.id);
     changed = B.changedCopies(db, remote);
   }
@@ -504,7 +535,7 @@
   // every half hour, and only once the user has agreed to the sharing rules and left the notice switched on.
   // It redraws only the Finds tab with no page open over it, so nothing being typed is disturbed.
   async function checkNew(now) {
-    if (!db.share.agreed || !db.share.notify || remoteBusy || window.__bloomDemo) return;
+    if (!db.share.agreed || !(db.share.notify || db.share.autoCopy) || remoteBusy || window.__bloomDemo) return;
     if (!now && Date.now() - lastCheck < 30 * 60000) return;
     lastCheck = Date.now(); remoteBusy = true;
     await loadSaved();
@@ -516,6 +547,20 @@
     await noteNew();
     if (tab === "finds" && !sheets.length) render();
     keepForOffline(remote, remoteAt);
+    autoCopyNew();
+  }
+  // With "copy new shared plants automatically" on: copies the new ones into Finds without asking. Quiet, like
+  // checkNew: no alerts, and it redraws only the Finds tab. Whatever a lost signal leaves is tried the next time.
+  async function autoCopyNew() {
+    if (!db.share.autoCopy || copyNote || !remote) return;
+    const list = B.newShared(db, fresh); if (!list.length) return;
+    const show = () => { if (tab === "finds" && !sheets.length) render(); };
+    let added = 0;
+    try {
+      for (let i = 0; i < list.length; i++) { copyNote = `Copying ${i + 1} of ${list.length} new shared plants…`; show(); added += (await keepShared([list[i]])).added; }
+      await toldAll();
+    } catch (e) { /* no signal: the rest are copied next time */ }
+    copyNote = ""; if (added) toast(`Copied ${added} new shared plant${added === 1 ? "" : "s"} into your Finds.`); show();
   }
   // Marks everything on the list as told about, which takes the notice away.
   async function toldAll() { if (remote) B.markSeen(db, remote); fresh = []; await save(); }
@@ -647,7 +692,8 @@
       const isNew = !fdraft.isEdit; dropFindDraft();
       sheets = sheets.filter((s) => s.type !== "findform"); if (isNew) sheets.push({ type: "find", id: rec.id });
       toast("Saved."); render();
-      if (rec.shared) sync(true);
+      if (db.share.auto === "on") await autoShare(); else if (rec.shared) sync(true);
+      if (isNew && rec.lat != null) askAuto();
     } catch (e) { alert("Could not save: " + e.message); }
   }
 
@@ -839,10 +885,17 @@
       }
       case "rules-browse": return withRules(() => { findView = "all"; loadRemote(); });
       case "rules-agree": {
-        db.share.name = $("#shName").value.trim().replace(/\s+/g, " ").slice(0, 30); db.share.agreed = today(); await save();
-        const then = top.then; sheets.pop(); render(); return then && then();
+        db.share.name = $("#shName").value.trim().replace(/\s+/g, " ").slice(0, 30); if (!db.share.agreed) db.share.agreed = today();
+        if (el.dataset.auto) db.share.auto = el.dataset.auto;
+        await save();
+        const then = top.then; sheets.pop(); render();
+        if (db.share.auto === "on") { const n = await autoShare(); if (n) toast(`Sharing ${n} plant${n === 1 ? "" : "s"} with everyone.`); render(); }
+        checkNew(true);
+        return then && then();
       }
+      case "rules-no": db.share.auto = "off"; await save(); sheets.pop(); toast("Nothing is shared. You can change this under More."); return render();
       case "remote-load": return loadRemote();
+      case "share-setup": if (db.share.auto !== "") { db.share.auto = ""; } return openSheet({ type: "rules", ask: true });
       case "name-save": db.share.name = $("#shName2").value.trim().replace(/\s+/g, " ").slice(0, 30); for (const f of db.finds) if (f.shared) f.shared.sent = false; await save(); toast("Saved."); return sync(true);
       case "sync-now": return sync(false);
       case "unhide": db.share.hidden = []; await save(); return render();
@@ -850,8 +903,9 @@
         const f = db.finds.find((x) => x.id === top.id); if (!f) return;
         return withRules(async () => {
           const page = sheets.find((s) => s.type === "find" && s.id === f.id) || {};
+          if (f.held) { f.held = false; await save(); }
           page.busy = true; renderSheet();
-          try { await sendFind(f); toast(name === "pub-share" ? "Shared. Everyone with the app can now see it." : "Sent."); } catch (e) { alert(e.message); }
+          try { await sendFind(f); delete refused[f.id]; toast(name === "pub-share" ? "Shared. Everyone with the app can now see it." : "Sent."); } catch (e) { alert(e.message); }
           page.busy = false; render();
         });
       }
@@ -859,7 +913,7 @@
         const f = db.finds.find((x) => x.id === top.id); if (!f || !f.shared) return;
         if (!confirm(`Take ${B.findTitle(f)} off the list everyone can see? It stays in your own Finds. Copies other people already saved stay with them.`)) return;
         top.busy = true; renderSheet();
-        await unshare(f); f.shared = null; await save(); top.busy = false;
+        await unshare(f); f.shared = null; f.held = true; delete refused[f.id]; await save(); top.busy = false;
         if (remote) remote = remote.filter((x) => x.id !== db.share.id + "." + f.id);
         toast(db.share.gone.length ? "It will come off the list when there is a signal." : "No longer shared."); return render();
       }
@@ -1002,6 +1056,16 @@
     }
     if (ev.target.dataset && ev.target.dataset.act === "toggle-notify") { db.share.notify = ev.target.checked; if (!db.share.notify) { fresh = []; freshIds = new Set(); } save(); if (db.share.notify) checkNew(true); }
     if (ev.target.dataset && ev.target.dataset.act === "toggle-guide") { db.settings.showGuide = ev.target.checked; save(); render(); }
+    if (ev.target.dataset && ev.target.dataset.act === "toggle-autocopy") {
+      const on = ev.target.checked, have = remote ? B.copyable(db, remote).filter((f) => !db.share.hidden.includes(f.owner)) : [];
+      const all = on && have.length > 0 && confirm(`Also copy the ${have.length} shared plant${have.length === 1 ? "" : "s"} you don't have yet into your Finds now? This fetches their photos and can take a few minutes.`);
+      db.share.autoCopy = on; save().then(async () => { render(); if (all) { await toldAll(); copyMany(have); } else if (on) checkNew(true); });
+    }
+    if (ev.target.dataset && ev.target.dataset.act === "toggle-auto") {
+      const n = db.finds.filter((f) => !f.shared && !f.held && !f.from && f.lat != null).length;
+      if (ev.target.checked && n && !confirm(`Share your ${n} plant${n === 1 ? "" : "s"} that ${n === 1 ? "is" : "are"} not on the list yet, and every plant you save from now on, with everyone who uses the app?`)) { ev.target.checked = false; return; }
+      db.share.auto = ev.target.checked ? "on" : "off"; save().then(async () => { if (db.share.auto === "on") await autoShare(); render(); });
+    }
   });
 
   // ---------- start ----------
@@ -1012,8 +1076,13 @@
     if (Store.persist) Store.persist();
     render();
     checkIncoming(); window.addEventListener("hashchange", checkIncoming);
-    if (hasWaiting() && !window.__bloomDemo) sync(true);
-    checkNew(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkNew(); });
+    if (!window.__bloomDemo) {
+      // what the app does by itself each time it opens or comes back to the front: send what is waiting, and look for new shared plants
+      const open = async () => { if (db.share.auto === "on") await autoShare(); else if (hasWaiting()) sync(true); checkNew(); };
+      open();
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") open(); });
+      if (db.share.agreed && !sheets.length) askAuto();
+    }
     if (Store.kind === "web" && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   })();
 })();

@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.7";
+  const VERSION = "1.8";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -125,12 +125,14 @@
   // "share" is this device's part in sharing: the id and secret key it made up for itself (so only it can change
   // the plants it shared), the name shown with them, the day the rules were agreed to, people whose plants are
   // hidden here, and shared plants deleted while there was no signal (still to be taken off the shared list).
-  function emptyShare() { return { id: "", key: "", name: "", agreed: "", hidden: [], gone: [], seen: null, notify: true }; }
+  // auto: "on" shares every find by itself, "off" leaves it to the share button on each find, "" means not asked yet.
+  // autoCopy: new plants other people share are copied into Finds without asking.
+  function emptyShare() { return { id: "", key: "", name: "", agreed: "", auto: "", autoCopy: false, hidden: [], gone: [], seen: null, notify: true }; }
   function emptyDB() { return { version: 1, sightings: [], plants: [], places: [], finds: [], settings: { showGuide: true }, share: emptyShare() }; }
   function cleanShare(x) {
     const s = emptyShare(); if (!x || typeof x !== "object") return s;
     if (/^[A-Za-z0-9]{16,40}$/.test(x.id) && /^[A-Za-z0-9]{20,80}$/.test(x.key)) { s.id = x.id; s.key = x.key; }
-    s.name = tidy(x.name).slice(0, 30); s.agreed = validDate(x.agreed) ? x.agreed : "";
+    s.name = tidy(x.name).slice(0, 30); s.agreed = validDate(x.agreed) ? x.agreed : ""; s.auto = x.auto === "on" || x.auto === "off" ? x.auto : ""; s.autoCopy = x.autoCopy === true;
     if (Array.isArray(x.hidden)) s.hidden = x.hidden.filter((o) => /^[A-Za-z0-9]{16,40}$/.test(o)).slice(0, 500);
     if (Array.isArray(x.gone)) s.gone = x.gone.filter(remoteId).slice(0, 500);
     if (Array.isArray(x.seen)) s.seen = x.seen.filter(remoteId).slice(0, 5000);
@@ -306,7 +308,9 @@
       // For a copy: when the shared plant had last been changed at the time it was copied or brought up to date, the
       // note as it was copied (to tell whether the user has since written their own), and which photo here came from
       // which shared photo. Copies made before version 1.7 have none of these.
-      fromUpdated: Number(f.fromUpdated) || 0, fromNote: typeof f.fromNote === "string" ? f.fromNote : null, fromPhotos: cleanPhotoMap(f.fromPhotos) };
+      fromUpdated: Number(f.fromUpdated) || 0, fromNote: typeof f.fromNote === "string" ? f.fromNote : null, fromPhotos: cleanPhotoMap(f.fromPhotos),
+      // held: kept off the shared list on purpose (you tapped Stop sharing, or it came from someone's QR code), so it is not shared by itself.
+      held: f.held === true };
   }
   function cleanPhotoMap(m) {
     if (!m || typeof m !== "object" || Array.isArray(m)) return null;
@@ -442,7 +446,7 @@
     for (const x of list) {
       const dup = db.finds.some((f) => f.lat != null && f.category.toLowerCase() === x.category.toLowerCase() && f.name.toLowerCase() === x.name.toLowerCase() && miles(f.lat, f.lon, x.lat, x.lon) * 5280 < 30);
       if (dup) { skipped++; continue; }
-      saveFind(db, { category: x.category, name: x.name, date: "", place: "", lat: x.lat, lon: x.lon, note: x.place && x.note ? x.note + " (" + x.place + ")" : x.note || x.place, photoIds: [], visits: [] });
+      saveFind(db, { category: x.category, name: x.name, date: "", place: "", lat: x.lat, lon: x.lon, note: x.place && x.note ? x.note + " (" + x.place + ")" : x.note || x.place, photoIds: [], visits: [], held: true });
       added++;
     }
     return { added, skipped };
@@ -543,6 +547,14 @@
     return { at: Number(x.at) || 0, finds: cleanRemoteList(x.finds), thumbs: Array.isArray(x.thumbs) ? x.thumbs.filter((t) => safeId(t) || (typeof t === "string" && /^rc_[A-Za-z0-9_-]{1,76}$/.test(t))) : [] };
   }
   // The shared plants in a list that could still be copied: not your own, and not already in your Finds.
+  // With "share every find" on, the finds that should go on the shared list by themselves: your own plants that have a
+  // spot. Not ones copied from the shared list or a QR code (they are someone else's), and not ones you took back.
+  function autoShareable(db) {
+    if (db.share.auto !== "on" || !db.share.agreed) return [];
+    return db.finds.filter((f) => !f.shared && !f.held && !f.from && f.lat != null);
+  }
+  // Marks those as shared and waiting to be sent. Gives back how many.
+  function markAuto(db, day) { const list = autoShareable(db); for (const f of list) f.shared = { at: day, sent: false }; return list.length; }
   function copyable(db, list) { return list.filter((f) => !(f.owner && f.owner === db.share.id) && !db.finds.some((m) => m.from === f.id)); }
   // New shared plants to tell the user about: on the list now, not there the last time the user was told, and
   // still worth copying (not their own, not already copied, not from someone they hid). "seen" is the list as
@@ -672,7 +684,7 @@
     categories, checkFind, saveFind, removeFind, findTitle, findPhotoIds, saveVisit, removeVisit, sortedVisits,
     bearing, compass, distanceText, awayText, listFinds,
     SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
-    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable, newShared, markSeen, copiedNote, changedCopies, photosToFetch, updateCopy, skipUpdate,
+    API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable, newShared, markSeen, copiedNote, changedCopies, photosToFetch, updateCopy, skipUpdate, autoShareable, markAuto,
     csv, findsCsv, parseExif, spotFromPhoto, sampleSightings, sampleFinds, SAMPLE_HERE,
   };
 });
