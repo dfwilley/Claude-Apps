@@ -501,7 +501,7 @@
     fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
     fdraft.photos = fdraft.photoIds.map((id) => ({ id })); fdraft.oldPhotoIds = fdraft.photoIds.slice(); fdraft.touchedDate = !!f; fdraft.locating = false;
     openSheet({ type: "findform" });
-    if (!f) locateFind();   // a new find starts by marking where you are standing
+    if (!f) locateFind(true);   // a new find starts by marking where you are standing; a chosen photo that knows its place replaces that
   }
   function sheetFindForm() {
     const cats = B.categories(db), places = B.placeNames(db).slice(0, 8);
@@ -522,11 +522,12 @@
       <label class="f" for="gNote">Notes</label><textarea id="gNote" placeholder="What makes it interesting, how to spot it, where to park, anything worth remembering">${esc(fdraft.note)}</textarea>
       <button class="big primary" data-act="save-find" type="button">Save</button>`;
   }
-  async function locateFind() {
+  async function locateFind(auto) {
     const d = fdraft; d.locating = true; renderSheet();
     try {
       const pos = await Store.locate();
-      if (fdraft === d) { d.lat = pos.lat; d.lon = pos.lon; d.acc = pos.acc || null; if (!d.place) { const near = B.nearestPlace(db, pos.lat, pos.lon); if (near) d.place = near.name; } toast(pos.acc ? "Spot saved, good to about " + Math.round(pos.acc * 3.281) + " feet." : "Spot saved."); }
+      if (fdraft === d && auto === true && d.spotFrom === "photo") { /* a photo gave the spot while the phone was still finding you; keep the photo's */ }
+      else if (fdraft === d) { d.spotFrom = auto === true ? "auto" : "user"; d.autoPlace = ""; d.lat = pos.lat; d.lon = pos.lon; d.acc = pos.acc || null; if (!d.place) { const near = B.nearestPlace(db, pos.lat, pos.lon); if (near) { d.place = near.name; if (auto === true) d.autoPlace = near.name; } } toast(pos.acc ? "Spot saved, good to about " + Math.round(pos.acc * 3.281) + " feet." : "Spot saved."); }
     } catch (e) { toast(e.message); }
     if (fdraft === d) { d.locating = false; if (sheets.length && sheets[sheets.length - 1].type === "findform") renderSheet(); }
   }
@@ -537,8 +538,14 @@
       d.photos.push({ id: null, blobs: ph, url: URL.createObjectURL(ph.thumb) });
       const used = [];
       if (!capture && ph.exif.date && ph.exif.date <= today() && !d.touchedDate && !d.isEdit && ph.exif.date !== d.date) { d.date = ph.exif.date; used.push("date"); }
-      if (ph.exif.lat != null && d.lat == null && !d.locating) { d.lat = ph.exif.lat; d.lon = ph.exif.lon; d.acc = null; used.push("spot"); }
-      if (used.length) toast("Took the " + used.join(" and ") + " from the photo.");
+      const moved = d.lat != null;
+      if (B.spotFromPhoto(d, ph.exif, !capture)) {
+        d.lat = ph.exif.lat; d.lon = ph.exif.lon; d.acc = null; d.spotFrom = "photo"; used.push("spot");
+        // the place name the phone guessed from where you are standing goes with the old spot
+        if (d.autoPlace && d.place === d.autoPlace) { const near = B.nearestPlace(db, d.lat, d.lon); d.place = near ? near.name : ""; }
+        d.autoPlace = "";
+      }
+      if (used.length) toast("Took the " + used.join(" and ") + " from the photo" + (moved && used.includes("spot") ? ", in place of where you are now." : "."));
     } catch (e) { alert(e.message); }
     renderSheet();
   }
@@ -713,7 +720,7 @@
       case "new-find": return startFindDraft(null);
       case "edit-find": return startFindDraft(db.finds.find((f) => f.id === top.id));
       case "f-locate": return locateFind();
-      case "f-no-loc": fdraft.lat = fdraft.lon = fdraft.acc = null; return renderSheet();
+      case "f-no-loc": fdraft.lat = fdraft.lon = fdraft.acc = null; fdraft.spotFrom = "user"; return renderSheet();
       case "f-camera": return addFindPhoto(true);
       case "f-library": return addFindPhoto(false);
       case "save-find": return saveFindDraft();

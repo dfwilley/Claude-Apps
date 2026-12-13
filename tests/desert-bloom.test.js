@@ -301,6 +301,17 @@ for (const le of [true, false]) {
   assert.strictEqual(x.date, "2026-04-27");
   assert.ok(Math.abs(x.lat - 32.2540) < 0.0001 && Math.abs(x.lon + 111.1666) < 0.0001, JSON.stringify(x));
 }
+{
+  const at = { lat: 32.3, lon: -110.9 }, none = { lat: null, lon: null };
+  assert.strictEqual(B.spotFromPhoto({ lat: null }, at, true), true, "a find with no spot takes the photo's");
+  assert.strictEqual(B.spotFromPhoto({ lat: null }, at, false), true);
+  assert.strictEqual(B.spotFromPhoto({ lat: 32.2, lon: -111, spotFrom: "auto" }, at, true), true, "a chosen photo beats the spot a new find marked by itself");
+  assert.strictEqual(B.spotFromPhoto({ lat: 32.2, lon: -111, spotFrom: "auto" }, at, false), false, "a photo just taken does not");
+  assert.strictEqual(B.spotFromPhoto({ lat: 32.2, lon: -111, spotFrom: "user" }, at, true), false, "a spot asked for with the button stays");
+  assert.strictEqual(B.spotFromPhoto({ lat: 32.2, lon: -111, spotFrom: "photo" }, at, true), false, "the first photo's spot stays");
+  assert.strictEqual(B.spotFromPhoto({ lat: 32.2, lon: -111 }, at, true), false, "a saved find being edited keeps its spot");
+  assert.strictEqual(B.spotFromPhoto({ lat: null }, none, true), false, "a photo with no place gives none");
+}
 assert.deepStrictEqual(B.parseExif(new ArrayBuffer(10)), { date: null, lat: null, lon: null });
 assert.deepStrictEqual(B.parseExif(Uint8Array.from([0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xFF, 1, 2, 3]).buffer), { date: null, lat: null, lon: null }, "damaged notes are ignored");
 

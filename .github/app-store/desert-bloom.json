@@ -76,9 +76,8 @@
       }
     ]
   },
-  "version": "1.5",
+  "version": "1.5.1",
   "whatsNew": [
-    "Copy all the shared plants into your own Finds with one button.",
-    "The list of shared plants is now kept on your iPhone, so you can read it with no signal."
+    "Fixed: when you add a photo from your library to a new find, the plant's spot now comes from where the photo was taken, not from where you are standing."
   ]
 }

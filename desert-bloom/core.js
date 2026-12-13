@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.5";
+  const VERSION = "1.5.1";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -554,6 +554,15 @@
     }
   }
 
+  // Should a find take its spot from this photo? Yes when the photo knows where it was taken and the find has no spot,
+  // or (for a photo chosen from the library) the only spot so far is the one a new find marks by itself from where
+  // you are standing. A spot you asked for with the button, or cleared, or one on a saved find, is left alone.
+  function spotFromPhoto(draft, exif, chosen) {
+    if (!exif || exif.lat == null || exif.lon == null) return false;
+    if (draft.lat == null) return true;
+    return chosen === true && draft.spotFrom === "auto";
+  }
+
   // ---------- made-up sightings, so the calendar can be tried before a season has been logged ----------
   function sampleSightings(today) {
     const y = parts(today).y, list = [];
@@ -596,6 +605,6 @@
     bearing, compass, distanceText, awayText, listFinds,
     SHARE_URL, SHARE_MAX, shareLink, readShare, importFinds, mapsLink,
     API, photoLink, shareBody, cleanRemote, cleanRemoteList, listRemote, remoteCategories, keepRemote, linkURL, readLink, randomName, emptyShare, cacheName, cleanCache, copyable,
-    csv, findsCsv, parseExif, sampleSightings, sampleFinds, SAMPLE_HERE,
+    csv, findsCsv, parseExif, spotFromPhoto, sampleSightings, sampleFinds, SAMPLE_HERE,
   };
 });
