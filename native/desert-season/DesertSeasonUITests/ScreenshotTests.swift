@@ -44,7 +44,7 @@ final class ScreenshotTests: XCTestCase {
 
         // The park guide: the list of topics, then one topic with its answers open
         button(web, "Park guide").tap()
-        XCTAssertTrue(text(web, "Saguaro questions").waitForExistence(timeout: 5), "the park guide opens")
+        XCTAssertTrue(button(web, "Saguaro questions").waitForExistence(timeout: 5), "the park guide opens")
         sleep(1); snap(app, "6-guide")
         button(web, "Saguaro questions").tap()
         XCTAssertTrue(button(web, "Open every answer").waitForExistence(timeout: 5), "a topic opens")
