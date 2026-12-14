@@ -9,7 +9,7 @@
 
   let db = B.emptyDB(), tab = "finds", sheets = [], draft = null, showAll = false, plantQuery = "";
   // Finds: the category being shown, where you were standing when you last asked, and the forms being filled in.
-  let findCat = "", here = null, fdraft = null, vdraft = null;
+  let findCat = "", findBy = "", here = null, fdraft = null, vdraft = null;
   // Sharing: which list the Finds tab shows ("mine" or "all"), and the shared list as last fetched.
   let findView = "mine", remote = null, remoteBusy = false, remoteErr = "", syncing = false;
   // When the shared list was fetched, the small pictures kept for reading it with no signal, and a note while copying many.
@@ -196,13 +196,17 @@
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
         <p>Stand at the plant and tap the button above. The device marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>) and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
     }
-    const list = B.listFinds(db, findCat, here);
+    const who = B.finders(db);
+    if (findBy && !who.some((c) => sameCat(c.name, findBy))) findBy = "";
+    const list = B.listFinds(db, findCat, here, findBy);
     h += `<div class="card"><h2>Finds <span class="soft small">(${db.finds.length})</span></h2>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
+      ${who.length ? `<div class="chips"><span class="soft small" style="align-self:center">Found by</span><button class="chip" data-filter-by="" aria-pressed="${!findBy}" type="button">Anyone</button>${who.map((c) => `<button class="chip" data-filter-by="${esc(c.name)}" aria-pressed="${sameCat(c.name, findBy)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>` : ""}
       <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="share-open" type="button">▦ Share by QR code or link</button></div>
       ${here ? '<p class="soft small">Nearest first, with the distance and direction from where you were standing when you tapped the button.</p>' : ""}`;
-    if (here || findCat) h += `<ul class="list">${list.map(findItem).join("")}</ul>`;
-    else for (const c of cats) h += `<h3>${esc(c.name)}</h3><ul class="list">${list.filter((x) => sameCat(x.find.category, c.name)).map(findItem).join("")}</ul>`;
+    if (!list.length) h += `<p class="soft">No plants${findBy ? " found by " + esc(findBy) : ""}${findCat ? " in " + esc(findCat) : ""}.</p>`;
+    else if (here || findCat) h += `<ul class="list">${list.map(findItem).join("")}</ul>`;
+    else for (const c of cats) { const part = list.filter((x) => sameCat(x.find.category, c.name)); if (part.length) h += `<h3>${esc(c.name)}</h3><ul class="list">${part.map(findItem).join("")}</ul>`; }
     return h + "</div>";
   }
 
@@ -345,7 +349,7 @@
     const title = B.findTitle(f), visits = B.sortedVisits(f);
     let h = bar(title) + (f.photoIds[0] ? `<img class="full-photo" alt="Photo of ${esc(title)}" data-photo="${esc(f.photoIds[0])}">` : "");
     if (f.photoIds.length > 1) h += `<div class="photos" style="margin-top:8px">${f.photoIds.map((id, i) => `<button data-open-photo="${esc(id)}" type="button" aria-label="Photo ${i + 1} of ${f.photoIds.length}"><img alt="" data-photo="${esc(id)}_t"></button>`).join("")}</div>`;
-    h += `<div class="card"><p><span class="tag">${esc(f.category)}</span></p>${f.name ? `<p><b>${esc(f.name)}</b></p>` : ""}${f.date ? `<p>Found ${esc(B.longDate(f.date))}</p>` : ""}${f.place ? `<p>📍 ${esc(f.place)}</p>` : ""}
+    h += `<div class="card"><p><span class="tag">${esc(f.category)}</span></p>${f.name ? `<p><b>${esc(f.name)}</b></p>` : ""}${f.date || f.foundBy ? `<p>Found${f.date ? " " + esc(B.longDate(f.date)) : ""}${f.foundBy ? " by " + esc(f.foundBy) : ""}</p>` : ""}${f.place ? `<p>📍 ${esc(f.place)}</p>` : ""}
       ${f.note ? `<p style="white-space:pre-wrap">${esc(f.note)}</p>` : ""}</div><div class="card"><h2>Find it again</h2>`;
     if (f.lat == null) h += `<p>No spot is saved for this plant. Tap Edit while you are standing at it to save one.</p>`;
     else {
@@ -696,7 +700,7 @@
     } catch (e) { toast(e.message); }
   }
   function startFindDraft(f) {
-    fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
+    fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), foundBy: "", place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
     fdraft.photos = fdraft.photoIds.map((id) => ({ id })); fdraft.oldPhotoIds = fdraft.photoIds.slice(); fdraft.touchedDate = !!f; fdraft.locating = false;
     openSheet({ type: "findform" });
     if (!f) locateFind(true);   // a new find starts by marking where you are standing; a chosen photo that knows its place replaces that
@@ -707,16 +711,18 @@
     return bar(fdraft.isEdit ? "Edit find" : "Log a plant") + `
       <label class="f" for="gCat">Category</label><input type="text" id="gCat" value="${esc(fdraft.category)}" placeholder="Such as Crested saguaros" autocomplete="off">
       ${cats.length ? `<div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.category)}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Your own word for this kind of plant. Next time it will be here to tap.</p>'}
+      <label class="f">Photos</label>
+      ${fdraft.photos.length ? `<div class="pgrid">${fdraft.photos.map((ph, i) => `<div class="cell">${ph.id ? `<img alt="Photo ${i + 1}" data-photo="${esc(ph.id)}_t">` : `<img alt="Photo ${i + 1}" data-new="${i}">`}<button class="x" data-drop-photo="${i}" type="button" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("")}</div>` : '<p class="soft small">No photos yet. The whole plant, a close-up, and the view walking up to it all help you find it again.</p>'}
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="f-camera" type="button">📷 Take a photo</button><button class="btn" data-act="f-library" type="button">🖼️ Choose a photo</button></div>
       <label class="f">Where it is</label>
       <div class="row"><button class="btn" data-act="f-locate" type="button" ${fdraft.locating ? "disabled" : ""}>📍 ${fdraft.locating ? "Finding you…" : fdraft.lat != null ? "Update to where I am now" : "Use my location"}</button>
         ${Store.map ? `<button class="btn" data-act="f-map" type="button" ${fdraft.locating ? "disabled" : ""}>🗺️ ${fdraft.lat != null ? "Move the pin on the map" : "Set it on the map"}</button>` : ""}
         ${fdraft.lat != null ? '<button class="btn" data-act="f-no-loc" type="button">Clear</button>' : ""}</div>
       <p class="small soft">${fdraft.lat != null ? esc(B.coordText(fdraft.lat, fdraft.lon)) + (fdraft.acc ? " · good to about " + Math.round(fdraft.acc * 3.281) + " feet" : "") : fdraft.locating ? "" : "No spot saved yet. Stand at the plant and tap the button."}</p>
       <label class="f" for="gPlace">Place <span class="soft small">(optional)</span></label><input type="text" id="gPlace" value="${esc(fdraft.place)}" placeholder="Trail, park, road or neighborhood" autocomplete="off">
-      <label class="f">Photos</label>
-      ${fdraft.photos.length ? `<div class="pgrid">${fdraft.photos.map((ph, i) => `<div class="cell">${ph.id ? `<img alt="Photo ${i + 1}" data-photo="${esc(ph.id)}_t">` : `<img alt="Photo ${i + 1}" data-new="${i}">`}<button class="x" data-drop-photo="${i}" type="button" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("")}</div>` : '<p class="soft small">No photos yet. The whole plant, a close-up, and the view walking up to it all help you find it again.</p>'}
-      <div class="row" style="margin-top:8px"><button class="btn" data-act="f-camera" type="button">📷 Take a photo</button><button class="btn" data-act="f-library" type="button">🖼️ Choose a photo</button></div>
       <label class="f" for="gDate">Date found</label><input type="date" id="gDate" value="${esc(fdraft.date)}" max="${today()}">
+      <label class="f" for="gBy">Found by <span class="soft small">(optional)</span></label><input type="text" id="gBy" maxlength="40" value="${esc(fdraft.foundBy || "")}" placeholder="Who found it" autocomplete="off">
+      ${B.finders(db).length ? `<div class="chips">${B.finders(db).map((c) => `<button class="chip" data-by="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.foundBy || "")}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Next time the name will be here to tap. It stays on this device and is not shared.</p>'}
       <label class="f" for="gNote">Notes</label><textarea id="gNote" placeholder="What makes it interesting, how to spot it, where to park, anything worth remembering">${esc(fdraft.note)}</textarea>
       <button class="big primary" data-act="save-find" type="button">Save</button>`;
   }
@@ -878,7 +884,7 @@
     try {
       for (const id of photoIds(db)) await Store.deletePhoto(id).catch(() => {});
       for (const id of photoIds(next)) if (data.photos && data.photos[id]) await Store.putPhoto(id, fromB64(data.photos[id]));
-      db = next; here = null; findCat = ""; await Store.saveDB(db); toast("Backup restored."); render();
+      db = next; here = null; findCat = ""; findBy = ""; await Store.saveDB(db); toast("Backup restored."); render();
     } catch (e) { alert("The restore stopped: " + e.message); }
   }
 
@@ -1094,6 +1100,8 @@
     if (el.dataset.openPhoto) return openSheet({ type: "photo", id: el.dataset.openPhoto });
     if (el.dataset.filterCat != null) { findCat = el.dataset.filterCat; return render(); }
     if (el.dataset.cat) { fdraft.category = el.dataset.cat; return renderSheet(); }
+    if (el.dataset.by) { fdraft.foundBy = sameCat(el.dataset.by, fdraft.foundBy || "") ? "" : el.dataset.by; return renderSheet(); }
+    if (el.dataset.filterBy != null) { findBy = el.dataset.filterBy; return render(); }
     if (el.dataset.dropPhoto) { const gone = fdraft.photos.splice(+el.dataset.dropPhoto, 1)[0]; if (gone && gone.url) URL.revokeObjectURL(gone.url); return renderSheet(); }
     if (el.dataset.act) return void act(el.dataset.act, el);
     if (el.dataset.openPlant) return openSheet({ type: "plant", id: el.dataset.openPlant });
@@ -1108,6 +1116,7 @@
     else if (t.id === "fPlace") draft.place = t.value;
     else if (t.id === "fNote") draft.note = t.value;
     else if (t.id === "gCat") fdraft.category = t.value;
+    else if (t.id === "gBy") fdraft.foundBy = t.value;
     else if (t.id === "gName") fdraft.name = t.value;
     else if (t.id === "gDate") { fdraft.date = t.value; fdraft.touchedDate = true; }
     else if (t.id === "gPlace") fdraft.place = t.value;

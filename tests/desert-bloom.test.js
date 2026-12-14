@@ -562,6 +562,17 @@ async function serviceTests() {
   return true;
 }
 
+// "Found by": one spelling per person, a list of the people with counts, and the finds of one person
+{
+  const d = B.emptyDB();
+  B.saveFind(d, { category: "Crested saguaros", foundBy: " Carolyn " }); B.saveFind(d, { category: "Crested saguaros", foundBy: "carolyn" });
+  B.saveFind(d, { category: "Big ironwoods", foundBy: "Dan" }); B.saveFind(d, { category: "Big ironwoods" });
+  assert.deepStrictEqual(B.finders(d), [{ name: "Carolyn", count: 2 }, { name: "Dan", count: 1 }]);
+  assert.deepStrictEqual(B.listFinds(d, "", null, "CAROLYN").map((x) => x.find.category), ["Crested saguaros", "Crested saguaros"]);
+  assert.strictEqual(B.listFinds(d, "Big ironwoods", null, "Dan").length, 1); assert.strictEqual(B.listFinds(d, "", null, "").length, 4);
+  assert.ok(!("foundBy" in B.shareBody(d.finds[0])), "the name is not sent when a plant is shared");
+}
+
 // the plant page: a picture for every starter plant, and the usual weeks for buds, first flowers, peak and fading
 {
   const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "desert-bloom", "plants");

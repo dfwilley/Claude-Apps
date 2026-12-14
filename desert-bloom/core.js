@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.8";
+  const VERSION = "1.9";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -409,7 +409,7 @@
     if (!f || !f.id || !tidy(f.category)) return null;
     const pos = position(f), visits = [];
     if (Array.isArray(f.visits)) for (const v of f.visits) if (v && v.id && validDate(v.date)) visits.push({ id: String(v.id), date: v.date, note: String(v.note || ""), photoId: safeId(v.photoId) ? v.photoId : null });
-    return { id: String(f.id), category: tidy(f.category), name: tidy(f.name), date: validDate(f.date) ? f.date : "", place: tidy(f.place), lat: pos.lat, lon: pos.lon, acc: pos.acc,
+    return { id: String(f.id), category: tidy(f.category), name: tidy(f.name), date: validDate(f.date) ? f.date : "", foundBy: tidy(f.foundBy).slice(0, 40), place: tidy(f.place), lat: pos.lat, lon: pos.lon, acc: pos.acc,
       note: String(f.note || ""), photoIds: Array.isArray(f.photoIds) ? f.photoIds.filter(safeId) : [], visits, created: Number(f.created) || 0,
       // shared: on the list everyone sees since that day; "sent" is false while a change has not reached it yet.
       // from: the shared plant this one was copied from, so it is not copied twice.
@@ -435,6 +435,12 @@
     for (const f of db.finds) { const k = f.category.toLowerCase(); (map[k] || (map[k] = { name: f.category, count: 0 })).count++; }
     return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
   }
+  // The people named under "Found by", each with how many plants. Kept on the device: it is not sent when a plant is shared.
+  function finders(db) {
+    const map = {};
+    for (const f of db.finds) if (f.foundBy) { const k = f.foundBy.toLowerCase(); (map[k] || (map[k] = { name: f.foundBy, count: 0 })).count++; }
+    return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
+  }
   function checkFind(f) {
     if (!tidy(f.category)) return "Give it a category, such as Crested saguaros.";
     if (f.date && !validDate(f.date)) return "Pick the date you found it.";
@@ -445,7 +451,10 @@
     let category = tidy(f.category);
     const same = db.finds.find((x) => x.id !== f.id && x.category.toLowerCase() === category.toLowerCase());
     if (same) category = same.category;
-    const rec = cleanFind(Object.assign({}, f, { id: f.id || newId("f"), category, note: String(f.note || "").trim(), created: f.created || Date.now() }));
+    let foundBy = tidy(f.foundBy);   // one spelling per person, like categories
+    const sameBy = foundBy && db.finds.find((x) => x.id !== f.id && x.foundBy && x.foundBy.toLowerCase() === foundBy.toLowerCase());
+    if (sameBy) foundBy = sameBy.foundBy;
+    const rec = cleanFind(Object.assign({}, f, { id: f.id || newId("f"), category, foundBy, note: String(f.note || "").trim(), created: f.created || Date.now() }));
     if (rec.shared && !f.keepSent) rec.shared.sent = false;   // an edit has to be sent again
     const i = db.finds.findIndex((x) => x.id === rec.id);
     if (i >= 0) db.finds[i] = rec; else db.finds.push(rec);
@@ -498,9 +507,9 @@
   }
   // The finds in one category (or all of them). With a position, nearest first and finds with no saved spot last;
   // without one, by category, then name.
-  function listFinds(db, category, here) {
-    const key = tidy(category).toLowerCase();
-    const list = db.finds.filter((f) => !key || f.category.toLowerCase() === key).map((f) => ({ find: f, miles: here && f.lat != null ? miles(here.lat, here.lon, f.lat, f.lon) : null }));
+  function listFinds(db, category, here, foundBy) {
+    const key = tidy(category).toLowerCase(), by = tidy(foundBy).toLowerCase();
+    const list = db.finds.filter((f) => (!key || f.category.toLowerCase() === key) && (!by || (f.foundBy || "").toLowerCase() === by)).map((f) => ({ find: f, miles: here && f.lat != null ? miles(here.lat, here.lon, f.lat, f.lon) : null }));
     if (here) list.sort((a, b) => (a.miles == null) - (b.miles == null) || a.miles - b.miles || findTitle(a.find).localeCompare(findTitle(b.find)));
     else list.sort((a, b) => a.find.category.localeCompare(b.find.category) || findTitle(a.find).localeCompare(findTitle(b.find)) || a.find.created - b.find.created);
     return list;
@@ -805,7 +814,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, cleanFind, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, cleanFind, finders, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,
