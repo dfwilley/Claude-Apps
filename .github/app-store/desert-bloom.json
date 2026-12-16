@@ -29,6 +29,7 @@
     "FINDS: PLANTS WORTH GOING BACK TO",
     "• Save the spot of a crested saguaro, a giant ironwood or anything else, under categories you name yourself",
     "• Each find holds several photos, notes and a diary of later visits",
+    "• Note who found each plant, and show one person's finds with a tap",
     "• A map of your finds, each pin showing the plant's photo",
     "• Drag a pin to put a plant's spot in exactly the right place",
     "• To find it again: how far away it is and in which direction, a nearest-first list, and buttons that open Maps for directions",
@@ -56,7 +57,7 @@
     "1. Launch the app (it opens on the Finds tab). Tap the Blooms tab, then tap \"See it with sample sightings first\" to fill it with made-up sightings.",
     "2. Tap \"Log a bloom\": optionally add a photo, tap \"Tap to pick the plant\", choose one, then Save.",
     "3. Plants or Calendar tab: tap any plant for its page: a picture, the usual bloom weeks, and a year-by-year table.",
-    "4. Finds tab: tap \"Log a plant\". The app asks for location to mark the spot (optional). Type a category such as \"Crested saguaros\" and Save. On the find's page, \"How far from here?\" shows distance and direction; \"Show on the map\" opens a map in the app (MapKit) with each find as a photo pin; \"Move the pin\" lets the user drag it. \"Directions\" opens Apple Maps.",
+    "4. Finds tab: tap \"Log a plant\". The app asks for location to mark the spot (optional). Type a category such as \"Crested saguaros\", optionally a \"Found by\" name (kept on the device, never shared), and Save. On the find's page, \"How far from here?\" shows distance and direction; \"Show on the map\" opens a map in the app (MapKit) with each find as a photo pin; \"Move the pin\" lets the user drag it. \"Directions\" opens Apple Maps.",
     "5. Sharing with everyone (user-generated content): after the first find is saved the app shows the sharing rules and asks: share every find automatically, choose find by find, or don't share. Nothing is sent before agreeing. With \"choose\", tap \"Share with everyone\" on a find. It then appears under Finds > \"Shared by everyone\", which any user can browse. Open a shared plant there for \"Copy it into my Finds\", \"Report this plant\" and \"Hide everything from [person]\". \"Stop sharing\" on your own find removes it. Any user may move a shared plant's pin (spot only, at most 1 mile); the rules say so.",
     "6. Finds > \"Share by QR code or link\" draws a QR code holding the ticked finds; scanning it opens the web version (sonorablooms.pages.dev) with those finds, carried in the link itself. \"Make a link with photos\" uploads a copy and gives a link that works for 30 days.",
     "7. More tab: backup, restore, CSV export, sharing.",
@@ -96,16 +97,9 @@
       }
     ]
   },
-  "version": "1.8",
+  "version": "1.9",
   "whatsNew": [
-    "New: anyone can move a shared plant's pin to a better spot, and the new spot goes to everyone who has that plant.",
-    "New: a map inside the app. Map of my finds shows each plant as a pin with its photo, and Move the pin lets you drag a plant's spot to exactly the right place.",
-    "New: tap a plant on the Plants tab for a picture of it in flower and the usual weeks for buds, first flowers, peak and fading.",
-    "New: share every find automatically. The app asks once; you can still choose plant by plant, and change your mind under More.",
-    "New switch under More: copy new shared plants into your Finds automatically when the app opens.",
-    "If someone changes a shared plant you copied, such as moving its spot, the app tells you and offers to bring your copy up to date. Your own visits, photos and notes are kept.",
-    "When new plants have been shared, the app tells you when it opens and offers to copy them into your Finds. You can switch this off under More.",
-    "The app now opens on Finds, your list of plants to go back to. The bloom log is one tap away on the Blooms tab.",
-    "Fixed: when you add a photo from your library to a new find, the plant's spot now comes from where the photo was taken, not from where you are standing."
+    "New: note who found each plant. Add a Found by name to a find, then tap a name at the top of Finds to see only that person's plants. The name stays on your device and is not sent when a plant is shared.",
+    "On the Log a plant form, the photo buttons now sit just below the category, so the photo comes first."
   ]
 }
