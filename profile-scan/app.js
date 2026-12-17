@@ -387,8 +387,27 @@
     $(id).addEventListener("change", (e) => { settings[key] = e.target.value; saveSettings(); if (S.traced) refit(); });
   };
   bind("set-tol", "tol"); bind("set-snap", "snap"); bind("set-snaptol", "snapTol");
-  $("version").textContent = `Profile Scan ${PS.VERSION}. Sheet: ${PS.PAPER.name}, ${PS.PAPER.w} × ${PS.PAPER.h} in.`;
+  $("version").textContent = `Profile Scan ${(window.PS_APP && window.PS_APP.version) || PS.VERSION}${window.PS_APP && window.PS_APP.build ? " (build " + window.PS_APP.build + ")" : ""}. Sheet: ${PS.PAPER.name}, ${PS.PAPER.w} × ${PS.PAPER.h} in.`;
   $("fname").value = defaultName();
+
+  // ---------- about ----------
+  // Inside the iPhone app, the app tells the page its own version and build number (window.PS_APP).
+  const appInfo = window.PS_APP || null;
+  $("ab-version").textContent = appInfo && appInfo.version ? appInfo.version : PS.VERSION;
+  $("ab-build").textContent = appInfo && appInfo.build ? appInfo.build : "None (web page; only the iPhone app has a build number)";
+  $("ab-where").textContent = appInfo ? "iPhone app" : "Web page";
+  $("ab-sheet").textContent = `${PS.PAPER.name}, ${PS.PAPER.w} × ${PS.PAPER.h} in`;
+  let backTo = "s-start";
+  $("btn-about").addEventListener("click", () => {
+    const cur = document.querySelector(".screen:not([hidden])");
+    if (cur && cur.id !== "s-about") backTo = cur.id;
+    show("s-about");
+  });
+  $("btn-about-back").addEventListener("click", () => {
+    show(backTo);
+    if (backTo === "s-corners") requestAnimationFrame(drawCorners);
+    if (backTo === "s-result") requestAnimationFrame(drawResult);
+  });
 
   window.addEventListener("resize", () => {
     if (!$("s-corners").hidden) drawCorners();

@@ -18,7 +18,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "2.0";
+  const VERSION = "2.1";
   const PAPER = { name: "US Letter", w: 8.5, h: 11 };
   const PPI = 200; // dots per inch of the flattened sheet (0.005 in per dot; edges are found to a fraction of that)
   const DEG = 180 / Math.PI;

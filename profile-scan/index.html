@@ -23,6 +23,7 @@
     <h1>Profile Scan</h1>
     <p class="sub">Photo of a flat part &rarr; DXF sketch for SolidWorks</p>
   </div>
+  <button id="btn-about" class="about-btn" type="button">About</button>
 </header>
 
 <main>
@@ -142,6 +143,23 @@
         <button id="btn-again" class="btn" type="button">New photo</button>
       </div>
       <p class="hint">Inches. The lower-left corner of the part is at 0,0. The outline is on layer OUTLINE and holes on layer HOLES. In SolidWorks: File &gt; Open, choose the DXF, pick "Import to a new part as 2D sketch", and check that the units say inches.</p>
+    </div>
+  </section>
+  <!-- 4. About -->
+  <section id="s-about" class="screen" hidden>
+    <div class="card">
+      <h2>About Profile Scan</h2>
+      <dl class="facts">
+        <dt>Version</dt><dd id="ab-version"></dd>
+        <dt>Build</dt><dd id="ab-build"></dd>
+        <dt>Running as</dt><dd id="ab-where"></dd>
+        <dt>Reference sheet</dt><dd id="ab-sheet"></dd>
+      </dl>
+      <p>Photograph a flat part lying on a sheet of US Letter paper and get a DXF sketch, in inches, to open in SolidWorks. The sheet is the ruler: its corners undo the camera angle, and the outline and every hole are traced and turned into straight lines, true arcs and circles.</p>
+      <p><b>Privacy.</b> The photo is worked on here on the device. Nothing is sent anywhere, and nothing is kept after you leave except your settings.</p>
+      <p><b>Drill sizes.</b> Number and letter drill sizes are the decimal equivalents from the Starrett decimal-equivalent and tap drill chart; fractions are in 64ths up to 1 inch.</p>
+      <p><b>Accuracy.</b> Tested on made-up photos at several camera angles: outlines within 0.006 in, holes within 0.004 in. Real photos add lens bending, shadows and the part's thickness; use "Check the size against a known dimension" to correct for them.</p>
+      <div class="row"><button id="btn-about-back" class="btn primary" type="button">&larr; Back</button></div>
     </div>
   </section>
 </main>

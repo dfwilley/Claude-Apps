@@ -167,4 +167,15 @@ checkPart("light part", r, same);
   ok(PS.findPaper(dark) === null, "no sheet in a dark photo");
 }
 
+// ---------- version numbers kept in step ----------
+{
+  const fs = require("fs");
+  const yml = fs.readFileSync(path.join(__dirname, "../native/profile-scan/project.yml"), "utf8");
+  const sw = fs.readFileSync(path.join(__dirname, "../profile-scan/sw.js"), "utf8");
+  ok(yml.includes(`MARKETING_VERSION: "${PS.VERSION}"`), `iPhone app version matches ${PS.VERSION}`);
+  ok(sw.includes(`"profilescan-v${PS.VERSION}"`), `offline cache name matches ${PS.VERSION}`);
+  const html = fs.readFileSync(path.join(__dirname, "../profile-scan/index.html"), "utf8");
+  for (const id of ["s-about", "ab-version", "ab-build", "btn-about"]) ok(html.includes(`id="${id}"`), `About page has ${id}`);
+}
+
 console.log(`Profile Scan: all ${checks} checks passed.`);

@@ -29,6 +29,7 @@ final class ScanController: UIViewController, WKUIDelegate, WKNavigationDelegate
         view.backgroundColor = paper
         let cfg = WKWebViewConfiguration()
         var start = "(function mark(){ var d = document.documentElement; if (d) d.classList.add('in-app'); else document.addEventListener('DOMContentLoaded', mark); })();"
+        start = "window.PS_APP = {version: \"\(Self.appVersion)\", build: \"\(Self.buildNumber)\"};" + start
         if ProcessInfo.processInfo.arguments.contains("-resetForUITest") { start = "try { localStorage.clear(); } catch (e) {}" + start }
         cfg.userContentController.addUserScript(WKUserScript(source: start, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController.add(WeakHandler(self), name: "profilescan")
@@ -64,6 +65,10 @@ final class ScanController: UIViewController, WKUIDelegate, WKNavigationDelegate
             reply(id, false)
         }
     }
+    /// The version and build shown on the About page; the build is the GitHub build number, set by the workflow.
+    static var appVersion: String { (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "").filter { $0.isNumber || $0 == "." } }
+    static var buildNumber: String { (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "").filter { $0.isNumber || $0 == "." } }
+
     /// A plain file name ending in .dxf: letters, digits, spaces, dots, dashes and underscores only.
     static func safeName(_ raw: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " ._-"))

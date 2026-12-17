@@ -29,6 +29,10 @@ button, input, select { font: inherit; color: inherit; }
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
 }
 .mark { width: 40px; height: 40px; border-radius: 9px; }
+.about-btn { margin-left: auto; min-height: 40px; padding: 6px 14px; border-radius: 10px; border: 1px solid rgba(233, 211, 162, .5); background: transparent; color: var(--khaki); font-weight: 600; cursor: pointer; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 12px; font-variant-numeric: tabular-nums; }
+.facts dt { color: var(--muted); font-weight: 600; }
+.facts dd { margin: 0; font-weight: 600; }
 .top h1 { font-size: 1.25rem; margin: 0; }
 .sub { margin: 0; font-size: .82rem; opacity: .9; }
 main { max-width: 900px; margin: 0 auto; padding: 12px; }

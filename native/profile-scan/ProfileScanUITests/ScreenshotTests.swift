@@ -34,5 +34,10 @@ final class ScreenshotTests: XCTestCase {
         for _ in 0..<10 where !save.isHittable { web.swipeUp() }
         XCTAssertTrue(save.exists, "the DXF can be saved")
         sleep(1); snap(app, "4-save")
+
+        button(web, "About").tap()
+        XCTAssertTrue(text(web, "About Profile Scan").waitForExistence(timeout: 5), "the About page opens")
+        XCTAssertTrue(text(web, "iPhone app").exists, "the About page knows it is in the iPhone app")
+        sleep(1); snap(app, "5-about")
     }
 }

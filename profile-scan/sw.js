@@ -1,7 +1,7 @@
 // Profile Scan: every file is kept on the phone so it opens and works with no signal.
 // Serves the saved copy right away and quietly fetches updates for next time. Raise the number in CACHE with
 // each change (it should match VERSION in core.js).
-const CACHE = "profilescan-v2.0";
+const CACHE = "profilescan-v2.1";
 const SHELL = ["./", "index.html", "style.css", "core.js", "app.js", "manifest.webmanifest", "icon.svg",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

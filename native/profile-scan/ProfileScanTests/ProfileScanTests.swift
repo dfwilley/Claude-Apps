@@ -16,6 +16,11 @@ final class ProfileScanTests: XCTestCase {
         XCTAssertEqual(SchemeHandler.mime(for: "png"), "image/png")
     }
 
+    func testVersionAndBuildForAboutPage() {
+        XCTAssertFalse(ScanController.appVersion.isEmpty)
+        XCTAssertFalse(ScanController.buildNumber.isEmpty)
+    }
+
     func testSavedFileNames() {
         XCTAssertEqual(ScanController.safeName("Gusset 3"), "Gusset 3.dxf")
         XCTAssertEqual(ScanController.safeName("Gusset 3.DXF"), "Gusset 3.dxf")
