@@ -1,0 +1,53 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8D480244-9FA9-4171-AC1D-AF5BB496C7F2",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "5C9F1A20-FFB8-4B74-8E9D-403A8CA57204.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "5-all_0_23107B23-C421-4168-833B-5873A5E1E3D6.png",
+        "timestamp" : 1797512633.03
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8D480244-9FA9-4171-AC1D-AF5BB496C7F2",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "7138C87B-B288-4620-A193-D45B1323B1B5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "4-binder_0_FD78E404-930C-4186-8F5B-D5B94424DBD1.png",
+        "timestamp" : 1797512629.953
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8D480244-9FA9-4171-AC1D-AF5BB496C7F2",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "D6505E96-3C41-4A38-A909-E74A42421713.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "3-fees_0_E7133EF9-A478-4772-8EC4-43F6B0D95BB4.png",
+        "timestamp" : 1797512626.847
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8D480244-9FA9-4171-AC1D-AF5BB496C7F2",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "73A877EF-B6FA-4CB8-9E68-5306FDB88EE9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "2-points_0_45CC212E-E948-4FA9-8A5D-29FAF4473D2B.png",
+        "timestamp" : 1797512622.027
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8D480244-9FA9-4171-AC1D-AF5BB496C7F2",
+        "deviceName" : "iPhone 16 Pro",
+        "exportedFileName" : "459A277E-28F4-4FEC-A3FB-932D10243536.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "1-welcome_0_D19BA07A-9178-48E1-BF1E-10A3D33E6D81.png",
+        "timestamp" : 1797512603.707
+      }
+    ],
+    "testIdentifier" : "ScreenshotTests/testScreens()",
+    "testIdentifierURL" : "test://com.apple.xcode/HGVCBinder/HGVCBinderUITests/ScreenshotTests/testScreens"
+  }
+]
