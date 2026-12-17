@@ -27,6 +27,13 @@ enum DataFolder {
         return names.filter { $0.contains(prefix) && $0.lowercased().hasSuffix(".json") }.max { stamp($0) < stamp($1) }
     }
 
+    /// A file iCloud hasn't fetched to this iPhone yet can be listed as a hidden stand-in named ".<name>.icloud"
+    /// (common in a folder someone else shared). This gives back the real file name.
+    static func realName(_ listed: String) -> String {
+        guard listed.hasPrefix("."), listed.lowercased().hasSuffix(".icloud") else { return listed }
+        return String(listed.dropFirst().dropLast(".icloud".count))
+    }
+
     /// Reads the newest data file. Returns nil if there isn't one yet.
     static func loadNewest() throws -> (name: String, json: String)? {
         guard let bm = UserDefaults.standard.data(forKey: bookmarkKey) else { throw Library.err("Choose your Dropbox data folder first.") }
@@ -40,15 +47,18 @@ enum DataFolder {
 
         var names: [String] = []; var e1: NSError?
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &e1) { u in
-            names = (try? FileManager.default.contentsOfDirectory(atPath: u.path)) ?? []
+            names = ((try? FileManager.default.contentsOfDirectory(atPath: u.path)) ?? []).map(realName)
         }
         if let e1 { throw Library.err("Couldn't read the Dropbox folder (\(e1.localizedDescription)).") }
         guard let newest = newest(in: names) else { return nil }
+        let file = url.appendingPathComponent(newest)
+        // Ask iCloud to fetch it if it's only in the cloud; the coordinated read below waits for the download.
+        try? FileManager.default.startDownloadingUbiquitousItem(at: file)
         var text: String?; var e2: NSError?
-        NSFileCoordinator().coordinate(readingItemAt: url.appendingPathComponent(newest), options: [], error: &e2) { u in
+        NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &e2) { u in
             text = try? String(contentsOf: u, encoding: .utf8)
         }
-        guard let json = text else { throw Library.err("Couldn't open \(newest). If Dropbox shows it as online-only, open it once in the Files app.") }
+        guard let json = text else { throw Library.err("Couldn't open \(newest). If the Files app shows it with a cloud icon, tap it once there to download it, then try again.") }
         return (newest, json)
     }
 }

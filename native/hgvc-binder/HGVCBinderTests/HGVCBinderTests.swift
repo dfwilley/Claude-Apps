@@ -58,6 +58,10 @@ final class HGVCBinderTests: XCTestCase {
         XCTAssertEqual(DataFolder.newest(in: names), "Claude - HGVC Binder Data 2026-12-02 0447.json")
         XCTAssertNil(DataFolder.newest(in: ["other.json"]))
         XCTAssertEqual(DataFolder.newest(in: names + ["HGVC Binder Data.json"]), "HGVC Binder Data.json")
+        // A file iCloud hasn't fetched yet is listed as a hidden ".<name>.icloud" stand-in.
+        XCTAssertEqual(DataFolder.realName(".HGVC Binder Data.json.icloud"), "HGVC Binder Data.json")
+        XCTAssertEqual(DataFolder.realName("HGVC Binder Data.json"), "HGVC Binder Data.json")
+        XCTAssertEqual(DataFolder.newest(in: [".HGVC Binder Data.json.icloud", ".DS_Store"].map(DataFolder.realName)), "HGVC Binder Data.json")
     }
 
     func testReadsReminderList() {
