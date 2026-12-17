@@ -32,7 +32,7 @@ Each app is a plain web app in its own top-level folder: HTML, CSS and JavaScrip
 | `analemma-planner/` | Pico Analemma Planner | none (makes files for a Raspberry Pi Pico; `pico/main.py` is the MicroPython script) |
 | `brick-pile/` | Brick Pile Builder (called Brick Pile in the code and workflows). **Shelved** November 21, 2026 | `native/brick-pile/`, web app inside a native shell; builds only when started by hand |
 | `blue-book/` | Blue Book. **Shelved** November 23, 2026 | `native/blue-book/`, web app inside a native shell; builds only when started by hand |
-| `hgvc-binder/` | HGVC Binder | `native/hgvc-binder/`, web app inside a native shell (TestFlight) |
+| `hgvc-binder/` | HGVC Binder | `native/hgvc-binder/`, web app inside a native shell (Sideloadly only; the owner had the TestFlight upload removed December 17, 2026) |
 | `bin-finder/` | Bin Finder | `native/bin-finder/`, separately written in SwiftUI |
 | `job-jar/` | The Job Jar! | `native/job-jar/`, separately written in SwiftUI, iPhone and iPad (TestFlight) |
 | `travel-map/` | Travel Map. **Shelved** December 2, 2026 | none; an **Apple TV** app instead: `native/travel-map-tv/`, SwiftUI + MapKit running `travel-map/core.js` in JavaScriptCore (TestFlight, `travel-map-tvos.yml`). Also a Fire TV Android shell, `native/travel-map/` (`travel-map-firetv.yml`, started by hand only) |
@@ -83,7 +83,7 @@ All sixteen passed on December 13, 2026; `profile-scan.test.js` was added and pa
 - **Brick Pile Builder is shelved** (the owner's decision, November 21, 2026: an existing app already does the same job). Its files, web page and last Sideloadly build are kept, but its two workflows (`brick-pile-ios.yml`, `brick-pile-testflight.yml`) run only when started by hand. Don't work on it or start its builds unless he asks.
 - **Flight SCNR Companion is shelved** (the owner's decision, December 13, 2026; he gave no reason). It was never tried on a real phone or against a real FlightScnr Pi. Its files, web page and last Sideloadly build are kept, and `flightscnr-companion-ios.yml` runs only when started by hand. Don't work on it or start its build unless he asks.
 - Each other `...-ios.yml` workflow runs when its app's files change: it runs the tests, builds an unsigned `.ipa`, and replaces the `<app>-latest` release (for Sideloadly).
-- Blue Book, HGVC Binder, The Job Jar!, Sonora Blooms and Desert Season Cards also have `...-testflight.yml` workflows that sign and upload to TestFlight on every push that touches them. Blue Book's and Desert Season Cards' run their Node tests first; the other three **do not run the tests**, so a change with failing tests can still be uploaded. Check the test run before calling work finished.
+- Blue Book, The Job Jar!, Sonora Blooms and Desert Season Cards also have `...-testflight.yml` workflows that sign and upload to TestFlight on every push that touches them. Blue Book's and Desert Season Cards' run their Node tests first; the other two **do not run the tests**, so a change with failing tests can still be uploaded. Check the test run before calling work finished.
 - Signing uses four repository secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`. Never print or log them. The shared helper scripts are in `.github/scripts/`.
 - Some workflows push screenshots to branches named `ci-screenshots-...`. Those branches are overwritten on every run; don't build on them.
 

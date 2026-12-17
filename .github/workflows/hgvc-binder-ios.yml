@@ -85,4 +85,4 @@ jobs:
             --title "HGVC Binder (build ${{ github.run_number }})" --latest=false \
             --notes "Download HGVC-Binder.ipa below and install it with Sideloadly. Built from commit ${GITHUB_SHA:0:7}."
 
-      # TestFlight uploads are in hgvc-binder-testflight.yml.
+      # Sideloadly only: the TestFlight upload was removed December 17, 2026 at the owner's request.
