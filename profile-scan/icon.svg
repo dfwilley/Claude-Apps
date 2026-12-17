@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1c2f4f"/>
+  <!-- a sheet of paper seen at a slight angle -->
+  <path d="M118 92 L398 80 L428 432 L86 440 Z" fill="#fbf6ea"/>
+  <!-- the traced part: a plate with rounded corners and holes -->
+  <path d="M170 200 H330 Q352 200 352 222 V318 Q352 340 330 340 H252 L212 300 H170 Q148 300 148 278 V222 Q148 200 170 200 Z"
+        fill="none" stroke="#0a9fd8" stroke-width="16" stroke-linejoin="round"/>
+  <circle cx="200" cy="250" r="16" fill="none" stroke="#c46f37" stroke-width="12"/>
+  <circle cx="300" cy="250" r="24" fill="none" stroke="#c46f37" stroke-width="12"/>
+  <!-- corner handles -->
+  <g fill="none" stroke="#c46f37" stroke-width="10" stroke-linecap="round">
+    <path d="M118 132 V92 H158"/><path d="M358 82 L398 80 L401 120"/><path d="M425 392 L428 432 L388 433"/><path d="M126 439 L86 440 L89 400"/>
+  </g>
+  <text x="256" y="400" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="56" fill="#1c2f4f">DXF</text>
+</svg>

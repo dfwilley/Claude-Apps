@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Profile Scan</title>
+<meta name="description" content="Photograph a flat part on a sheet of US Letter paper and get a DXF sketch, in inches, for SolidWorks. Works with no signal; the photo never leaves the device.">
+<meta name="theme-color" content="#1c2f4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Profile Scan">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src 'self'; worker-src 'self'">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon.svg" alt="" class="mark">
+  <div>
+    <h1>Profile Scan</h1>
+    <p class="sub">Photo of a flat part &rarr; DXF sketch for SolidWorks</p>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Start -->
+  <section id="s-start" class="screen">
+    <div class="card">
+      <h2>Take the photo</h2>
+      <ol class="tips">
+        <li>Lay the part flat on a sheet of <b>US Letter paper (8.5 &times; 11 in)</b>, at least &frac14; in from every edge.</li>
+        <li>Put the sheet on a <b>darker surface</b> so all four edges and corners show.</li>
+        <li>Use <b>even light with no hard shadows</b> (outdoor shade, or two lamps from opposite sides). A shadow beside the part is read as part of the part.</li>
+        <li>Hold the phone <b>square over the sheet and well above it</b>. Stepping back and zooming to 2&times; cuts the error from the part's thickness.</li>
+        <li>Fill the picture with the sheet, all four corners in view.</li>
+      </ol>
+      <div class="row">
+        <label class="btn primary" for="pick-camera">Take a photo<input id="pick-camera" type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="btn" for="pick-file">Choose a photo<input id="pick-file" type="file" accept="image/*" hidden></label>
+        <button id="btn-sample" class="btn" type="button">Try a sample</button>
+      </div>
+      <p class="hint">The photo is worked on here on the device. Nothing is sent anywhere.</p>
+    </div>
+
+    <details class="card" id="settings">
+      <summary><h2>Settings</h2></summary>
+      <label for="set-tol">How closely lines and arcs follow the edge</label>
+      <select id="set-tol">
+        <option value="0.002">Very close (0.002 in): more pieces</option>
+        <option value="0.004">Close (0.004 in), recommended</option>
+        <option value="0.008">Loose (0.008 in): fewer pieces</option>
+        <option value="0.015">Very loose (0.015 in)</option>
+      </select>
+      <label for="set-snap">Snap round holes to drill sizes</label>
+      <select id="set-snap">
+        <option value="all">Fractions, number and letter drills</option>
+        <option value="frac">Fractions only (1/64 steps)</option>
+        <option value="off">Off: keep the measured size</option>
+      </select>
+      <label for="set-snaptol">Snap only when within</label>
+      <select id="set-snaptol">
+        <option value="0.003">0.003 in</option>
+        <option value="0.005">0.005 in, recommended</option>
+        <option value="0.008">0.008 in</option>
+      </select>
+      <p class="hint">A snapped hole goes into the DXF at the drill's exact size, centered where it was found. The list of holes shows both sizes.</p>
+      <p class="hint" id="version"></p>
+    </details>
+  </section>
+
+  <!-- 2. Corners -->
+  <section id="s-corners" class="screen" hidden>
+    <div class="card">
+      <h2>Check the corners of the sheet</h2>
+      <p class="hint" id="corner-msg">Each round handle should sit exactly on a corner of the paper. Drag any that don't; a magnifier shows while you drag.</p>
+      <div class="stage"><canvas id="c-corners" aria-label="Photo with the four corners of the sheet marked"></canvas></div>
+      <div class="row">
+        <button id="btn-back1" class="btn" type="button">&larr; New photo</button>
+        <button id="btn-swap" class="btn" type="button">Sheet is tall</button>
+        <button id="btn-trace" class="btn primary" type="button">Trace the part &rarr;</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Result -->
+  <section id="s-result" class="screen" hidden>
+    <div class="card">
+      <div class="headrow">
+        <h2>Traced part</h2>
+        <div class="zoom">
+          <button id="z-out" class="btn small" type="button" aria-label="Zoom out">&minus;</button>
+          <button id="z-fit" class="btn small" type="button">Fit</button>
+          <button id="z-in" class="btn small" type="button" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+      <p class="hint">Tap two points to measure between them; taps snap to corners, arc ends and hole centers. Drag to move, pinch to zoom.</p>
+      <div class="stage tall"><canvas id="c-result" aria-label="The flattened sheet with the traced lines, arcs and holes"></canvas></div>
+      <p id="readout" class="readout" aria-live="polite">Tap a first point.</p>
+    </div>
+
+    <div class="card">
+      <p id="summary" class="summary"></p>
+      <ul id="warnings" class="warnings"></ul>
+      <table id="holes" class="holes" hidden>
+        <thead><tr><th>Hole</th><th>Measured</th><th>In the DXF</th><th>Center from lower left</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Check the size against a known dimension</h2>
+      <p class="hint">Measure something you know (calipers, or a hole you drilled) with two taps above, then type what it really is. Every size is corrected by the same amount. This also takes out most of the error from the part's thickness.</p>
+      <div class="row">
+        <label class="inline" for="actual">It should be</label>
+        <input id="actual" type="text" inputmode="decimal" placeholder="inches" autocomplete="off">
+        <button id="btn-apply" class="btn" type="button">Correct the size</button>
+        <button id="btn-reset" class="btn" type="button">Undo correction</button>
+      </div>
+      <p id="scale-msg" class="hint"></p>
+    </div>
+
+    <div class="card">
+      <h2>Edge</h2>
+      <label for="edge">Edge level: move it if the outline sits outside or inside the part's edge</label>
+      <div class="row">
+        <span class="hint">Shrink</span><input id="edge" type="range" min="-40" max="40" step="1" value="0"><span class="hint">Grow</span>
+        <output id="edge-val">0</output>
+      </div>
+      <label class="check"><input id="light" type="checkbox"> The part is lighter than the paper</label>
+    </div>
+
+    <div class="card">
+      <h2>Save the DXF</h2>
+      <label for="fname">File name</label>
+      <input id="fname" type="text" autocomplete="off">
+      <div class="row">
+        <button id="btn-save" class="btn primary" type="button">Save DXF</button>
+        <button id="btn-share" class="btn" type="button" hidden>Share&hellip;</button>
+        <button id="btn-again" class="btn" type="button">New photo</button>
+      </div>
+      <p class="hint">Inches. The lower-left corner of the part is at 0,0. The outline is on layer OUTLINE and holes on layer HOLES. In SolidWorks: File &gt; Open, choose the DXF, pick "Import to a new part as 2D sketch", and check that the units say inches.</p>
+    </div>
+  </section>
+</main>
+
+<div id="busy" class="busy" hidden><div><span class="spin" aria-hidden="true"></span><span id="busy-msg">Working&hellip;</span></div></div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

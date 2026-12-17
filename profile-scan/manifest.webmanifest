@@ -1,0 +1,16 @@
+{
+  "name": "Profile Scan",
+  "short_name": "Profile Scan",
+  "description": "Photograph a flat part on a sheet of US Letter paper and get a DXF sketch, in inches, for SolidWorks.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f2ea",
+  "theme_color": "#1c2f4f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
