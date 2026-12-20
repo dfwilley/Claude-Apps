@@ -573,6 +573,28 @@ async function serviceTests() {
   assert.ok(!("foundBy" in B.shareBody(d.finds[0])), "the name is not sent when a plant is shared");
 }
 
+// "Monitor this plant": the next day due, restarted by a visit, and the reminders the device is asked to hold
+{
+  assert.strictEqual(B.addInterval("2026-12-14", 2, "weeks"), "2026-12-28"); assert.strictEqual(B.addInterval("2026-12-30", 3, "days"), "2027-01-02");
+  assert.strictEqual(B.addInterval("2026-01-31", 1, "months"), "2026-02-28"); assert.strictEqual(B.addInterval("2026-11-15", 3, "months"), "2027-02-15");
+  assert.deepStrictEqual(B.cleanMonitor({ on: true, every: "0", unit: "years", since: "nope" }), { on: true, every: 2, unit: "weeks", since: "" });
+  assert.strictEqual(B.cleanMonitor(null), null);
+  const d = B.emptyDB();
+  const a = B.saveFind(d, { category: "Crested saguaros", place: "Wash Trail", monitor: { on: true, every: 10, unit: "days", since: "2026-12-01" } });
+  const b = B.saveFind(d, { category: "Big ironwoods", monitor: { on: false, every: 1, unit: "weeks", since: "2026-12-01" } });
+  const c = B.saveFind(d, { category: "Old one", monitor: { on: true, every: 1, unit: "days", since: "2026-12-01" } });
+  B.saveFind(d, { category: "Plain" });
+  assert.strictEqual(B.monitorDue(a), "2026-12-11"); assert.strictEqual(B.monitorDue(b), ""); assert.strictEqual(B.monitorDue(d.finds[3]), "");
+  B.saveVisit(d, a.id, { date: "2026-12-05", note: "Looked." }); B.saveVisit(d, a.id, { date: "2026-11-20", note: "Before it was monitored." });
+  assert.strictEqual(B.monitorDue(d.finds.find((f) => f.id === a.id)), "2026-12-15", "a later visit restarts the count; an earlier one does not");
+  const r = B.monitorReminders(d, "2026-12-10");
+  assert.deepStrictEqual(r.map((x) => [x.id, x.due]), [[a.id, "2026-12-15"]], "only plants whose day has not come: " + c.id + " is overdue");
+  assert.ok(r[0].title === "Time to check on Crested saguaros" && r[0].body.includes("Wash Trail") && r[0].body.includes("every 10 days"));
+  assert.strictEqual(B.monitorText({ every: 1, unit: "weeks" }), "1 week");
+  assert.ok(!("monitor" in B.shareBody(d.finds[0])), "the setting is not sent when a plant is shared");
+  assert.deepStrictEqual(B.cleanDB(JSON.parse(JSON.stringify(d))).finds[0].monitor, { on: true, every: 10, unit: "days", since: "2026-12-01" }, "kept in the log and in backups");
+}
+
 // the plant page: a picture for every starter plant, and the usual weeks for buds, first flowers, peak and fading
 {
   const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "desert-bloom", "plants");

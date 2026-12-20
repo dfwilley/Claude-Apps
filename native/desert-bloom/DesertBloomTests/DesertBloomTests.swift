@@ -32,6 +32,12 @@ final class DesertBloomTests: XCTestCase {
         XCTAssertNil(Library.photoURL("../../x"))
     }
 
+    func testReminderTime() {
+        let c = Reminders.fireDate("2026-12-28")
+        XCTAssertEqual([c?.year, c?.month, c?.day, c?.hour, c?.minute], [2026, 12, 28, 9, 0], "9 in the morning on the day the plant is due")
+        XCTAssertNil(Reminders.fireDate("soon")); XCTAssertNil(Reminders.fireDate("2026-13-01"))
+    }
+
     func testKeepsTheSharedListForUseWithNoSignal() throws {
         XCTAssertNil(Library.readCache())
         try Library.writeCache("{\"at\":1,\"finds\":[]}")

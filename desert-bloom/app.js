@@ -130,7 +130,7 @@
     const f = x.find, ph = f.photoIds[0];
     const sub = [x.miles != null ? B.awayText(here.lat, here.lon, f.lat, f.lon) : "", f.name ? f.category : "", f.place, f.lat == null ? "no spot saved" : ""].filter(Boolean).join(" · ");
     return `<li><button class="item" data-open-find="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" data-photo="${esc(ph)}_t">` : '<span class="thumb sw">🌵</span>'}<span class="body">
-      <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}${f.shared ? ' <span class="tag">shared</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
+      <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}${f.shared ? ' <span class="tag">shared</span>' : ""}${dueNow(f) ? ' <span class="tag">⏰ due for a look</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
   }
   const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button">My finds</button><button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button">Shared by everyone</button></div>`;
   function remoteItem(x) {
@@ -358,6 +358,16 @@
         <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${Store.map ? `<div class="row"><button class="btn" data-act="find-map" type="button">🗺️ Show on the map</button><button class="btn" data-act="move-pin" type="button">Move the pin</button></div>` : ""}${mapLinks(f.lat, f.lon, title)}
         <button class="btn" data-act="share-one" type="button" style="margin-top:8px">▦ Share this spot by QR code</button>`;
     }
+    const mon = f.monitor || { on: false, every: 2, unit: "weeks", since: "" }, due = B.monitorDue(f);
+    h += `</div><div class="card"><h2>Monitor</h2>
+      <label class="row"><input type="checkbox" data-act="mon-on" ${mon.on ? "checked" : ""} style="width:22px;height:22px"> <span><b>Monitor this plant</b></span></label>`;
+    if (mon.on) h += `<div class="row" style="align-items:center;margin-top:8px"><label for="monEvery">Remind me every</label>
+        <input type="number" id="monEvery" data-act="mon-every" inputmode="numeric" min="1" max="999" value="${mon.every}" style="width:5em">
+        <select id="monUnit" data-act="mon-unit" aria-label="Days, weeks or months">${B.MONITOR_UNITS.map((u) => `<option value="${u}" ${u === mon.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
+      <p>${due > today() ? "Next look: <b>" + esc(B.longDate(due)) + "</b>." : "<b>Due for a look" + (due < today() ? " since " + esc(B.longDate(due)) : " today") + ".</b>"}</p>
+      <div class="row"><button class="btn" data-act="mon-checked" type="button">✓ I checked it today</button><button class="btn" data-act="new-visit" type="button">＋ Add a visit</button></div>
+      <p class="soft small">${Store.notify ? (monitorOff ? "Notifications are turned off for Sonora Blooms, so no reminder can be sent. Turn them on in Settings, Notifications." : "A notification arrives at 9 in the morning on that day; tap it to open this plant.") : "Reminders are sent by the iPhone and iPad app. Here the plant is marked as due on the Finds list."} Logging a visit or tapping the button starts the count again.</p>`;
+    else h += `<p class="soft small">Get a reminder to come back and look at this plant every so often.</p>`;
     h += `</div><div class="card"><h2>Share with everyone</h2>`;
     const auto = db.share.auto === "on" && db.share.agreed;
     if (f.shared && refused[f.id]) h += `<p><b>The sharing service would not take this plant.</b> ${esc(refused[f.id])}</p>
@@ -924,6 +934,7 @@
       case "new-find": return startFindDraft(null);
       case "edit-find": return startFindDraft(db.finds.find((f) => f.id === top.id));
       case "f-locate": return locateFind();
+      case "mon-checked": await setMonitor(top.id, { since: today() }); return toast("Checked. The count starts again from today.");
       case "f-map": return mapFindDraft();
       case "finds-map": return showFindsMap();
       case "find-map": return showFindsMap(top.id);
@@ -1139,12 +1150,37 @@
       const all = on && have.length > 0 && confirm(`Also copy the ${have.length} shared plant${have.length === 1 ? "" : "s"} you don't have yet into your Finds now? This fetches their photos and can take a few minutes.`);
       db.share.autoCopy = on; save().then(async () => { render(); if (all) { await toldAll(); copyMany(have); } else if (on) checkNew(true); });
     }
+    const act = ev.target.dataset && ev.target.dataset.act, top = sheets[sheets.length - 1];
+    if (act === "mon-on" && top) return setMonitor(top.id, { on: ev.target.checked, since: today() });
+    if (act === "mon-every" && top) { const n = Math.round(Number(ev.target.value)); return setMonitor(top.id, { every: n >= 1 && n <= 999 ? n : 1 }); }
+    if (act === "mon-unit" && top) return setMonitor(top.id, { unit: ev.target.value });
     if (ev.target.dataset && ev.target.dataset.act === "toggle-auto") {
       const n = db.finds.filter((f) => !f.shared && !f.held && !f.from && f.lat != null).length;
       if (ev.target.checked && n && !confirm(`Share your ${n} plant${n === 1 ? "" : "s"} that ${n === 1 ? "is" : "are"} not on the list yet, and every plant you save from now on, with everyone who uses the app?`)) { ev.target.checked = false; return; }
       db.share.auto = ev.target.checked ? "on" : "off"; save().then(async () => { if (db.share.auto === "on") await autoShare(); render(); });
     }
   });
+
+  // ---------- monitored plants: reminders ----------
+  const dueNow = (f) => { const d = B.monitorDue(f); return !!d && d <= today(); };
+  let monitorSent = null, monitorOff = false;
+  // Hands the device the current set of reminders whenever it has changed. Asking for permission happens on the
+  // iPhone side, and only when there is a first reminder to set.
+  async function monitorSync() {
+    if (!Store.notify || window.__bloomDemo) return;
+    const items = B.monitorReminders(db, today()), key = JSON.stringify(items);
+    if (key === monitorSent || (monitorSent === null && !items.length && !db.finds.some((f) => f.monitor))) { monitorSent = key; return; }
+    monitorSent = key;
+    try { const r = await Store.notify(items); const off = !!(r && r.allowed === false); if (off !== monitorOff) { monitorOff = off; if (sheets.length && sheets[sheets.length - 1].type === "find") renderSheet(); } } catch (e) { /* no reminders this time */ }
+  }
+  async function setMonitor(id, patch) {
+    const f = db.finds.find((x) => x.id === id); if (!f) return;
+    f.monitor = B.cleanMonitor(Object.assign({ on: false, every: 2, unit: "weeks", since: "" }, f.monitor, patch));
+    await Store.saveDB(db); renderSheet();
+  }
+  // A tapped reminder opens its plant.
+  window.__bloomOpenFind = (id) => { if (!db || !db.finds.some((f) => f.id === id)) return; tab = "finds"; findView = "mine"; sheets = [{ type: "find", id }]; render(); window.scrollTo(0, 0); };
+  if (Store.notify) { const rawSave = Store.saveDB.bind(Store); Store.saveDB = async (d) => { await rawSave(d); monitorSync(); }; }
 
   // ---------- start ----------
   (async function start() {
@@ -1153,6 +1189,7 @@
     if (window.__bloomDemo && !db.finds.length) { db.finds = B.sampleFinds(today()); here = B.SAMPLE_HERE; }   // screenshot test only
     if (Store.persist) Store.persist();
     render();
+    if (Store.pendingOpen && !window.__bloomDemo) { monitorSync(); Store.pendingOpen().then((id) => { if (id) window.__bloomOpenFind(id); }).catch(() => {}); }
     checkIncoming(); window.addEventListener("hashchange", checkIncoming);
     if (!window.__bloomDemo) {
       // what the app does by itself each time it opens or comes back to the front: send what is waiting, and look for new shared plants

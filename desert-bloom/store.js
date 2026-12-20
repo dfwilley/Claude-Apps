@@ -22,6 +22,11 @@
     async loadCache() { const s = await native("readCache"); return s ? JSON.parse(s) : null; },
     async saveCache(c) { await native("writeCache", { json: JSON.stringify(c) }); },
     locate() { return native("location"); },
+    // Reminders for monitored plants (iPhone and iPad only): replaces the whole set. items: [{ id, due: "YYYY-MM-DD", title, body }].
+    // Answers { allowed: false } if notifications are turned off for the app.
+    notify(items) { return native("notify", { items }); },
+    // The find a tapped reminder asked to open, once, or null.
+    pendingOpen() { return native("pendingOpen"); },
     // The map inside the app (iPhone and iPad only). pins: [{ id, name, lat, lon, photoId, blob }]; a pin with a blob (a photo not saved yet) is sent as data.
     // Answers { open: id } when a pin's plant is opened, { lat, lon } when a pin was moved and Done tapped, or null.
     async map(args) {

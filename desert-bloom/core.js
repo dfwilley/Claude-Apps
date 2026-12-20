@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.9";
+  const VERSION = "1.10";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -419,7 +419,7 @@
       // which shared photo. Copies made before version 1.7 have none of these.
       fromUpdated: Number(f.fromUpdated) || 0, fromNote: typeof f.fromNote === "string" ? f.fromNote : null, fromPhotos: cleanPhotoMap(f.fromPhotos),
       // held: kept off the shared list on purpose (you tapped Stop sharing, or it came from someone's QR code), so it is not shared by itself.
-      held: f.held === true,
+      held: f.held === true, monitor: cleanMonitor(f.monitor),
       // moveDue: a copy whose pin you moved, and the new spot has not reached the shared list yet.
       // movedSeen: the time of the last move of the shared plant's spot that this find has taken in.
       moveDue: f.moveDue === true && !!remoteId(f.from), movedSeen: Number(f.movedSeen) || 0 };
@@ -434,6 +434,33 @@
     const map = {};
     for (const f of db.finds) { const k = f.category.toLowerCase(); (map[k] || (map[k] = { name: f.category, count: 0 })).count++; }
     return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  // "Monitor this plant": a reminder to go and look at it again every so often. every + unit is the time between
+  // looks; since is the day the count started (the day it was switched on, or "I checked it today"). A visit logged
+  // after that restarts the count from the visit's date. Kept on the device; it is not sent when a plant is shared.
+  const MONITOR_UNITS = ["days", "weeks", "months"];
+  function cleanMonitor(m) {
+    if (!m || typeof m !== "object") return null;
+    const every = Math.round(Number(m.every));
+    return { on: m.on === true, every: every >= 1 && every <= 999 ? every : 2, unit: MONITOR_UNITS.includes(m.unit) ? m.unit : "weeks", since: validDate(m.since) ? m.since : "" };
+  }
+  function addInterval(date, every, unit) {
+    const p = parts(date); if (!p) return "";
+    if (unit === "months") { const last = new Date(p.y, p.m - 1 + every + 1, 0).getDate(); return ymd(new Date(p.y, p.m - 1 + every, Math.min(p.d, last))); }
+    return ymd(new Date(p.y, p.m - 1, p.d + every * (unit === "weeks" ? 7 : 1)));
+  }
+  // The day a monitored plant is next due a look ("" if it is not monitored).
+  function monitorDue(f) {
+    const m = f.monitor; if (!m || !m.on || !m.since) return "";
+    let from = m.since; for (const v of f.visits) if (v.date > from) from = v.date;
+    return addInterval(from, m.every, m.unit);
+  }
+  function monitorText(m) { return m.every + " " + (m.every === 1 ? m.unit.slice(0, -1) : m.unit); }
+  // The reminders the device should hold: one per monitored plant whose day has not come yet, soonest first.
+  // iPhones keep at most 64 waiting notifications, so only the soonest 60 are asked for.
+  function monitorReminders(db, todayStr) {
+    return db.finds.map((f) => ({ id: f.id, due: monitorDue(f), title: "Time to check on " + findTitle(f), body: (f.place ? f.place + ". " : "") + "You asked to look at this plant every " + (f.monitor ? monitorText(f.monitor) : "") + "." }))
+      .filter((x) => x.due && x.due > todayStr).sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id)).slice(0, 60);
   }
   // The people named under "Found by", each with how many plants. Kept on the device: it is not sent when a plant is shared.
   function finders(db) {
@@ -814,7 +841,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, cleanFind, finders, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,
