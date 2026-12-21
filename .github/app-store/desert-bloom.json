@@ -32,6 +32,8 @@
     "• Note who found each plant, and show one person's finds with a tap",
     "• A map of your finds, each pin showing the plant's photo",
     "• Drag a pin to put a plant's spot in exactly the right place",
+    "• Note who found each plant, and list one person's finds",
+    "• Monitor a plant: pick how often to look at it again and get a reminder that opens the app at that plant",
     "• To find it again: how far away it is and in which direction, a nearest-first list, and buttons that open Maps for directions",
     "",
     "SHARE WHAT YOU FIND (OPTIONAL)",
@@ -52,18 +54,18 @@
     "The usual bloom seasons are a general guide for the Tucson area, drawn from public pages of the Arizona-Sonora Desert Museum and Saguaro National Park. The starter plants' pictures are from Wikimedia Commons, each credited in the app. This app is not affiliated with or endorsed by any of them. Please leave plants and flowers where they are."
   ],
   "reviewNotes": [
-    "PURPOSE: a personal field log for hikers and plant lovers in the Sonoran Desert (Tucson, Arizona). The user logs desert plants in flower (photo, date, bloom stage, place) and the app builds a personal bloom calendar. Finds saves the location of single notable plants (such as a crested saguaro) to find again.",
+    "PURPOSE: a personal field log for hikers and plant lovers in the Sonoran Desert (Tucson, Arizona). The user logs desert plants in flower and the app builds a personal bloom calendar. Finds saves the location of single notable plants to find again.",
     "HOW TO USE (no account or login):",
     "1. Launch the app (it opens on the Finds tab). Tap the Blooms tab, then tap \"See it with sample sightings first\" to fill it with made-up sightings.",
     "2. Tap \"Log a bloom\": optionally add a photo, tap \"Tap to pick the plant\", choose one, then Save.",
     "3. Plants or Calendar tab: tap any plant for its page: a picture, the usual bloom weeks, and a year-by-year table.",
-    "4. Finds tab: tap \"Log a plant\". The app asks for location to mark the spot (optional). Type a category such as \"Crested saguaros\", optionally a \"Found by\" name (never shared), and Save. On the find's page, \"How far from here?\" shows distance and direction; \"Show on the map\" opens a map in the app (MapKit) with each find as a photo pin; \"Move the pin\" lets the user drag it. \"Directions\" opens Apple Maps.",
+    "4. Finds tab: tap \"Log a plant\". The app asks for location to mark the spot (optional). Type a category such as \"Crested saguaros\", optionally a \"Found by\" name (never shared), and Save. On the find's page, \"How far from here?\" shows distance and direction; \"Show on the map\" opens a map in the app (MapKit) with each find as a photo pin; \"Move the pin\" lets the user drag it. \"Directions\" opens Apple Maps. \"Monitor this plant\" sets a reminder that opens that find when tapped.",
     "5. Sharing with everyone (user-generated content): after the first find is saved the app shows the sharing rules and asks: share every find automatically, choose find by find, or don't share. Nothing is sent before agreeing. With \"choose\", tap \"Share with everyone\" on a find. It then appears under Finds > \"Shared by everyone\", which any user can browse. Open a shared plant there for \"Copy it into my Finds\", \"Report this plant\" and \"Hide everything from [person]\". \"Stop sharing\" on your own find removes it. Any user may move a shared plant's pin (spot only, at most 1 mile); the rules say so.",
-    "6. Finds > \"Share by QR code or link\" draws a QR code holding the ticked finds; scanning it opens the web version (sonorablooms.pages.dev) with those finds, carried in the link itself. \"Make a link with photos\" uploads a copy and gives a link that works for 30 days.",
+    "6. Finds > \"Share by QR code or link\" draws a QR code holding the ticked finds; scanning it opens the web version with those finds. \"Make a link with photos\" uploads a copy and gives a link that works for 30 days.",
     "7. More tab: backup, restore, CSV export, sharing.",
-    "PERMISSIONS: Location (when in use) is requested only when the user taps a location button, starts a new find, or asks for a distance. Camera and photos only when adding a photo. All optional.",
+    "PERMISSIONS: Location (when in use) is requested only when the user taps a location button, starts a new find, or asks for a distance. Camera and photos only when adding a photo. Notifications only if the user ticks \"Monitor this plant\": local, no push server. All optional.",
     "EXTERNAL SERVICES: one, the app's own sharing service at sonorablooms.pages.dev/api, run by the developer on Cloudflare. It is contacted only after the user agrees to the sharing rules: to send shared finds, fetch the \"Shared by everyone\" list, or make a link with photos. No accounts: each install makes up a random id and key so only that device can edit or remove what it shared. The in-app map uses Apple MapKit. No analytics, ads, payments or AI. All else is stored on the device and works offline.",
-    "REGIONS: every region, in English. The starter plants are for the Tucson, Arizona area; users can add their own.",
+    "REGIONS: all, in English. Starter plants are for the Tucson area; users can add their own.",
     "THIRD-PARTY MATERIAL: the usual bloom months are general facts summarized from public pages of the Arizona-Sonora Desert Museum and Saguaro National Park, credited on the About screen; no affiliation is claimed. The 36 starter-plant photos are from Wikimedia Commons (public domain, CC0, CC BY or CC BY-SA); each shows its photographer and license under the picture. QR code library (MIT) credited.",
     "USER-GENERATED CONTENT (Guideline 1.2): users can share finds (text, location, photos of plants) on a list visible to all users. Safeguards: (1) sharing rules must be agreed to before first use and state that objectionable content and abusive users are not tolerated; (2) the service refuses text with web links or offensive words; (3) every shared plant has \"Report this plant\", and two reports hide it from everyone until reviewed; (4) \"Hide everything from [person]\" blocks that user's content on the device; (5) the developer reviews reports within 24 hours, removes offending content and blocks the device that shared it, and is emailed each pin move; (6) contact: the support URL.",
     "ACCOUNTS, PAID CONTENT: none."
@@ -97,9 +99,10 @@
       }
     ]
   },
-  "version": "1.9",
+  "version": "1.10",
   "whatsNew": [
-    "New: note who found each plant. Add a Found by name to a find, then tap a name at the top of Finds to see only that person's plants. The name stays on your device and is not sent when a plant is shared.",
-    "On the Log a plant form, the photo buttons now sit just below the category, so the photo comes first."
+    "New: Monitor this plant. Tick it on any find, choose how often to look at the plant again, and get a reminder that opens the app at that plant.",
+    "New: Found by. Note who found each plant, and show one person's finds.",
+    "The photo buttons on the Log a plant form now sit just below the category."
   ]
 }
