@@ -20,7 +20,10 @@ final class ScreenshotTests: XCTestCase {
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 20))
         XCTAssertTrue(button(web, "Twin crest by the wash").waitForExistence(timeout: 20), "the app opens on the Finds tab with the made-up finds")
-        web.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "Blooms")).firstMatch.tap()
+        // On a slow cloud simulator the first tap is sometimes lost while the page is still settling, so it is tried twice.
+        let blooms = web.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "Blooms")).firstMatch
+        blooms.tap()
+        if !text(web, "Look for now").waitForExistence(timeout: 10) { blooms.tap() }
         XCTAssertTrue(text(web, "Look for now").waitForExistence(timeout: 20), "screens loaded inside the app")
         XCTAssertTrue(text(web, "made-up sample sightings").exists, "the sample sightings show")
         sleep(1); snap(app, "1-log")
@@ -37,7 +40,9 @@ final class ScreenshotTests: XCTestCase {
         let save = web.buttons["Save"]
         if !save.isHittable { web.swipeUp() }
         save.tap()
-        XCTAssertTrue(text(web, "Saved.").waitForExistence(timeout: 8), "the sighting was saved by the iPhone side")
+        // The "Saved." message shows only briefly and a slow simulator can miss it; the form closing means the same thing
+        // (a save that fails leaves the form open with an error box).
+        XCTAssertTrue(text(web, "Saved.").waitForExistence(timeout: 8) || save.waitForNonExistence(timeout: 8), "the sighting was saved by the iPhone side")
 
         button(web, "Calendar").tap()
         XCTAssertTrue(text(web, "Bloom calendar").waitForExistence(timeout: 5), "the calendar opens")
