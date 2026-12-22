@@ -132,7 +132,9 @@
     return `<li><button class="item" data-open-find="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" data-photo="${esc(ph)}_t">` : '<span class="thumb sw">🌵</span>'}<span class="body">
       <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}${f.shared ? ' <span class="tag">shared</span>' : ""}${dueNow(f) ? ' <span class="tag">⏰ due for a look</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
   }
-  const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button">My finds</button><button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button">Shared by everyone</button></div>`;
+  const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button">My finds</button>${db.finds.some((f) => f.from) ? `<button class="chip" data-find-view="copied" aria-pressed="${findView === "copied"}" type="button">Copied from others</button>` : ""}<button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button">Shared by everyone</button></div>`;
+  // My finds holds the plants entered on this device; plants copied from the shared list have their own view.
+  const findsShown = () => { const copied = findView === "copied"; return Object.assign({}, db, { finds: db.finds.filter((f) => !!f.from === copied) }); };
   function remoteItem(x) {
     const f = x.find, ph = f.photoIds[0], mine = f.owner && f.owner === db.share.id;
     const sub = [x.miles != null ? B.awayText(here.lat, here.lon, f.lat, f.lon) : "", f.name ? f.category : "", f.place, mine ? "" : f.by ? "from " + f.by : ""].filter(Boolean).join(" · ");
@@ -188,18 +190,19 @@
   }
   function viewFinds() {
     if (findView === "all") return viewShared();
-    const cats = B.categories(db);
+    if (findView === "copied" && !db.finds.some((f) => f.from)) findView = "mine";
+    const shown = findsShown(), cats = B.categories(shown);
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
     let h = freshCard() + `<button class="big primary" data-act="new-find" type="button">＋ Log a plant</button>` + viewSwitch();
     if (Store.map && db.finds.some((f) => f.lat != null)) h += `<button class="btn" data-act="finds-map" type="button" style="margin-bottom:10px">🗺️ Map of my finds</button>`;
-    if (!db.finds.length) {
+    if (!shown.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
         <p>Stand at the plant and tap the button above. The device marks where you are; you choose a category of your own (such as <b>Crested saguaros</b>) and add photos and notes. Each time you go back you can add a visit with a new photo.</p></div>`;
     }
-    const who = B.finders(db);
+    const who = B.finders(shown);
     if (findBy && !who.some((c) => sameCat(c.name, findBy))) findBy = "";
-    const list = B.listFinds(db, findCat, here, findBy);
-    h += `<div class="card"><h2>Finds <span class="soft small">(${db.finds.length})</span></h2>
+    const list = B.listFinds(shown, findCat, here, findBy);
+    h += `<div class="card"><h2>${findView === "copied" ? "Copied from others" : "My finds"} <span class="soft small">(${shown.finds.length})</span></h2>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
       ${who.length ? `<div class="chips"><span class="soft small" style="align-self:center">Found by</span><button class="chip" data-filter-by="" aria-pressed="${!findBy}" type="button">Anyone</button>${who.map((c) => `<button class="chip" data-filter-by="${esc(c.name)}" aria-pressed="${sameCat(c.name, findBy)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>` : ""}
       <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="share-open" type="button">▦ Share by QR code or link</button></div>
@@ -967,7 +970,7 @@
         return render();
       }
       case "near-off": here = null; return render();
-      case "share-open": return openSheet({ type: "share", ids: B.listFinds(db, findCat, null).map((x) => x.find).filter((f) => f.lat != null).map((f) => f.id) });
+      case "share-open": return openSheet({ type: "share", ids: B.listFinds(findsShown(), findCat, null).map((x) => x.find).filter((f) => f.lat != null).map((f) => f.id) });
       case "share-all": top.ids = db.finds.filter((f) => f.lat != null).map((f) => f.id); top.link = null; return renderSheet();
       case "share-none": top.ids = []; top.link = null; return renderSheet();
       case "share-one": return openSheet({ type: "shareone", id: top.id });
@@ -1115,7 +1118,7 @@
     if (el.dataset.tab) { tab = el.dataset.tab; sheets = []; draft = null; dropFindDraft(); dropVisitDraft(); window.scrollTo(0, 0); return render(); }
     if (el.dataset.openFind) return openSheet({ type: "find", id: el.dataset.openFind });
     if (el.dataset.openRemote) return openSheet({ type: "remote", id: el.dataset.openRemote });
-    if (el.dataset.findView) { findView = el.dataset.findView; findCat = ""; if (findView === "all" && db.share.agreed && !remote) loadRemote(); return render(); }
+    if (el.dataset.findView) { findView = el.dataset.findView; findCat = ""; findBy = ""; if (findView === "all" && db.share.agreed && !remote) loadRemote(); return render(); }
     if (el.dataset.openPhoto) return openSheet({ type: "photo", id: el.dataset.openPhoto });
     if (el.dataset.filterCat != null) { findCat = el.dataset.filterCat; return render(); }
     if (el.dataset.cat) { fdraft.category = el.dataset.cat; return renderSheet(); }
@@ -1187,7 +1190,7 @@
     await Store.saveDB(db); renderSheet();
   }
   // A tapped reminder opens its plant.
-  window.__bloomOpenFind = (id) => { if (!db || !db.finds.some((f) => f.id === id)) return; tab = "finds"; findView = "mine"; sheets = [{ type: "find", id }]; render(); window.scrollTo(0, 0); };
+  window.__bloomOpenFind = (id) => { if (!db || !db.finds.some((f) => f.id === id)) return; tab = "finds"; findView = db.finds.some((f) => f.id === id && f.from) ? "copied" : "mine"; sheets = [{ type: "find", id }]; render(); window.scrollTo(0, 0); };
   if (Store.notify) { const rawSave = Store.saveDB.bind(Store); Store.saveDB = async (d) => { await rawSave(d); monitorSync(); }; }
 
   // ---------- start ----------
