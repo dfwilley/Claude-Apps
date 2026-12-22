@@ -25,6 +25,8 @@
     // Reminders for monitored plants (iPhone and iPad only): replaces the whole set. items: [{ id, due: "YYYY-MM-DD", title, body }].
     // Answers { allowed: false } if notifications are turned off for the app.
     notify(items) { return native("notify", { items }); },
+    // One reminder a minute from now, to see that notifications work. item: { id, title, body }.
+    notifyTest(item) { return native("notifyTest", { item }); },
     // The find a tapped reminder asked to open, once, or null.
     pendingOpen() { return native("pendingOpen"); },
     // The map inside the app (iPhone and iPad only). pins: [{ id, name, lat, lon, photoId, blob }]; a pin with a blob (a photo not saved yet) is sent as data.

@@ -588,7 +588,9 @@ async function serviceTests() {
   B.saveVisit(d, a.id, { date: "2026-12-05", note: "Looked." }); B.saveVisit(d, a.id, { date: "2026-11-20", note: "Before it was monitored." });
   assert.strictEqual(B.monitorDue(d.finds.find((f) => f.id === a.id)), "2026-12-15", "a later visit restarts the count; an earlier one does not");
   const r = B.monitorReminders(d, "2026-12-10");
-  assert.deepStrictEqual(r.map((x) => [x.id, x.due]), [[a.id, "2026-12-15"]], "only plants whose day has not come: " + c.id + " is overdue");
+  assert.deepStrictEqual(r.map((x) => [x.id, x.due]), [[a.id, "2026-12-15"]], "only plants whose day has not passed: " + c.id + " is overdue");
+  assert.deepStrictEqual(B.monitorReminders(d, "2026-12-15").map((x) => x.id), [a.id], "a reminder due today stays, or opening the app that morning would cancel it");
+  assert.deepStrictEqual(B.monitorReminders(d, "2026-12-16"), []);
   assert.ok(r[0].title === "Time to check on Crested saguaros" && r[0].body.includes("Wash Trail") && r[0].body.includes("every 10 days"));
   assert.strictEqual(B.monitorText({ every: 1, unit: "weeks" }), "1 week");
   assert.ok(!("monitor" in B.shareBody(d.finds[0])), "the setting is not sent when a plant is shared");

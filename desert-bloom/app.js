@@ -365,7 +365,7 @@
         <input type="number" id="monEvery" data-act="mon-every" inputmode="numeric" min="1" max="999" value="${mon.every}" style="width:5em">
         <select id="monUnit" data-act="mon-unit" aria-label="Days, weeks or months">${B.MONITOR_UNITS.map((u) => `<option value="${u}" ${u === mon.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
       <p>${due > today() ? "Next look: <b>" + esc(B.longDate(due)) + "</b>." : "<b>Due for a look" + (due < today() ? " since " + esc(B.longDate(due)) : " today") + ".</b>"}</p>
-      <div class="row"><button class="btn" data-act="mon-checked" type="button">✓ I checked it today</button><button class="btn" data-act="new-visit" type="button">＋ Add a visit</button></div>
+      <div class="row"><button class="btn" data-act="mon-checked" type="button">✓ I checked it today</button><button class="btn" data-act="new-visit" type="button">＋ Add a visit</button>${Store.notifyTest ? '<button class="btn" data-act="mon-test" type="button">🔔 Send a test reminder</button>' : ""}</div>
       <p class="soft small">${Store.notify ? (monitorOff ? "Notifications are turned off for Sonora Blooms, so no reminder can be sent. Turn them on in Settings, Notifications." : "A notification arrives at 9 in the morning on that day; tap it to open this plant.") : "Reminders are sent by the iPhone and iPad app. Here the plant is marked as due on the Finds list."} Logging a visit or tapping the button starts the count again.</p>`;
     else h += `<p class="soft small">Get a reminder to come back and look at this plant every so often.</p>`;
     h += `</div><div class="card"><h2>Share with everyone</h2>`;
@@ -934,6 +934,14 @@
       case "new-find": return startFindDraft(null);
       case "edit-find": return startFindDraft(db.finds.find((f) => f.id === top.id));
       case "f-locate": return locateFind();
+      case "mon-test": {
+        const f = db.finds.find((x) => x.id === top.id); if (!f) return;
+        try {
+          const r = await Store.notifyTest({ id: f.id, title: "Time to check on " + B.findTitle(f), body: "This is a test reminder from Sonora Blooms." });
+          monitorOff = !!(r && r.allowed === false); renderSheet();
+          return toast(monitorOff ? "Notifications are turned off for Sonora Blooms in Settings." : "A test reminder arrives in one minute. Lock the screen or leave the app to see it.");
+        } catch (e) { return toast(e.message); }
+      }
       case "mon-checked": await setMonitor(top.id, { since: today() }); return toast("Checked. The count starts again from today.");
       case "f-map": return mapFindDraft();
       case "finds-map": return showFindsMap();

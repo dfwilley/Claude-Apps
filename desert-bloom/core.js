@@ -456,11 +456,12 @@
     return addInterval(from, m.every, m.unit);
   }
   function monitorText(m) { return m.every + " " + (m.every === 1 ? m.unit.slice(0, -1) : m.unit); }
-  // The reminders the device should hold: one per monitored plant whose day has not come yet, soonest first.
+  // The reminders the device should hold: one per monitored plant due today or later, soonest first. Today's must stay
+  // in the set: the set replaces what the device holds, so leaving it out would cancel a reminder that has not gone off yet.
   // iPhones keep at most 64 waiting notifications, so only the soonest 60 are asked for.
   function monitorReminders(db, todayStr) {
     return db.finds.map((f) => ({ id: f.id, due: monitorDue(f), title: "Time to check on " + findTitle(f), body: (f.place ? f.place + ". " : "") + "You asked to look at this plant every " + (f.monitor ? monitorText(f.monitor) : "") + "." }))
-      .filter((x) => x.due && x.due > todayStr).sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id)).slice(0, 60);
+      .filter((x) => x.due && x.due >= todayStr).sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id)).slice(0, 60);
   }
   // The people named under "Found by", each with how many plants. Kept on the device: it is not sent when a plant is shared.
   function finders(db) {

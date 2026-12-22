@@ -109,6 +109,8 @@ final class BloomController: UIViewController, WKScriptMessageHandler, WKUIDeleg
             // Reminders for monitored plants: the whole set each time.
             let items = (m["items"] as? [[String: Any]]) ?? []
             Reminders.shared.replace(with: items) { allowed in self.reply(id, value: ["allowed": allowed]) }
+        case "notifyTest":
+            Reminders.shared.test((m["item"] as? [String: Any]) ?? [:]) { allowed in self.reply(id, value: ["allowed": allowed]) }
         case "pendingOpen":
             // The screens are up: from now on a tapped reminder opens its plant straight away.
             Reminders.shared.open = { [weak self] find in self?.web.evaluateJavaScript("window.__bloomOpenFind && window.__bloomOpenFind('\(find)')") }

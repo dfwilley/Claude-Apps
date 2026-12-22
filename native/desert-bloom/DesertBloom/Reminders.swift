@@ -47,6 +47,21 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// One reminder a minute from now, so the user can see that notifications reach them and open the plant.
+    func test(_ item: [String: Any], done: @escaping (Bool) -> Void) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            guard ok, let id = item["id"] as? String, Library.isSafeId(id) else { return done(false) }
+            let c = UNMutableNotificationContent()
+            c.title = String(((item["title"] as? String) ?? "Time to check on a plant").prefix(120))
+            c.body = String(((item["body"] as? String) ?? "").prefix(240))
+            c.sound = .default
+            c.userInfo = ["find": id]
+            center.add(UNNotificationRequest(identifier: "test-reminder", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 60, repeats: false)))
+            done(true)
+        }
+    }
+
     // A reminder that comes due while the app is open still shows.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .list, .sound])
