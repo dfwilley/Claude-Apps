@@ -655,6 +655,20 @@
   // Anyone can move a shared plant's pin, and the new spot follows the plant to every device that has it: the copies
   // people made, and the plant on the device that shared it. Run on each list fetched; gives back the finds it moved.
   // Left alone: a copy whose own move is still waiting to be sent, and a plant of yours with changes not sent yet.
+  // Whose plant is it? By the person's name, not the device: a plant is mine when its "Found by" is the name I gave
+  // under More. A plant with no name on it is mine if it was entered here, and not if it was copied from the shared
+  // list. With no name given there is nothing to go by, so the plants entered on this device are mine.
+  function isMine(db, f) {
+    const me = tidy(db.share && db.share.name).toLowerCase();
+    if (!me || !f.foundBy) return !f.from;
+    return f.foundBy.toLowerCase() === me;
+  }
+  // Copies made before version 1.10 did not keep who shared them: fills in "Found by" from the shared list. Returns how many.
+  function nameCopies(db, list) {
+    let n = 0;
+    for (const x of list) { if (!x.by) continue; for (const f of db.finds) if (f.from === x.id && !f.foundBy) { f.foundBy = tidy(x.by).slice(0, 40); n++; } }
+    return n;
+  }
   function applyMoves(db, list) {
     const out = [];
     for (const f of list) {
@@ -700,7 +714,7 @@
     const dup = db.finds.some((f) => f.from === x.id || (x.lat != null && f.lat != null && f.category.toLowerCase() === x.category.toLowerCase() && f.name.toLowerCase() === x.name.toLowerCase() && miles(f.lat, f.lon, x.lat, x.lon) * 5280 < 30));
     if (dup) return null;
     const fromPhotos = {}; for (const p of x.photoIds) if (photoMap[p]) fromPhotos[p] = photoMap[p];
-    const rec = saveFind(db, { category: x.category, name: x.name, date: x.date, place: x.place, lat: x.lat, lon: x.lon, acc: x.acc, note: copiedNote(x),
+    const rec = saveFind(db, { category: x.category, name: x.name, date: x.date, foundBy: x.by, place: x.place, lat: x.lat, lon: x.lon, acc: x.acc, note: copiedNote(x),
       photoIds: x.photoIds.map((p) => photoMap[p]).filter(Boolean), visits: [], from: x.id, fromUpdated: x.updated, fromNote: copiedNote(x), fromPhotos });
     for (const v of x.visits) { const photoId = v.photoId && photoMap[v.photoId] ? photoMap[v.photoId] : null; if (v.note.trim() || photoId) saveVisit(db, rec.id, { date: v.date, note: v.note, photoId }); }
     return rec;
@@ -842,7 +856,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, isMine, nameCopies, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,

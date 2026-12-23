@@ -615,4 +615,21 @@ async function serviceTests() {
   assert.strictEqual(sag.now.stage, "peak");
 }
 
+{
+  // My finds goes by the person's name, not the device.
+  const d = B.emptyDB();
+  const own = B.saveFind(d, { category: "Crested saguaros", date: "2026-12-01", foundBy: "" });
+  const pat = B.saveFind(d, { category: "Crested saguaros", date: "2026-12-02", foundBy: "Pat" });
+  const copy = B.saveFind(d, { category: "Crested saguaros", date: "2026-12-03", foundBy: "", from: "abcdefghijklmnop1234.f-1" });
+  assert.strictEqual(d.finds.find((f) => f.id === copy.id).from, "abcdefghijklmnop1234.f-1");
+  const mine = () => d.finds.filter((f) => B.isMine(d, f)).map((f) => f.id).sort();
+  assert.deepStrictEqual(mine(), [own.id, pat.id].sort(), "with no name given, the plants entered here are mine");
+  d.share.name = "dave";
+  assert.deepStrictEqual(mine(), [own.id], "Pat's plant is not mine, and neither is an unnamed copy");
+  assert.strictEqual(B.nameCopies(d, [{ id: "abcdefghijklmnop1234.f-1", by: "Dave" }]), 1);
+  assert.deepStrictEqual(mine(), [own.id, copy.id].sort(), "a copy of a plant shared under my name is mine on this device too");
+  assert.strictEqual(B.nameCopies(d, [{ id: "abcdefghijklmnop1234.f-1", by: "Someone" }]), 0, "a name already there is kept");
+  d.share.name = "Pat";
+  assert.deepStrictEqual(mine(), [own.id, pat.id].sort());
+}
 serviceTests().then((ran) => console.log("desert-bloom: all tests passed (" + B.GUIDE.length + " starter plants" + (ran ? ", sharing service included" : "") + ")")).catch((e) => { console.error(e); process.exit(1); });

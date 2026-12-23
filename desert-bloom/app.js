@@ -132,9 +132,10 @@
     return `<li><button class="item" data-open-find="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" data-photo="${esc(ph)}_t">` : '<span class="thumb sw">🌵</span>'}<span class="body">
       <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}${f.shared ? ' <span class="tag">shared</span>' : ""}${dueNow(f) ? ' <span class="tag">⏰ due for a look</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
   }
-  const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button">My finds</button>${db.finds.some((f) => f.from) ? `<button class="chip" data-find-view="copied" aria-pressed="${findView === "copied"}" type="button">Copied from others</button>` : ""}<button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button">Shared by everyone</button></div>`;
-  // My finds holds the plants entered on this device; plants copied from the shared list have their own view.
-  const findsShown = () => { const copied = findView === "copied"; return Object.assign({}, db, { finds: db.finds.filter((f) => !!f.from === copied) }); };
+  const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button">My finds</button>${db.finds.some((f) => !B.isMine(db, f)) ? `<button class="chip" data-find-view="copied" aria-pressed="${findView === "copied"}" type="button">Other people's</button>` : ""}<button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button">Shared by everyone</button></div>`;
+  // My finds holds the plants found by the person named under More, whichever device they were entered on; the rest
+  // of the plants kept here have their own view.
+  const findsShown = () => { const others = findView === "copied"; return Object.assign({}, db, { finds: db.finds.filter((f) => !B.isMine(db, f) === others) }); };
   function remoteItem(x) {
     const f = x.find, ph = f.photoIds[0], mine = f.owner && f.owner === db.share.id;
     const sub = [x.miles != null ? B.awayText(here.lat, here.lon, f.lat, f.lon) : "", f.name ? f.category : "", f.place, mine ? "" : f.by ? "from " + f.by : ""].filter(Boolean).join(" · ");
@@ -190,10 +191,11 @@
   }
   function viewFinds() {
     if (findView === "all") return viewShared();
-    if (findView === "copied" && !db.finds.some((f) => f.from)) findView = "mine";
+    if (findView === "copied" && !db.finds.some((f) => !B.isMine(db, f))) findView = "mine";
     const shown = findsShown(), cats = B.categories(shown);
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
     let h = freshCard() + `<button class="big primary" data-act="new-find" type="button">＋ Log a plant</button>` + viewSwitch();
+    if (!db.share.name && db.finds.some((f) => f.from || f.foundBy)) h += `<p class="soft small">My finds goes by your name. Enter it under More (Name shown with your shared plants) and the plants found by you show here on every device you use.</p>`;
     if (Store.map && db.finds.some((f) => f.lat != null)) h += `<button class="btn" data-act="finds-map" type="button" style="margin-bottom:10px">🗺️ Map of my finds</button>`;
     if (!shown.finds.length) {
       return h + `<div class="card"><h2>Plants worth going back to</h2><p>Some plants are worth a second visit: a crested saguaro, a giant ironwood, the one cereus you know about. Save the spot here and the app will lead you back.</p>
@@ -202,7 +204,7 @@
     const who = B.finders(shown);
     if (findBy && !who.some((c) => sameCat(c.name, findBy))) findBy = "";
     const list = B.listFinds(shown, findCat, here, findBy);
-    h += `<div class="card"><h2>${findView === "copied" ? "Copied from others" : "My finds"} <span class="soft small">(${shown.finds.length})</span></h2>
+    h += `<div class="card"><h2>${findView === "copied" ? "Other people's finds" : "My finds"} <span class="soft small">(${shown.finds.length})</span></h2>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
       ${who.length ? `<div class="chips"><span class="soft small" style="align-self:center">Found by</span><button class="chip" data-filter-by="" aria-pressed="${!findBy}" type="button">Anyone</button>${who.map((c) => `<button class="chip" data-filter-by="${esc(c.name)}" aria-pressed="${sameCat(c.name, findBy)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>` : ""}
       <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="share-open" type="button">▦ Share by QR code or link</button></div>
@@ -240,7 +242,7 @@
     if (!db.share.agreed) return `<p class="soft small">Nothing is shared. A plant under Finds can be shared with everyone who uses the app, or sent to one person by QR code or link; it leaves this device only if you share it.</p>
       <button class="btn" data-act="share-setup" type="button">Set up sharing</button>`;
     return `<p>${n} of your plants ${n === 1 ? "is" : "are"} on the list everyone can see${waiting ? `; ${waiting} change${waiting === 1 ? " is" : "s are"} waiting for a signal` : ""}.</p>
-      <label class="f" for="shName2">Name shown with your shared plants <span class="soft small">(optional)</span></label><input type="text" id="shName2" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
+      <label class="f" for="shName2">Name shown with your shared plants <span class="soft small">(optional; My finds lists the plants found by this name)</span></label><input type="text" id="shName2" maxlength="30" value="${esc(db.share.name)}" placeholder="Such as a first name or trail name" autocomplete="off">
       <label class="row" style="margin-top:8px"><input type="checkbox" data-act="toggle-auto" ${db.share.auto === "on" ? "checked" : ""} style="width:22px;height:22px"> <span>Share every find automatically</span></label>
       <p class="soft small">${db.share.auto === "on" ? "Each plant you save under Finds that has a spot goes on the shared list by itself. Plants you copied from other people, and ones you took back with Stop sharing, do not." : "Off: a plant is shared only when you tap Share with everyone on it."}</p>
       <div class="row" style="margin-top:8px"><button class="btn" data-act="name-save" type="button">Save the name</button>${waiting ? '<button class="btn" data-act="sync-now" type="button">Send the waiting changes</button>' : ""}${hid ? `<button class="btn" data-act="unhide" type="button">Show the ${hid} ${hid === 1 ? "person" : "people"} I hid again</button>` : ""}</div>
@@ -558,6 +560,7 @@
     if (!Array.isArray(db.share.seen)) { B.markSeen(db, remote); await save(); }
     fresh = db.share.notify || db.share.autoCopy ? B.newShared(db, remote) : [];
     for (const f of fresh) freshIds.add(f.id);
+    if (B.nameCopies(db, remote)) await save();
     const moved = B.applyMoves(db, remote);   // pins other people moved follow the plant here without asking
     if (moved.length) { await save(); toast(moved.length === 1 ? "The spot of " + B.findTitle(moved[0]) + " was moved by someone who has it." : moved.length + " plants' spots were moved by people who have them."); }
     changed = B.changedCopies(db, remote);
@@ -713,7 +716,7 @@
     } catch (e) { toast(e.message); }
   }
   function startFindDraft(f) {
-    fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), foundBy: "", place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
+    fdraft = f ? Object.assign({}, f, { isEdit: true }) : { id: null, category: findCat || "", name: "", date: today(), foundBy: db.share.name || "", place: "", lat: null, lon: null, acc: null, note: "", photoIds: [], visits: [] };
     fdraft.photos = fdraft.photoIds.map((id) => ({ id })); fdraft.oldPhotoIds = fdraft.photoIds.slice(); fdraft.touchedDate = !!f; fdraft.locating = false;
     openSheet({ type: "findform" });
     if (!f) locateFind(true);   // a new find starts by marking where you are standing; a chosen photo that knows its place replaces that
@@ -1190,7 +1193,7 @@
     await Store.saveDB(db); renderSheet();
   }
   // A tapped reminder opens its plant.
-  window.__bloomOpenFind = (id) => { if (!db || !db.finds.some((f) => f.id === id)) return; tab = "finds"; findView = db.finds.some((f) => f.id === id && f.from) ? "copied" : "mine"; sheets = [{ type: "find", id }]; render(); window.scrollTo(0, 0); };
+  window.__bloomOpenFind = (id) => { if (!db || !db.finds.some((f) => f.id === id)) return; tab = "finds"; findView = db.finds.some((f) => f.id === id && !B.isMine(db, f)) ? "copied" : "mine"; sheets = [{ type: "find", id }]; render(); window.scrollTo(0, 0); };
   if (Store.notify) { const rawSave = Store.saveDB.bind(Store); Store.saveDB = async (d) => { await rawSave(d); monitorSync(); }; }
 
   // ---------- start ----------
