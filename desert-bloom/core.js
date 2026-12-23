@@ -658,6 +658,10 @@
   // Whose plant is it? By the person's name, not the device: a plant is mine when its "Found by" is the name I gave
   // under More. A plant with no name on it is mine if it was entered here, and not if it was copied from the shared
   // list. With no name given there is nothing to go by, so the plants entered on this device are mine.
+  // The plant kept on this device for one on the shared list: a copy of it, or the user's own plant that was shared. Or null.
+  function localOf(db, x) {
+    return db.finds.find((f) => f.from === x.id) || (db.share.id && x.owner === db.share.id ? db.finds.find((f) => db.share.id + "." + f.id === x.id) : null) || null;
+  }
   function isMine(db, f) {
     const me = tidy(db.share && db.share.name).toLowerCase();
     if (!me || !f.foundBy) return !f.from;
@@ -856,7 +860,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, isMine, nameCopies, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, isMine, nameCopies, localOf, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,

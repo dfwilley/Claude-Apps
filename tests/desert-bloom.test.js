@@ -631,5 +631,10 @@ async function serviceTests() {
   assert.strictEqual(B.nameCopies(d, [{ id: "abcdefghijklmnop1234.f-1", by: "Someone" }]), 0, "a name already there is kept");
   d.share.name = "Pat";
   assert.deepStrictEqual(mine(), [own.id, pat.id].sort());
+  // a shared plant already kept here opens the device's own copy
+  d.share.id = "zyxwvutsrqponmlk9876";
+  assert.strictEqual(B.localOf(d, { id: "abcdefghijklmnop1234.f-1", owner: "abcdefghijklmnop1234" }).id, copy.id);
+  assert.strictEqual(B.localOf(d, { id: d.share.id + "." + own.id, owner: d.share.id }).id, own.id, "my own shared plant");
+  assert.strictEqual(B.localOf(d, { id: "abcdefghijklmnop1234.f-2", owner: "abcdefghijklmnop1234" }), null);
 }
 serviceTests().then((ran) => console.log("desert-bloom: all tests passed (" + B.GUIDE.length + " starter plants" + (ran ? ", sharing service included" : "") + ")")).catch((e) => { console.error(e); process.exit(1); });

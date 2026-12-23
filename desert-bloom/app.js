@@ -132,7 +132,8 @@
     return `<li><button class="item" data-open-find="${esc(f.id)}" type="button">${ph ? `<img class="thumb" alt="" data-photo="${esc(ph)}_t">` : '<span class="thumb sw">🌵</span>'}<span class="body">
       <span class="name">${esc(B.findTitle(f))}${f.visits.length ? ` <span class="tag">${f.visits.length} visit${f.visits.length === 1 ? "" : "s"}</span>` : ""}${f.shared ? ' <span class="tag">shared</span>' : ""}${dueNow(f) ? ' <span class="tag">⏰ due for a look</span>' : ""}</span><span class="sub">${esc(sub)}</span></span></button></li>`;
   }
-  const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button">My finds</button>${db.finds.some((f) => !B.isMine(db, f)) ? `<button class="chip" data-find-view="copied" aria-pressed="${findView === "copied"}" type="button">Other people's</button>` : ""}<button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button">Shared by everyone</button></div>`;
+  // The two views kept on the device say so, and the shared list says it is on the internet.
+  const viewSwitch = () => `<div class="chips switch"><button class="chip" data-find-view="mine" aria-pressed="${findView === "mine"}" type="button"><span>My finds<small>📱 This device</small></span></button>${db.finds.some((f) => !B.isMine(db, f)) ? `<button class="chip" data-find-view="copied" aria-pressed="${findView === "copied"}" type="button"><span>Other people's<small>📱 This device</small></span></button>` : ""}<button class="chip" data-find-view="all" aria-pressed="${findView === "all"}" type="button"><span>Shared by everyone<small>☁️ Internet</small></span></button></div>`;
   // My finds holds the plants found by the person named under More, whichever device they were entered on; the rest
   // of the plants kept here have their own view.
   const findsShown = () => { const others = findView === "copied"; return Object.assign({}, db, { finds: db.finds.filter((f) => !B.isMine(db, f) === others) }); };
@@ -177,6 +178,7 @@
     if (findCat && !cats.some((c) => sameCat(c.name, findCat))) findCat = "";
     const list = B.listRemote(remote, findCat, here, db.share.hidden);
     h += `<div class="card"><h2>Shared by everyone <span class="soft small">(${B.listRemote(remote, "", null, db.share.hidden).length})</span></h2>
+      <p class="soft small">☁️ This list is on the internet and needs a signal to bring up to date. A plant you already have opens your own copy on this device.</p>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
       <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="remote-load" type="button" ${remoteBusy ? "disabled" : ""}>${remoteBusy ? "Fetching…" : "↻ Refresh"}</button></div>
       ${remoteErr ? `<p class="soft small">${esc(remoteErr)} Showing the list saved on this device${remoteAt ? " on " + esc(B.longDate(B.ymd(new Date(remoteAt)))) : ""}.</p>` : ""}`;
@@ -205,6 +207,7 @@
     if (findBy && !who.some((c) => sameCat(c.name, findBy))) findBy = "";
     const list = B.listFinds(shown, findCat, here, findBy);
     h += `<div class="card"><h2>${findView === "copied" ? "Other people's finds" : "My finds"} <span class="soft small">(${shown.finds.length})</span></h2>
+      <p class="soft small">📱 ${findView === "copied" ? "Plants found by other people that are stored on this device. They" : "Stored on this device. These"} work with no signal, and you can add visits and reminders.</p>
       <div class="chips"><button class="chip" data-filter-cat="" aria-pressed="${!findCat}" type="button">All</button>${cats.map((c) => `<button class="chip" data-filter-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, findCat)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>
       ${who.length ? `<div class="chips"><span class="soft small" style="align-self:center">Found by</span><button class="chip" data-filter-by="" aria-pressed="${!findBy}" type="button">Anyone</button>${who.map((c) => `<button class="chip" data-filter-by="${esc(c.name)}" aria-pressed="${sameCat(c.name, findBy)}" type="button">${esc(c.name)} (${c.count})</button>`).join("")}</div>` : ""}
       <div class="row"><button class="btn" data-act="near" type="button">📍 ${here ? "Update where I am" : "Nearest to me first"}</button>${here ? '<button class="btn" data-act="near-off" type="button">Sort by category</button>' : ""}<button class="btn" data-act="share-open" type="button">▦ Share by QR code or link</button></div>
@@ -363,6 +366,7 @@
         <p class="small soft">${esc(B.coordText(f.lat, f.lon))}${f.acc ? " · saved good to about " + Math.round(f.acc * 3.281) + " feet" : ""}</p>${Store.map ? `<div class="row"><button class="btn" data-act="find-map" type="button">🗺️ Show on the map</button><button class="btn" data-act="move-pin" type="button">Move the pin</button></div>` : ""}${mapLinks(f.lat, f.lon, title)}
         <button class="btn" data-act="share-one" type="button" style="margin-top:8px">▦ Share this spot by QR code</button>`;
     }
+    if (f.from && (remote || []).some((y) => y.id === f.from)) h += `<button class="btn" data-act="see-shared" type="button" style="margin-top:8px">☁️ See it on the shared list</button>`;
     const mon = f.monitor || { on: false, every: 2, unit: "weeks", since: "" }, due = B.monitorDue(f);
     h += `</div><div class="card"><h2>Monitor</h2>
       <label class="row"><input type="checkbox" data-act="mon-on" ${mon.on ? "checked" : ""} style="width:22px;height:22px"> <span><b>Monitor this plant</b></span></label>`;
@@ -940,6 +944,7 @@
       case "new-find": return startFindDraft(null);
       case "edit-find": return startFindDraft(db.finds.find((f) => f.id === top.id));
       case "f-locate": return locateFind();
+      case "see-shared": { const f = db.finds.find((x) => x.id === top.id); return f && f.from ? openSheet({ type: "remote", id: f.from }) : null; }
       case "mon-test": {
         const f = db.finds.find((x) => x.id === top.id); if (!f) return;
         try {
@@ -1120,7 +1125,10 @@
     const el = ev.target.closest("button, a"); if (!el || el.tagName === "A") return;
     if (el.dataset.tab) { tab = el.dataset.tab; sheets = []; draft = null; dropFindDraft(); dropVisitDraft(); window.scrollTo(0, 0); return render(); }
     if (el.dataset.openFind) return openSheet({ type: "find", id: el.dataset.openFind });
-    if (el.dataset.openRemote) return openSheet({ type: "remote", id: el.dataset.openRemote });
+    if (el.dataset.openRemote) {   // a shared plant already kept here opens the device's own copy, with its visits and reminders
+      const x = (remote || []).find((y) => y.id === el.dataset.openRemote), own = x ? B.localOf(db, x) : null;
+      return openSheet(own ? { type: "find", id: own.id } : { type: "remote", id: el.dataset.openRemote });
+    }
     if (el.dataset.findView) { findView = el.dataset.findView; findCat = ""; findBy = ""; if (findView === "all" && db.share.agreed && !remote) loadRemote(); return render(); }
     if (el.dataset.openPhoto) return openSheet({ type: "photo", id: el.dataset.openPhoto });
     if (el.dataset.filterCat != null) { findCat = el.dataset.filterCat; return render(); }

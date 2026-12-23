@@ -124,5 +124,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .item.check { cursor: pointer; }
 .item.check input { width: 26px; height: 26px; flex: none; accent-color: var(--accent); }
 .switch { margin: 10px 0 2px; }
-.switch .chip { flex: 1; justify-content: center; }
+.switch .chip { flex: 1; justify-content: center; text-align: center; border-radius: 14px; padding: 8px 6px; }
+.switch .chip small { display: block; font-size: 11px; font-weight: normal; opacity: .8; margin-top: 2px; white-space: nowrap; }
 input[readonly] { font-size: 13px; }
