@@ -102,7 +102,9 @@
   "version": "1.10",
   "whatsNew": [
     "New: Monitor this plant. Tick it on any find, choose how often to look at the plant again, and get a reminder that opens the app at that plant.",
-    "New: Found by. Note who found each plant, and show one person's finds.",
+    "New: Found by. Note who found each plant. My finds lists the plants found by you on every device you use.",
+    "The Finds switch shows what is stored on the device and what is on the internet.",
+    "A photo taken very close to a plant you already have asks whether it is the same plant, and can add the photo to it.",
     "The photo buttons on the Log a plant form now sit just below the category."
   ]
 }

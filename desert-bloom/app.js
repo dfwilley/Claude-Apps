@@ -233,6 +233,7 @@
         <button class="btn" data-act="${hasSamples() ? "samples-off" : "samples-on"}" type="button">${hasSamples() ? "Remove the samples" : "Show sample sightings"}</button></div>
       <div class="card web-only"><h2>Put it on your Home Screen</h2><p class="soft small">In Safari, tap Share, then Add to Home Screen. It then opens like an app and works with no signal.</p></div>
       <div class="card"><h2>About</h2><p>Sonora Blooms ${esc(B.VERSION)}${window.__bloomBuild ? " (build " + esc(String(window.__bloomBuild)) + ")" : ""} · <a href="privacy.html">Privacy policy</a></p>
+        <p><b>New in version ${esc(B.VERSION)}</b></p><ul class="small">${B.WHATS_NEW.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
         <p class="soft small">The starter list of ${B.GUIDE.length} plants and their usual seasons is a general guide for the Tucson area, drawn from:</p>
         <ul class="small">${B.SOURCES.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("")}</ul>
         <p class="small">The starter plants' pictures come from Wikimedia Commons. Each one's photographer and licence are shown under the picture on that plant's page.</p>
@@ -734,6 +735,7 @@
       <label class="f">Photos</label>
       ${fdraft.photos.length ? `<div class="pgrid">${fdraft.photos.map((ph, i) => `<div class="cell">${ph.id ? `<img alt="Photo ${i + 1}" data-photo="${esc(ph.id)}_t">` : `<img alt="Photo ${i + 1}" data-new="${i}">`}<button class="x" data-drop-photo="${i}" type="button" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("")}</div>` : '<p class="soft small">No photos yet. The whole plant, a close-up, and the view walking up to it all help you find it again.</p>'}
       <div class="row" style="margin-top:8px"><button class="btn" data-act="f-camera" type="button">📷 Take a photo</button><button class="btn" data-act="f-library" type="button">🖼️ Choose a photo</button></div>
+      ${nearCard()}
       <label class="f">Where it is</label>
       <div class="row"><button class="btn" data-act="f-locate" type="button" ${fdraft.locating ? "disabled" : ""}>📍 ${fdraft.locating ? "Finding you…" : fdraft.lat != null ? "Update to where I am now" : "Use my location"}</button>
         ${Store.map ? `<button class="btn" data-act="f-map" type="button" ${fdraft.locating ? "disabled" : ""}>🗺️ ${fdraft.lat != null ? "Move the pin on the map" : "Set it on the map"}</button>` : ""}
@@ -745,6 +747,39 @@
       ${B.finders(db).length ? `<div class="chips">${B.finders(db).map((c) => `<button class="chip" data-by="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.foundBy || "")}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Next time the name will be here to tap. It stays on this device and is not shared.</p>'}
       <label class="f" for="gNote">Notes</label><textarea id="gNote" placeholder="What makes it interesting, how to spot it, where to park, anything worth remembering">${esc(fdraft.note)}</textarea>
       <button class="big primary" data-act="save-find" type="button">Save</button>`;
+  }
+  // Shown on the Log a plant form while the photo's spot is very close to a plant already kept on the device.
+  function nearPlant() {
+    // Whenever a new plant has a photo and its spot (from the photo or from the device) is that close; worked out afresh
+    // each time, so moving the spot away or clearing it takes the question away.
+    const d = fdraft; if (!d || d.isEdit || d.locating || !d.photos.some((ph) => !ph.id)) return null;
+    const near = B.nearFind(db, d.lat, d.lon, d.notSame);
+    return near ? { find: near.find, feet: Math.round(near.feet) } : null;
+  }
+  function nearCard() {
+    const n = nearPlant(); if (!n) return "";
+    const f = n.find, sub = [f.name ? f.category : "", f.place, f.date ? "found " + B.longDate(f.date) : ""].filter(Boolean).join(" · ");
+    return `<div class="card" style="border:2px solid var(--accent, #2f6b4a);margin-top:10px"><h2>Is this the same plant?</h2>
+      <p>${fdraft.spotFrom === "photo" ? "This photo was taken" : "This spot is"} ${n.feet < 5 ? "only a few" : "about " + n.feet} feet from a plant you already have:</p>
+      <div class="row" style="align-items:center;flex-wrap:nowrap">${f.photoIds[0] ? `<img alt="" data-photo="${esc(f.photoIds[0])}_t" style="width:64px;height:64px;object-fit:cover;border-radius:10px">` : ""}<div><b>${esc(B.findTitle(f))}</b>${sub ? `<br><span class="soft small">${esc(sub)}</span>` : ""}</div></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" data-act="f-same" type="button">Same plant: add the photo to it</button><button class="btn" data-act="f-new" type="button">No, a new plant</button></div>
+      <p class="soft small">Same plant adds the photo to that plant as a visit and saves no new plant.</p></div>`;
+  }
+  // The user said it is the plant already kept here: each new photo becomes a visit to it, dated from the photo.
+  async function addDraftToNear() {
+    const n = nearPlant(), d = fdraft; if (!n) return;
+    try {
+      let added = 0;
+      for (const ph of d.photos) {
+        if (ph.id) continue;
+        const date = ph.blobs.exif && B.validDate(ph.blobs.exif.date) && ph.blobs.exif.date <= today() ? ph.blobs.exif.date : today();
+        B.saveVisit(db, n.find.id, { id: null, date, note: "", photoId: await storePhoto(ph.blobs) }); added++;
+      }
+      await Store.saveDB(db);
+      dropFindDraft(); sheets = sheets.filter((s) => s.type !== "findform" && !(s.type === "find" && s.id === n.find.id)); sheets.push({ type: "find", id: n.find.id });
+      toast((added === 1 ? "Photo" : added + " photos") + " added to " + B.findTitle(n.find) + "."); render();
+      if (hasWaiting()) sync(true);
+    } catch (e) { alert("Could not save: " + e.message); }
   }
   async function locateFind(auto) {
     const d = fdraft; d.locating = true; renderSheet();
@@ -766,12 +801,14 @@
       if (B.spotFromPhoto(d, ph.exif, !capture)) {
         d.lat = ph.exif.lat; d.lon = ph.exif.lon; d.acc = null; d.spotFrom = "photo"; used.push("spot");
       }
+
       if (used.length) toast("Took the " + used.join(" and ") + " from the photo" + (moved && used.includes("spot") ? ", in place of where you are now." : "."));
     } catch (e) { alert(e.message); }
     renderSheet();
   }
   function dropFindDraft() { if (fdraft) for (const ph of fdraft.photos) if (ph.url) URL.revokeObjectURL(ph.url); fdraft = null; }
   async function saveFindDraft() {
+    if (nearPlant()) return toast("First say whether this is the same plant as the one already here.");
     const err = B.checkFind(fdraft); if (err) return toast(err);
     if (fdraft.date > today()) return toast("That date is in the future.");
     try {
@@ -959,6 +996,8 @@
       case "find-map": return showFindsMap(top.id);
       case "move-pin": return moveFindPin(top.id);
       case "f-no-loc": fdraft.lat = fdraft.lon = fdraft.acc = null; fdraft.spotFrom = "user"; return renderSheet();
+      case "f-same": return addDraftToNear();
+      case "f-new": { const n = nearPlant(); if (n) fdraft.notSame = (fdraft.notSame || []).concat(n.find.id); return renderSheet(); }
       case "f-camera": return addFindPhoto(true);
       case "f-library": return addFindPhoto(false);
       case "save-find": return saveFindDraft();

@@ -658,6 +658,27 @@
   // Whose plant is it? By the person's name, not the device: a plant is mine when its "Found by" is the name I gave
   // under More. A plant with no name on it is mine if it was entered here, and not if it was copied from the shared
   // list. With no name given there is nothing to go by, so the plants entered on this device are mine.
+  // A photo's spot this close to a plant already kept here may well be the same plant, so the user is asked.
+  const NEAR_FEET = 50;
+  // Shown under About: what this version added, briefly. Rewrite it when VERSION changes.
+  const WHATS_NEW = [
+    "Monitor this plant: tick it on any find, choose how often to look again, and get a reminder that opens the plant. A button sends a test reminder.",
+    "My finds lists the plants found by you, by the name under More, on every device you use. Plants from other people that are kept here are under Other people's.",
+    "The Finds switch shows what is stored on this device and what is on the internet.",
+    "A shared plant you already have opens your own copy, with its visits and reminders.",
+    "A photo taken very close to a plant you already have asks whether it is the same plant, and can add the photo to it.",
+  ];
+  // The nearest plant on the device within NEAR_FEET of a spot (leaving out any the user said it is not), or null.
+  function nearFind(db, lat, lon, notIds) {
+    if (lat == null || lon == null) return null;
+    let best = null;
+    for (const f of db.finds) {
+      if (f.lat == null || (notIds || []).includes(f.id)) continue;
+      const feet = miles(lat, lon, f.lat, f.lon) * 5280;
+      if (feet <= NEAR_FEET && (!best || feet < best.feet)) best = { find: f, feet };
+    }
+    return best;
+  }
   // The plant kept on this device for one on the shared list: a copy of it, or the user's own plant that was shared. Or null.
   function localOf(db, x) {
     return db.finds.find((f) => f.from === x.id) || (db.share.id && x.owner === db.share.id ? db.finds.find((f) => db.share.id + "." + f.id === x.id) : null) || null;
@@ -860,7 +881,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, isMine, nameCopies, localOf, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, isMine, nameCopies, localOf, nearFind, NEAR_FEET, WHATS_NEW, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,

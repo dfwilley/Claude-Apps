@@ -637,4 +637,17 @@ async function serviceTests() {
   assert.strictEqual(B.localOf(d, { id: d.share.id + "." + own.id, owner: d.share.id }).id, own.id, "my own shared plant");
   assert.strictEqual(B.localOf(d, { id: "abcdefghijklmnop1234.f-2", owner: "abcdefghijklmnop1234" }), null);
 }
+{
+  // A photo's spot very close to a plant already kept here: the nearest one within 50 feet is offered.
+  const d = B.emptyDB(), ft = 1 / 364000;   // one foot of latitude, in degrees
+  const a = B.saveFind(d, { category: "Crested saguaros", date: "2026-12-01", lat: 32.2, lon: -110.9 });
+  const b = B.saveFind(d, { category: "Ironwoods", date: "2026-12-01", lat: 32.2 + 30 * ft, lon: -110.9 });
+  B.saveFind(d, { category: "No spot", date: "2026-12-01" });
+  assert.strictEqual(B.nearFind(d, 32.2 + 10 * ft, -110.9).find.id, a.id, "the nearer of two");
+  assert.strictEqual(B.nearFind(d, 32.2 + 10 * ft, -110.9, [a.id]).find.id, b.id, "not the one the user said it is not");
+  assert.strictEqual(B.nearFind(d, 32.2 + 70 * ft, -110.9).find.id, b.id);
+  assert.strictEqual(B.nearFind(d, 32.2 + 100 * ft, -110.9), null, "100 feet away is a different plant");
+  assert.strictEqual(B.nearFind(d, null, null), null);
+  assert(B.WHATS_NEW.length >= 3 && B.WHATS_NEW.every((t) => t.length < 220));
+}
 serviceTests().then((ran) => console.log("desert-bloom: all tests passed (" + B.GUIDE.length + " starter plants" + (ran ? ", sharing service included" : "") + ")")).catch((e) => { console.error(e); process.exit(1); });
