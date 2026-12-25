@@ -368,7 +368,7 @@
         <button class="btn" data-act="share-one" type="button" style="margin-top:8px">▦ Share this spot by QR code</button>`;
     }
     if (f.from && (remote || []).some((y) => y.id === f.from)) h += `<button class="btn" data-act="see-shared" type="button" style="margin-top:8px">☁️ See it on the shared list</button>`;
-    const mon = f.monitor || { on: false, every: 2, unit: "weeks", since: "" }, due = B.monitorDue(f);
+    const mon = f.monitor || { on: false, every: B.MONITOR_DEFAULT.every, unit: B.MONITOR_DEFAULT.unit, since: "" }, due = B.monitorDue(f);
     h += `</div><div class="card"><h2>Monitor</h2>
       <label class="row"><input type="checkbox" data-act="mon-on" ${mon.on ? "checked" : ""} style="width:22px;height:22px"> <span><b>Monitor this plant</b></span></label>`;
     if (mon.on) h += `<div class="row" style="align-items:center;margin-top:8px"><label for="monEvery">Remind me every</label>
@@ -1236,7 +1236,7 @@
   }
   async function setMonitor(id, patch) {
     const f = db.finds.find((x) => x.id === id); if (!f) return;
-    f.monitor = B.cleanMonitor(Object.assign({ on: false, every: 2, unit: "weeks", since: "" }, f.monitor, patch));
+    f.monitor = B.cleanMonitor(Object.assign({ on: false, every: B.MONITOR_DEFAULT.every, unit: B.MONITOR_DEFAULT.unit, since: "" }, f.monitor, patch));
     await Store.saveDB(db); renderSheet();
   }
   // A tapped reminder opens its plant.

@@ -577,7 +577,7 @@ async function serviceTests() {
 {
   assert.strictEqual(B.addInterval("2026-12-14", 2, "weeks"), "2026-12-28"); assert.strictEqual(B.addInterval("2026-12-30", 3, "days"), "2027-01-02");
   assert.strictEqual(B.addInterval("2026-01-31", 1, "months"), "2026-02-28"); assert.strictEqual(B.addInterval("2026-11-15", 3, "months"), "2027-02-15");
-  assert.deepStrictEqual(B.cleanMonitor({ on: true, every: "0", unit: "years", since: "nope" }), { on: true, every: 2, unit: "weeks", since: "" });
+  assert.deepStrictEqual(B.cleanMonitor({ on: true, every: "0", unit: "years", since: "nope" }), { on: true, every: 6, unit: "months", since: "" });   // the default is 6 months (the owner asked, version 1.11)
   assert.strictEqual(B.cleanMonitor(null), null);
   const d = B.emptyDB();
   const a = B.saveFind(d, { category: "Crested saguaros", place: "Wash Trail", monitor: { on: true, every: 10, unit: "days", since: "2026-12-01" } });

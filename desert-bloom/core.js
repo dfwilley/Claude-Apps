@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "1.10";
+  const VERSION = "1.11";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const MON = MONTHS.map((m) => m.slice(0, 3));
 
@@ -439,10 +439,12 @@
   // looks; since is the day the count started (the day it was switched on, or "I checked it today"). A visit logged
   // after that restarts the count from the visit's date. Kept on the device; it is not sent when a plant is shared.
   const MONITOR_UNITS = ["days", "weeks", "months"];
+  // What the Monitor card starts with (the owner asked for 6 months, December 2026).
+  const MONITOR_DEFAULT = { every: 6, unit: "months" };
   function cleanMonitor(m) {
     if (!m || typeof m !== "object") return null;
     const every = Math.round(Number(m.every));
-    return { on: m.on === true, every: every >= 1 && every <= 999 ? every : 2, unit: MONITOR_UNITS.includes(m.unit) ? m.unit : "weeks", since: validDate(m.since) ? m.since : "" };
+    return { on: m.on === true, every: every >= 1 && every <= 999 ? every : MONITOR_DEFAULT.every, unit: MONITOR_UNITS.includes(m.unit) ? m.unit : MONITOR_DEFAULT.unit, since: validDate(m.since) ? m.since : "" };
   }
   function addInterval(date, every, unit) {
     const p = parts(date); if (!p) return "";
@@ -667,6 +669,7 @@
     "The Finds switch shows what is stored on this device and what is on the internet.",
     "A shared plant you already have opens your own copy, with its visits and reminders.",
     "A photo taken very close to a plant you already have asks whether it is the same plant, and can add the photo to it.",
+    "Monitor starts at every 6 months; change it for any plant.",
   ];
   // The nearest plant on the device within NEAR_FEET of a spot (leaving out any the user said it is not), or null.
   function nearFind(db, lat, lon, notIds) {
@@ -881,7 +884,7 @@
 
   return {
     VERSION, MONTHS, MON, STAGES, STAGE_NAME, COLORS, GUIDE, SOURCES, BINS,
-    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, isMine, nameCopies, localOf, nearFind, NEAR_FEET, WHATS_NEW, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
+    ymd, parts, validDate, longDate, shortDate, binOf, binName, binMonth, binSpan, outlook, applyMoves, isMine, nameCopies, localOf, nearFind, NEAR_FEET, WHATS_NEW, cleanFind, finders, cleanMonitor, addInterval, monitorDue, monitorText, monitorReminders, MONITOR_UNITS, MONITOR_DEFAULT, NPS_SEASONS, NPS_LIST, PLANT_PHOTOS,
     allPlants, plantById, addPlant, searchPlants, pickerOrder,
     emptyDB, cleanDB, newId, checkSighting, saveSighting, removeSighting, sorted,
     miles, rememberPlace, nearestPlace, placeNames, coordText,
