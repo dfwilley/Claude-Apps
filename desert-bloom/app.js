@@ -734,7 +734,8 @@
       ${cats.length ? `<div class="chips">${cats.map((c) => `<button class="chip" data-cat="${esc(c.name)}" aria-pressed="${sameCat(c.name, fdraft.category)}" type="button">${esc(c.name)}</button>`).join("")}</div>` : '<p class="soft small">Your own word for this kind of plant. Next time it will be here to tap.</p>'}
       <label class="f">Photos</label>
       ${fdraft.photos.length ? `<div class="pgrid">${fdraft.photos.map((ph, i) => `<div class="cell">${ph.id ? `<img alt="Photo ${i + 1}" data-photo="${esc(ph.id)}_t">` : `<img alt="Photo ${i + 1}" data-new="${i}">`}<button class="x" data-drop-photo="${i}" type="button" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("")}</div>` : '<p class="soft small">No photos yet. The whole plant, a close-up, and the view walking up to it all help you find it again.</p>'}
-      <div class="row" style="margin-top:8px"><button class="btn" data-act="f-camera" type="button">📷 Take a photo</button><button class="btn" data-act="f-library" type="button">🖼️ Choose a photo</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="f-camera" type="button" ${fdraft.reading ? "disabled" : ""}>📷 Take a photo</button><button class="btn" data-act="f-library" type="button" ${fdraft.reading ? "disabled" : ""}>🖼️ ${fdraft.reading ? "Adding " + fdraft.reading + " photos…" : "Choose photos"}</button></div>
+      <p class="soft small">Choose photos lets you pick several at once.${fdraft.photos.length > 8 ? " If this plant is shared, the first 8 photos go on the shared list; all of them stay on this device." : ""}</p>
       ${nearCard()}
       <label class="f">Where it is</label>
       <div class="row"><button class="btn" data-act="f-locate" type="button" ${fdraft.locating ? "disabled" : ""}>📍 ${fdraft.locating ? "Finding you…" : fdraft.lat != null ? "Update to where I am now" : "Use my location"}</button>
@@ -793,21 +794,29 @@
   async function addFindPhoto(capture) {
     const d = fdraft;
     try {
-      const ph = await readPhoto(capture); if (!ph || fdraft !== d) return;
-      d.photos.push({ id: null, blobs: ph, url: URL.createObjectURL(ph.thumb) });
-      const used = [];
-      if (!capture && ph.exif.date && ph.exif.date <= today() && !d.touchedDate && !d.isEdit && ph.exif.date !== d.date) { d.date = ph.exif.date; used.push("date"); }
-      const moved = d.lat != null;
-      if (B.spotFromPhoto(d, ph.exif, !capture)) {
-        d.lat = ph.exif.lat; d.lon = ph.exif.lon; d.acc = null; d.spotFrom = "photo"; used.push("spot");
+      // From the library several photos can be chosen at once. The date and the spot come from the first photo that has them.
+      const files = await pickFiles("image/*", capture, true); if (!files.length || fdraft !== d) return;
+      const used = [], moved = d.lat != null; let bad = 0;
+      if (files.length > 1) { d.reading = files.length; renderSheet(); }
+      for (const file of files) {
+        let ph; try { ph = await readPhotoFile(file); } catch (e) { bad++; continue; }
+        if (fdraft !== d) return;
+        d.photos.push({ id: null, blobs: ph, url: URL.createObjectURL(ph.thumb) });
+        if (!capture && ph.exif.date && ph.exif.date <= today() && !d.touchedDate && !d.isEdit && !used.includes("date") && ph.exif.date !== d.date) { d.date = ph.exif.date; used.push("date"); }
+        if (B.spotFromPhoto(d, ph.exif, !capture)) {
+          d.lat = ph.exif.lat; d.lon = ph.exif.lon; d.acc = null; d.spotFrom = "photo"; used.push("spot");
+        }
       }
-
+      d.reading = 0;
+      if (bad) alert(bad === files.length && bad === 1 ? "That file isn't a photo this app can open." : bad + " of the " + files.length + " files could not be opened as photos.");
       if (used.length) toast("Took the " + used.join(" and ") + " from the photo" + (moved && used.includes("spot") ? ", in place of where you are now." : "."));
     } catch (e) { alert(e.message); }
+    d.reading = 0;
     renderSheet();
   }
   function dropFindDraft() { if (fdraft) for (const ph of fdraft.photos) if (ph.url) URL.revokeObjectURL(ph.url); fdraft = null; }
   async function saveFindDraft() {
+    if (fdraft.reading) return toast("Still adding the photos.");
     if (nearPlant()) return toast("First say whether this is the same plant as the one already here.");
     const err = B.checkFind(fdraft); if (err) return toast(err);
     if (fdraft.date > today()) return toast("That date is in the future.");
@@ -871,15 +880,17 @@
   }
 
   // ---------- photos ----------
-  function pickFile(accept, capture) {
+  // Asks for files: the camera, or the photo library. With many, the library lets several be ticked at once. Always a list.
+  function pickFiles(accept, capture, many) {
     return new Promise((resolve) => {
-      const inp = document.createElement("input"); inp.type = "file"; inp.accept = accept; if (capture) inp.setAttribute("capture", "environment");
+      const inp = document.createElement("input"); inp.type = "file"; inp.accept = accept; if (capture) inp.setAttribute("capture", "environment"); else if (many) inp.multiple = true;
       inp.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(inp);
-      inp.addEventListener("change", () => { resolve(inp.files && inp.files[0] ? inp.files[0] : null); inp.remove(); });
-      inp.addEventListener("cancel", () => { resolve(null); inp.remove(); });
+      inp.addEventListener("change", () => { resolve(Array.from(inp.files || [])); inp.remove(); });
+      inp.addEventListener("cancel", () => { resolve([]); inp.remove(); });
       inp.click();
     });
   }
+  const pickFile = async (accept, capture) => (await pickFiles(accept, capture, false))[0] || null;
   function loadImage(file) {
     return new Promise((resolve, reject) => { const url = URL.createObjectURL(file), img = new Image(); img.onload = () => { resolve(img); setTimeout(() => URL.revokeObjectURL(url), 1000); }; img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file isn't a photo this app can open.")); }; img.src = url; });
   }
@@ -890,11 +901,11 @@
     return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not save the photo."))), "image/jpeg", quality));
   }
   // Lets you take or choose a photo and shrinks it: 1600 pixels to keep, 320 for lists. Nothing if you cancel.
-  async function readPhoto(capture) {
-    const file = await pickFile("image/*", capture); if (!file) return null;
+  async function readPhotoFile(file) {
     const exif = B.parseExif(await file.slice(0, 262144).arrayBuffer()), img = await loadImage(file);
     return { full: await shrink(img, 1600, 0.82), thumb: await shrink(img, 320, 0.75), exif };
   }
+  async function readPhoto(capture) { const file = await pickFile("image/*", capture); return file ? readPhotoFile(file) : null; }
   async function storePhoto(ph) {
     const id = B.newId("p").replace(/[^A-Za-z0-9_-]/g, "");
     await Store.putPhoto(id, ph.full); await Store.putPhoto(id + "_t", ph.thumb);

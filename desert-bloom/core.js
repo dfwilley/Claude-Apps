@@ -670,6 +670,7 @@
     "A shared plant you already have opens your own copy, with its visits and reminders.",
     "A photo taken very close to a plant you already have asks whether it is the same plant, and can add the photo to it.",
     "Monitor starts at every 6 months; change it for any plant.",
+    "Choose photos picks several photos at once when you log a plant.",
   ];
   // The nearest plant on the device within NEAR_FEET of a spot (leaving out any the user said it is not), or null.
   function nearFind(db, lat, lon, notIds) {
