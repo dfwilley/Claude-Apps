@@ -186,4 +186,11 @@ test('Hilton Honors balance and tier come through; the Honors number never does'
   assert.ok(!JSON.stringify(st).includes('123456789'));
 });
 
+test('each property links to its own account\'s payment page on the HGV site', () => {
+  assert.strictEqual(H.payLink({ account: 'HGV Max' }).url, 'https://club.hiltongrandvacations.com/en/ownership/make-payment');
+  assert.strictEqual(H.payLink({ account: 'HGVC' }).url, 'https://club.hiltongrandvacations.com/en/ownership-dashboard#/hoa');
+  assert.strictEqual(H.payLink({}).url, 'https://club.hiltongrandvacations.com/en/select-membership');
+  for (const a of ['HGV Max', 'HGVC', '']) assert.ok(H.payLink({ account: a }).url.startsWith('https://club.hiltongrandvacations.com/'));
+});
+
 console.log(`\n${passed} passed`);

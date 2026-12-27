@@ -240,6 +240,8 @@
       const d = f.due ? H.daysBetween(t, f.due) : null;
       al += `<div class="alert ${d != null ? urgency(d) : ''}">💵 <b>${H.money(H.num(f.amount))}</b> ${esc(f.label || 'fee')} (${esc(f.year)}) is unpaid${f.due ? `, due <b>${esc(H.longDate(f.due))}</b> (${daysText(d)})` : ''}. Pay it on the owner site — this app never makes payments.</div>`;
     }
+    const pay = H.payLink(p);
+    const payCard = `<section class="card"><h2>Pay on the HGV site</h2><p><a class="btn primary" href="${esc(pay.url)}" target="_blank" rel="noopener">Open the ${pay.account ? esc(pay.account) + ' ' : ''}payment page</a></p><p class="muted small">${esc(pay.hint)} This app only opens the page. It never makes a payment or sees your sign-in.</p></section>`;
     const last = years[years.length - 1];
     let by = `<section class="card"><div class="card-head"><h2>By year</h2><span><button class="btn small" data-act="import-pdf">Read a PDF statement</button> <button class="btn small" data-act="add-fee">＋ Add</button></span></div>`;
     for (const r of years.slice().reverse()) {
@@ -252,6 +254,7 @@
     by += `</section>`;
     return arranged('fees', [
       blk('alerts', al, 'l'),
+      blk('pay', payCard, 'l'),
       blk('t-latest', tile('Latest year', last ? H.money(last.total) : '—', last ? last.year + (last.paid ? ' · paid' : ' · unpaid') : ''), 's'),
       blk('t-cpp', tile('Cost per point', last && last.costPerPoint ? '$' + last.costPerPoint.toFixed(3) : '—', p.annualPoints ? 'fee ÷ ' + H.pts(p.annualPoints) + ' points' : 'add annual points in Binder'), 's'),
       blk('t-change', tile('Change from last year', last && last.change != null ? (last.change > 0 ? '+' : '') + (last.change * 100).toFixed(1) + '%' : '—'), 's'),

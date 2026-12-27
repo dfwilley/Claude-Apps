@@ -310,8 +310,18 @@
     return rows.map(r => ({ id: uid(), year, label: r.label, kind: /dues/i.test(r.label) ? 'Club dues' : /credit/i.test(r.label) ? 'Credit' : 'Maintenance fee', amount: r.amount, due: st.due, paid: false, source: 'manual', from: 'statement' }));
   }
 
+  // Where a property's fees are paid on the HGV owner site. The app only opens the page; it never pays.
+  // HGV Max (trust points) and HGVC (deeded weeks) are separate accounts with separate payment pages.
+  const SITE = 'https://club.hiltongrandvacations.com/en/';
+  function payLink(p) {
+    const acct = String((p && p.account) || '').toLowerCase();
+    if (acct.includes('max')) return { url: SITE + 'ownership/make-payment', account: 'HGV Max', hint: 'Sign in, choose your HGV Max account, then Ownership > Make a Payment.' };
+    if (acct.includes('hgvc')) return { url: SITE + 'ownership-dashboard#/hoa', account: 'HGVC', hint: 'Sign in, choose your HGVC account, then pick this resort\'s contract to pay.' };
+    return { url: SITE + 'select-membership', account: '', hint: 'Sign in, choose the account this property is under, then Ownership.' };
+  }
+
   const api = { SCHEMA, DEFAULT_SETTINGS, parseDate, iso, addDays, daysBetween, longDate, shortDate, stampText, money, pts, num, last4, mask, scrub,
     batchUsed, pointsSummary, feeYears, feesDue, deadlines, notifications, buildICS, summary, slug, uid, emptyState, normalizeProperty,
-    validateDataFile, mergeData, normalizeHonors, parseStatement, statementToFees, MONTHS };
+    validateDataFile, mergeData, normalizeHonors, parseStatement, statementToFees, payLink, MONTHS };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.HB = api;
 })(typeof self !== 'undefined' ? self : this);
